@@ -73,9 +73,10 @@ describe('validateConfiguration', () => {
   it('should refuse an invalid property, telling the property and what it expects', () => {
     const invalid = configuration() as any;
     invalid.server.port = 'not a port';
+    invalid.server.address = 'not an address';
     invalid.jhipster.cors['max-age'] = -1;
     expect(() => validateConfiguration(invalid)).toThrow(
-      /server\.port is "not a port", expected a port\n.*jhipster\.cors\.max-age is -1, expected a number of seconds/,
+      /server\.port is "not a port", expected a port\n.*server\.address is "not an address", expected an IP address or a host name\n.*jhipster\.cors\.max-age is -1, expected a number of seconds/,
     );
   });
 });
