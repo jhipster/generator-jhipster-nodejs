@@ -1,3 +1,4 @@
+// @ts-check
 /** The precision and the scale of a BigDecimal column of JHipster Spring Boot (decimal(21,2)). */
 export const bigDecimalPrecision = { precision: 21, scale: 2 };
 

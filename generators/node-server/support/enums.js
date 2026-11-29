@@ -1,3 +1,4 @@
+// @ts-check
 import { getEnumInfo } from 'generator-jhipster/generators/base-application/support';
 
 /**

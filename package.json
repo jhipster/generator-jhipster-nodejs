@@ -41,6 +41,7 @@
     "!**/*.spec.?(c|m)?(j|t)s"
   ],
   "scripts": {
+    "check-types": "tsc",
     "ejslint": "ejslint generators/**/*.ejs",
     "lint": "eslint",
     "lint-fix": "npm run ejslint && npm run lint -- --fix",

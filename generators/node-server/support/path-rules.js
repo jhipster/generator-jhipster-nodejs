@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * @typedef {'permitAll' | 'authenticated' | 'admin'} PathAccess
  * @typedef {{ methods?: string[]; pattern: string; access: PathAccess }} PathRule
@@ -29,7 +30,7 @@ export const nodejsPathRules = ({
 }) => {
   /** @type {PathRule[]} */
   const rules = [];
-  const permitAll = (...patterns) => rules.push(...patterns.map(pattern => ({ pattern, access: 'permitAll' })));
+  const permitAll = (...patterns) => rules.push(...patterns.map(pattern => ({ pattern, access: /** @type {const} */ ('permitAll') })));
 
   if (authenticationTypeSession) {
     // The form login and the logout of Spring Security, before its authorization.

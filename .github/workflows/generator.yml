@@ -14,6 +14,8 @@ jobs:
           node-version: 24
           cache: 'npm'
       - run: npm ci
+      # The types: the .ts and .d.ts files, and the JavaScript files marked // @ts-check.
+      - run: npm run check-types
       - run: npm run test
       # The dependencies of the generated server resolved as npm installs the server alone: a peer one refuses, like the
       # better-sqlite3 TypeORM declares, fails it (ERESOLVE). Only the tree is resolved, nothing is installed.

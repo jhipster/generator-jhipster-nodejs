@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The sort the tests of an entity make by a column of a relationship to one it stores, like the resource tests of
  * JHipster Spring Boot: the relationship, a column of the related entity other than its id when it has one, and whether

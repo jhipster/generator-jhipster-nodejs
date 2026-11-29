@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The fake values of the fields of an entity as the API exchanges them, the values of the JSON of JHipster Spring Boot,
  * for the tests storing an entity in the database and reading it back.
