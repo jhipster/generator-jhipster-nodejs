@@ -310,7 +310,8 @@ export default class extends BaseApplicationGenerator {
           nodejsRuntimeColumnTypes: hasRuntimeColumnTypes,
         });
       },
-      async source({ source }) {
+      async source({ application, source }) {
+        const { nodeServerRootDir } = application;
         // An import of orm.config.ts at its sorted place, else at the needle (see insertSortedImport).
         const addOrmConfigImport = importLine =>
           function (content, filePath) {
@@ -321,7 +322,7 @@ export default class extends BaseApplicationGenerator {
           };
         source.addMigrationToNodeConfig = ({ className, fileName }) =>
           this.editFile(
-            `${SERVER_NODEJS_SRC_DIR}/src/orm.config.ts`,
+            `${nodeServerRootDir}src/orm.config.ts`,
             addOrmConfigImport(`import { ${className} } from './migrations/${fileName}.ts';`),
             createNeedleCallback({
               needle: 'add-migration-to-ormconfig-migrations',
@@ -332,7 +333,7 @@ export default class extends BaseApplicationGenerator {
         // moduleClass, of modulePath (from src/, like entities/foo/foo.module.ts).
         source.addModuleToAppModule = ({ moduleClass, modulePath }) =>
           this.editFile(
-            `${SERVER_NODEJS_SRC_DIR}/src/app.module.ts`,
+            `${nodeServerRootDir}src/app.module.ts`,
             createNeedleCallback({
               needle: 'jhipster-needle-add-module-to-main-import',
               contentToAdd: `import { ${moduleClass} } from './${modulePath}';`,
