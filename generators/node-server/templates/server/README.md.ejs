@@ -64,8 +64,8 @@ they test, the end-to-end tests in `e2e`.
 The database of each profile is the `database` section of its configuration file, read by
 [src/orm.config.ts](src/orm.config.ts) (the TypeORM options):
 
-- [src/config/application-dev.yml](src/config/application-dev.yml): the database of development, the one of the
-  `docker` folder<%- databaseTypeSql ? ' (or a SQLite file)' : '' %>;
+- [src/config/application-dev.yml](src/config/application-dev.yml): the database of development, a server on this
+  machine<%- databaseTypeSql ? ' (or a SQLite file)' : '' %>;
 - [src/config/application-test.yml](src/config/application-test.yml): <%- databaseTypeSql ? 'an in-memory SQLite database' : 'an in-memory MongoDB server' %> for the tests;
 <%_ if (prodDatabaseTypeSqlite) { _%>
 - [src/config/application-prod.yml](src/config/application-prod.yml): the production database, a SQLite file, without
@@ -80,8 +80,7 @@ database:
 
 Like every property, an environment variable overrides them: `DATABASE_NAME` sets the file of the database.
 <%_ } else { _%>
-- [src/config/application-prod.yml](src/config/application-prod.yml): the production database, the service of the
-  docker compose files by default.
+- [src/config/application-prod.yml](src/config/application-prod.yml): the production database, the server of its host.
 
 ```yaml
 database:
@@ -164,7 +163,7 @@ $ npm run typeorm:schema:log
 ```
 <%_ if (databaseTypeMongodb) { _%>
 
-With MongoDB, they run on the MongoDB of the dev profile (`npm run docker:db:up`), the test profile using an in-memory server. MongoDB has no
+With MongoDB, they run on the MongoDB of the dev profile, the test profile using an in-memory server. MongoDB has no
 schema to compare, so migrations are written by hand with the MongoDB API (`queryRunner.query()` does not support
 MongoDB): use `queryRunner.dataSource.mongoManager`.
 <%_ } _%>
@@ -192,7 +191,7 @@ $ node dist/main.js
 
 The development scripts (`npm start`, `npm run start:dev`, `npm run start:debug`) run with the **BACKEND_ENV** of the
 [.env.dev](.env.dev) file, **dev**: the dev database and settings, the sample secrets and the API documentation. The
-built application (`npm run start:prod`, `node dist/main.js`, the Docker image) does not read it, like a Spring Boot jar
+built application (`npm run start:prod`, `node dist/main.js`, a container) does not read it, like a Spring Boot jar
 built with the prod profile: set **BACKEND_ENV** where it runs, like `prod`.
 
 An optional `.env` file, ignored by git, holds local settings, like secrets: the application loads it with

@@ -53,7 +53,7 @@ database:
   name: '<%- nodeDevSqliteDatabase %>'
   logging: true
 <%_ } else { _%>
-  # The database of docker/<%- databaseTypeSql ? prodDatabaseType : 'mongodb' %>.yml (npm run docker:db:up).
+  # The database server of development, on this machine.
   type: <%- nodeDevDatabaseType %>
   host: 127.0.0.1
   port: <%- nodeDatabasePort %>

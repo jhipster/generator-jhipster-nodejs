@@ -61,7 +61,7 @@ database:
   # The file of the SQLite database, from the folder the server runs in: DATABASE_NAME sets another one.
   name: '<%- nodeProdSqliteDatabase %>'
 <%_ } else { _%>
-  # The database of the host, like the datasource of JHipster Spring Boot: <%- dockerServicesDir %>app.yml sets the host of its service.
+  # The database of the host, like the datasource of JHipster Spring Boot: DATABASE_HOST sets the host where the application runs.
   host: localhost
   port: <%- nodeDatabasePort %>
   <%_ if (databaseTypeSql) { _%>
