@@ -132,9 +132,19 @@ describe('MailService', () => {
     expect(addTransporter).toHaveBeenCalledWith(expect.any(String), expect.anything());
     const [, transport] = addTransporter.mock.calls[0];
     expect(transport).toMatchObject({ host: 'smtp.localhost', port: 25, auth: { user: 'other', pass: 'secret' } });
-    expect((await sentMail()).subject).toBe('<%- baseName %> test mail');
+    const mail = await sentMail();
+    expect(mail.subject).toBe('<%- baseName %> test mail');
+    expect(mail.text).toBe('This is a test mail of <%- baseName %>, sent by smtp.localhost:25. If it arrived, the mail settings are right.');
     expect(removeTransporter).toHaveBeenCalledTimes(1);
     expect(await mailService.mailSettings()).toMatchObject({ host: 'localhost' });
+  });
+
+  it('should send a test mail with the subject and the text given', async () => {
+    await mailService.sendTestEmail('someone@localhost.it', {}, { subject: 'E-mail de teste', text: 'As configurações de e-mail estão certas.' });
+
+    const mail = await sentMail();
+    expect(mail.subject).toBe('E-mail de teste');
+    expect(mail.text).toBe('As configurações de e-mail estão certas.');
   });
 
   it('should take the security of the port of a test mail given without security', async () => {

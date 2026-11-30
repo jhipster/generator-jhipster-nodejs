@@ -101,9 +101,10 @@ export class MailService {
   /**
    * Sends a test mail to an address with the settings given, without keeping them: the ones not given (or empty, like the
    * password) are the ones in use, the security of a port given without one the default of the port. Rejects with a
-   * MailError telling its reason, like the SMTP error (toProblem gives the problem detail of an API).
+   * MailError telling its reason, like the SMTP error (toProblem gives the problem detail of an API). Its subject and its
+   * text are the ones given, like ones in the language of the application, else an English one telling the server.
    */
-  async sendTestEmail(to: string, settings: Partial<MailSettings> = {}): Promise<void> {
+  async sendTestEmail(to: string, settings: Partial<MailSettings> = {}, message: { subject?: string; text?: string } = {}): Promise<void> {
     const current = await this.readSettings();
     const { auth, ...given } = definedValues(settings);
     const tested: MailSettings = {
@@ -117,8 +118,9 @@ export class MailService {
       await this.send(
         {
           to,
-          subject: '<%- baseName %> test mail',
-          text: `This is a test mail of <%- baseName %>, sent by ${tested.host}:${tested.port}. If it arrived, the mail settings are right.`,
+          subject: message.subject || '<%- baseName %> test mail',
+          text:
+            message.text || `This is a test mail of <%- baseName %>, sent by ${tested.host}:${tested.port}. If it arrived, the mail settings are right.`,
         },
         tested,
         transporterName,
