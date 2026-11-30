@@ -93,6 +93,14 @@ describe('OAuth2 bearer tokens', () => {
   it('refuses a token for another audience, like the audience validator of JHipster Spring Boot', () =>
     account(`Bearer ${token({ aud: 'another-api' })}`).expect(401));
 
+  it('refuses a token without a subject, which RFC 9068 requires', async () => {
+    for (const sub of [undefined, '', 42]) {
+      await account(`Bearer ${token({ sub, preferred_username: 'user', groups: ['ROLE_ADMIN'] })}`)
+        .expect(401)
+        .expect('WWW-Authenticate', /^Bearer error="invalid_token", error_description="The access token is invalid", /);
+    }
+  });
+
   it('refuses an invalid token on a public path too, like the bearer token filter of Spring Security', () =>
     request(app.getHttpServer())
       .get('/management/info')

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { passportJwtSecret } from 'jwks-rsa';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -27,6 +27,11 @@ export class Oauth2BearerStrategy extends PassportStrategy(Strategy, 'oauth2-bea
   }
 
   validate(claims: Record<string, unknown>): <%- userLoginVmClass %> {
+    // The subject, required in an access token (RFC 9068): a token of no user nor client is refused like an invalid one
+    // (401 invalid_token), never logged in as another user.
+    if (typeof claims.sub !== 'string' || !claims.sub) {
+      throw new UnauthorizedException();
+    }
     return oidcUserOfClaims(claims);
   }
 }
