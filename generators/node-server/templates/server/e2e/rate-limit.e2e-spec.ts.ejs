@@ -1,0 +1,46 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from '<%- authenticationTypeSession ? './csrf-request.ts' : 'supertest' %>';
+
+describe('Rate limit', () => {
+  let app: INestApplication;
+
+  // A login with a wrong password, a route limited by client address.
+<%_ if (authenticationTypeSession) { _%>
+  const login = (): request.Test =>
+    request(app.getHttpServer()).post('/api/authentication').type('form').send({ username: 'nobody', password: 'wrong' });
+<%_ } else { _%>
+  const login = (): request.Test => request(app.getHttpServer()).post('/api/authenticate').send({ username: 'nobody', password: 'wrong' });
+<%_ } _%>
+
+  beforeAll(async () => {
+    // A limit of 2 requests a minute, before the application reads its configuration: the test profile has none.
+    process.env.JHIPSTER_SECURITY_RATELIMIT_REQUESTS = '2';
+    const { AppModule } = await import('../src/app.module.ts');
+    const { configureApp } = await import('../src/app.config.ts');
+    const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleFixture.createNestApplication();
+    configureApp(app);
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    delete process.env.JHIPSTER_SECURITY_RATELIMIT_REQUESTS;
+  });
+
+  it('refuses the requests of an address over the limit with 429, telling when to retry, the other routes not limited', async () => {
+    await login().expect(401);
+    await login().expect(401);
+    const { body, headers } = await login().expect(429);
+    expect(body).toMatchObject({
+      status: 429,
+      title: 'Too Many Requests',
+      message: 'error.http.429',
+      detail: 'Too many requests, retry later',
+    });
+    expect(Number(headers['retry-after'])).toBeGreaterThan(0);
+    await request(app.getHttpServer()).get('/api/account').expect(401);
+  });
+});

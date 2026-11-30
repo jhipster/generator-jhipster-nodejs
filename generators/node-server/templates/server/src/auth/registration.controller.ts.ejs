@@ -5,6 +5,7 @@ import { AccountResourceException } from '../common/errors/problem.exception.ts'
 import { MailService } from '../mail/mail.service.ts';
 import { Managed<%- userLoginVmClass %> } from '../users/dto/user.dto.ts';
 import { Public } from './decorators/public.decorator.ts';
+import { RateLimited } from './rate-limit.ts';
 import { RegistrationService } from './registration.service.ts';
 
 /**
@@ -13,6 +14,7 @@ import { RegistrationService } from './registration.service.ts';
  */
 @Controller('api')
 @Public()
+@RateLimited()
 @ApiTags('account-resource')
 export class RegistrationController {
   constructor(

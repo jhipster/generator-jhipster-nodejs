@@ -281,6 +281,26 @@ export default class extends BaseApplicationGenerator {
           nodejsMail: ({ generateUserManagement }) => generateUserManagement,
         });
       },
+      rateLimit({ applicationDefaults }) {
+        applicationDefaults({
+          __override__: false,
+          // The routes limited by client address (src/auth/rate-limit.ts): the ones that log in or take a password or a key,
+          // the login of a JWT or session application, the registration and the account of the user management.
+          nodejsRateLimit: ({
+            authenticationTypeJwt,
+            authenticationTypeSession,
+            generateBuiltInUserEntity,
+            generateUserManagement,
+            generateUserRegistration,
+          }) =>
+            Boolean(
+              (authenticationTypeJwt && generateBuiltInUserEntity) ||
+              authenticationTypeSession ||
+              generateUserManagement ||
+              generateUserRegistration,
+            ),
+        });
+      },
       passwords({ applicationDefaults }) {
         applicationDefaults({
           __override__: false,

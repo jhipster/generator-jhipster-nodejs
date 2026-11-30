@@ -52,6 +52,12 @@ database:
   logging: true
 
 jhipster:
+<%_ if (nodejsRateLimit) { _%>
+  security:
+    rate-limit:
+      # No limit: the tests log in many times from one address. rate-limit.e2e-spec.ts sets one.
+      requests: 0
+<%_ } _%>
   mail: # specific JHipster mail property, for standard properties see MailProperties
     from: <%- baseName %>@localhost
     base-url: http://127.0.0.1:<%- serverPort %>
