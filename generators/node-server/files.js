@@ -196,6 +196,7 @@ export const serverFiles = {
       templates: [
         'e2e/app.e2e-spec.ts',
         'e2e/cors.e2e-spec.ts',
+        'e2e/forwarded-headers.e2e-spec.ts',
         'e2e/management.e2e-spec.ts',
         'e2e/path-rules.e2e-spec.ts',
         'e2e/setup.test.js',

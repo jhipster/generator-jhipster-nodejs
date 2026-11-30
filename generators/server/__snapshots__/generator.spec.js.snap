@@ -80,6 +80,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
   "server/e2e/foo.e2e-spec.ts": {
     "stateCleared": "modified",
   },
+  "server/e2e/forwarded-headers.e2e-spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/e2e/management.e2e-spec.ts": {
     "stateCleared": "modified",
   },

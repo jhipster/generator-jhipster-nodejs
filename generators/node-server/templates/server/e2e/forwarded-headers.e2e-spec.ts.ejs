@@ -1,0 +1,50 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+
+describe('Forwarded headers', () => {
+  let app: INestApplication;
+
+  // A request through a proxy of this machine, the forwarded headers given.
+  const forwarded = (host: string, path = '/management/info'): request.Test =>
+    request(app.getHttpServer()).get(path).set('X-Forwarded-Proto', 'https').set('X-Forwarded-Host', host);
+
+  beforeAll(async () => {
+    // Behind the proxies of the local networks, for the host app.example, before the application reads its configuration.
+    process.env.SERVER_FORWARDHEADERSSTRATEGY = 'native';
+    process.env.SERVER_FORWARDEDHOSTS = 'app.example';
+    const { AppModule } = await import('../src/app.module.ts');
+    const { configureApp } = await import('../src/app.config.ts');
+    const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleFixture.createNestApplication();
+    configureApp(app);
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    delete process.env.SERVER_FORWARDHEADERSSTRATEGY;
+    delete process.env.SERVER_FORWARDEDHOSTS;
+  });
+
+  it('reads the protocol a proxy forwards for a host of the deployment: HTTPS, with HSTS', async () => {
+    const { headers } = await forwarded('app.example').expect(200);
+    expect(headers['strict-transport-security']).toBeDefined();
+  });
+
+  it('reads the request as it reached the application for another host: no HSTS', async () => {
+    const { headers } = await forwarded('evil.example').expect(200);
+    expect(headers['strict-transport-security']).toBeUndefined();
+  });
+<%_ if (authenticationTypeJwt || (authenticationTypeOauth2 && applicationTypeMicroservice)) { _%>
+
+  it('tells the metadata of the resource at the host a proxy forwards for a host of the deployment only', async () => {
+    const { headers } = await forwarded('app.example', '/api/nothing').expect(401);
+    expect(headers['www-authenticate']).toContain('resource_metadata="https://app.example/.well-known/oauth-protected-resource"');
+    const { headers: other } = await forwarded('evil.example', '/api/nothing').expect(401);
+    expect(other['www-authenticate']).not.toContain('evil.example');
+    expect(other['www-authenticate']).toMatch(/resource_metadata="http:\/\/127\.0\.0\.1:\d+\//);
+  });
+<%_ } _%>
+});

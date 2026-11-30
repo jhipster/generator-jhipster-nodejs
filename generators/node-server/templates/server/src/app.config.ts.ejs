@@ -187,6 +187,40 @@ export function trustProxy(strategy: string | undefined): string | false {
   return strategy === 'native' ? 'loopback, linklocal, uniquelocal' : false;
 }
 
+/** The forwarded headers Express reads behind a trusted proxy, and the standard one it does not. */
+const FORWARDED_HEADERS = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto'];
+
+/**
+ * With native, the forwarded headers of a request kept only when its host, the X-Forwarded-Host of the proxy (its first
+ * value, the one Express reads) else the Host header, is one of the hosts the deployment declares (server.forwarded-hosts,
+ * with its port or without one for any port), else removed: the request is then read as it reached the application, so
+ * that a host a client chooses never makes its URLs, nor its protocol its secure cookies and its HSTS.
+ */
+export function forwardedHeaders(
+  strategy: string | undefined,
+  hosts: string | undefined,
+): (req: Request, res: Response, next: NextFunction) => void {
+  const accepted = new Set(
+    String(hosts ?? '')
+      .split(',')
+      .map(host => host.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const forwarded = req.headers['x-forwarded-host'];
+    const host = String((Array.isArray(forwarded) ? forwarded[0] : forwarded) ?? req.headers.host ?? '')
+      .split(',', 1)[0]
+      .trim()
+      .toLowerCase();
+    if (strategy !== 'native' || !(accepted.has(host) || accepted.has(host.replace(/:\d+$/, '')))) {
+      for (const name of FORWARDED_HEADERS) {
+        delete req.headers[name];
+      }
+    }
+    next();
+  };
+}
+
 /**
  * Configures the HTTP server of the application as it runs in production: main.ts and the e2e tests call it, so the e2e
  * tests exercise the same HTTP behaviour as the started application: what runs before the middlewares of the modules
@@ -201,7 +235,9 @@ export function configureApp(app: INestApplication): INestApplication {
   // Without the X-Powered-By: Express header, like the responses of JHipster Spring Boot.
   app.getHttpAdapter().getInstance().disable('x-powered-by');
   const configService = app.get<AppConfigService>(ConfigService);
-  (app as NestExpressApplication).set('trust proxy', trustProxy(configService.get('server.forward-headers-strategy', { infer: true })));
+  const strategy = configService.get('server.forward-headers-strategy', { infer: true });
+  (app as NestExpressApplication).set('trust proxy', trustProxy(strategy));
+  app.use(forwardedHeaders(strategy, configService.get('server.forwarded-hosts', { infer: true })));
   app.use(responseHeaders(<%- skipClient ? '' : 'configService' %>));
   const cors = corsOptions(configService);
   if (cors) {

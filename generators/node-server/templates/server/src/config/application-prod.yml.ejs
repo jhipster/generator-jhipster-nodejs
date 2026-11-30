@@ -40,6 +40,11 @@ logging:
 
 server:
   port: <%- serverPort %>
+  # Behind a proxy of the local networks (a load balancer, an ingress) ending HTTPS: its X-Forwarded-* headers read for
+  # the hosts the application is reached at, so that its URLs, its secure cookies and its HSTS are the ones of the
+  # browser. Without them, the request is read as it reached the application.
+  # forward-headers-strategy: native
+  # forwarded-hosts: www.example.com
 
 management:
   prometheus:

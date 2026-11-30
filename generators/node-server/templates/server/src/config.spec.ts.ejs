@@ -79,4 +79,18 @@ describe('validateConfiguration', () => {
       /server\.port is "not a port", expected a port\n.*server\.address is "not an address", expected an IP address or a host name\n.*jhipster\.cors\.max-age is -1, expected a number of seconds/,
     );
   });
+
+  it('should take the hosts of the proxies with native only, as host names or addresses with a port or not', () => {
+    const behindProxies = (hosts: string): any => {
+      const config = configuration() as any;
+      config.server['forward-headers-strategy'] = 'native';
+      config.server['forwarded-hosts'] = hosts;
+      return config;
+    };
+    expect(() => validateConfiguration(behindProxies('www.example.com, localhost:9000, 127.0.0.1, [::1]:443'))).not.toThrow();
+    expect(() => validateConfiguration(behindProxies(' '))).toThrow(/server\.forwarded-hosts is empty/);
+    expect(() => validateConfiguration(behindProxies('https://www.example.com'))).toThrow(
+      /server\.forwarded-hosts is "https:\/\/www\.example\.com"/,
+    );
+  });
 });

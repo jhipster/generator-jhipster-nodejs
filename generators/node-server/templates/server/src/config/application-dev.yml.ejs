@@ -35,8 +35,10 @@ logging:
 
 server:
   port: <%- serverPort %>
-  # make sure requests the proxy uri instead of the server one, like JHipster Spring Boot (the proxies of the local networks)
+  # The URL the browser reaches through a proxy of the local networks, like the development server of the client: its
+  # X-Forwarded-* headers read for the hosts of this machine.
   forward-headers-strategy: native
+  forwarded-hosts: localhost, 127.0.0.1
 
 # ===================================================================
 # JHipster specific properties

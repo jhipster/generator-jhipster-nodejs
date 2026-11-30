@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { trustProxy } from './app.config.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { forwardedHeaders, trustProxy } from './app.config.ts';
 
 describe('trustProxy', () => {
   it('trusts no proxy by default, like the forward-headers-strategy none of Spring Boot', () => {
@@ -9,5 +9,40 @@ describe('trustProxy', () => {
 
   it('trusts the proxies of the local networks with native, like the internal proxies of the RemoteIpValve of Tomcat', () => {
     expect(trustProxy('native')).toBe('loopback, linklocal, uniquelocal');
+  });
+});
+
+describe('forwardedHeaders', () => {
+  /** The headers left of a request once the middleware read it. */
+  const headersOf = (strategy: string, hosts: string, headers: Record<string, string>): Record<string, unknown> => {
+    const req = { headers: { ...headers } } as any;
+    const next = vi.fn();
+    forwardedHeaders(strategy, hosts)(req, {} as any, next);
+    expect(next).toHaveBeenCalled();
+    return req.headers;
+  };
+  const forwarded = { host: 'app:8080', 'x-forwarded-proto': 'https', 'x-forwarded-for': '203.0.113.1' };
+
+  it('keeps the forwarded headers of a host the deployment declares, with its port or any port', () => {
+    expect(headersOf('native', 'app.example', { ...forwarded, 'x-forwarded-host': 'App.Example:443' })).toMatchObject({
+      'x-forwarded-proto': 'https',
+      'x-forwarded-host': 'App.Example:443',
+    });
+    expect(headersOf('native', 'other, app.example:443', { ...forwarded, 'x-forwarded-host': 'app.example:443' })).toHaveProperty(
+      'x-forwarded-proto',
+    );
+    // Without X-Forwarded-Host, the Host header.
+    expect(headersOf('native', 'app', forwarded)).toHaveProperty('x-forwarded-for', '203.0.113.1');
+  });
+
+  it('removes the forwarded headers of another host, the first one of X-Forwarded-Host read', () => {
+    for (const host of ['evil.example', 'evil.example, app.example', 'app.example:8443']) {
+      const headers = headersOf('native', 'app.example:443', { ...forwarded, 'x-forwarded-host': host, forwarded: 'proto=https' });
+      expect(headers).toEqual({ host: 'app:8080' });
+    }
+  });
+
+  it('removes them without native', () => {
+    expect(headersOf('none', 'app.example', { ...forwarded, 'x-forwarded-host': 'app.example' })).toEqual({ host: 'app:8080' });
   });
 });

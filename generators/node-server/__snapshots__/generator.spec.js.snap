@@ -422,6 +422,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/e2e/cors.e2e-spec.ts": {
     "stateCleared": "modified",
   },
+  "server/e2e/forwarded-headers.e2e-spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/e2e/management.e2e-spec.ts": {
     "stateCleared": "modified",
   },
@@ -797,6 +800,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/e2e/cors.e2e-spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/e2e/forwarded-headers.e2e-spec.ts": {
     "stateCleared": "modified",
   },
   "server/e2e/management.e2e-spec.ts": {
@@ -1276,6 +1282,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/e2e/cors.e2e-spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/e2e/forwarded-headers.e2e-spec.ts": {
     "stateCleared": "modified",
   },
   "server/e2e/management.e2e-spec.ts": {
@@ -2109,6 +2118,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/e2e/cors.e2e-spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/e2e/forwarded-headers.e2e-spec.ts": {
     "stateCleared": "modified",
   },
   "server/e2e/management.e2e-spec.ts": {
