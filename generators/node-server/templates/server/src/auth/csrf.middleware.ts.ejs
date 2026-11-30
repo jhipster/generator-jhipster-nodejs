@@ -10,10 +10,11 @@ const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS', 'TRACE'];
 
 /**
  * The XSRF-TOKEN cookie the clients (Angular HttpClient, axios) send back as the X-XSRF-TOKEN header: until the browser is
- * closed, like the one of JHipster Spring Boot, a remember-me session included.
+ * closed, like the one of JHipster Spring Boot, a remember-me session included. Secure over HTTPS, like the session
+ * cookie: a request over plain HTTP neither reads it nor replaces it.
  */
-export function setCsrfCookie(res: Response, token: string): void {
-  res.cookie('XSRF-TOKEN', token, { sameSite: 'lax', path: '/' });
+export function setCsrfCookie(req: Request, res: Response, token: string): void {
+  res.cookie('XSRF-TOKEN', token, { sameSite: 'lax', path: '/', secure: req.secure });
 }
 
 /** A cookie of a request. */
@@ -76,7 +77,7 @@ export class CsrfMiddleware implements NestMiddleware {
       if (!SAFE_METHODS.includes(req.method)) {
         checkLoginCsrfToken(req);
       } else if (!csrfCookie(req)) {
-        setCsrfCookie(res, randomUUID());
+        setCsrfCookie(req, res, randomUUID());
       }
 <%_ } _%>
       next();
@@ -87,7 +88,7 @@ export class CsrfMiddleware implements NestMiddleware {
       // Like Spring Security, the cookie is set when the client has not the token of its session only (the session
       // of a remember-me login): a response of a session ended by a login meanwhile does not put the token
       // of the ended session back.
-      setCsrfCookie(res, session.csrfToken);
+      setCsrfCookie(req, res, session.csrfToken);
     }
     // The token of the session is the one checked (the synchronizer token of OWASP): unlike the CookieCsrfTokenRepository of
     // Spring Security, which has the cookie only to compare with, the header is enough.

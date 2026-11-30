@@ -196,6 +196,7 @@ describe('Session authentication', () => {
       .send({ username: 'session-user', password });
     expect(setCookie(response, 'JSESSIONID')).toMatch(/HttpOnly; SameSite=Lax$/);
     expect(setCookie(response, 'JSESSIONID')).not.toContain('Secure');
+    expect(setCookie(response, 'XSRF-TOKEN')).not.toContain('Secure');
   });
 
   it('gives a remember-me cookie of its own, the session ending when the browser is closed, like JHipster Spring Boot', async () => {

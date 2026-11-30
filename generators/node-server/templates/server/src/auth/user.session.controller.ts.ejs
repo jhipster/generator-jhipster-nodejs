@@ -64,7 +64,7 @@ export class UserSessionController {
     // Like the remember-me of JHipster Spring Boot, a cookie of its own logs the user in after the session ended.
     const remembered = REMEMBER_ME_VALUES.includes(String(form['remember-me']).toLowerCase());
     describeSession(req, remembered ? await this.rememberMeService.remember(req, res, user.login) : undefined);
-    setCsrfCookie(res, session.csrfToken);
+    setCsrfCookie(req, res, session.csrfToken);
     await new Promise<void>((resolve, reject) => session.save((error?: Error) => (error ? reject(error) : resolve())));
   }
 
