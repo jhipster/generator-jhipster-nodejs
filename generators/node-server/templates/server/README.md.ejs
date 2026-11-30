@@ -191,8 +191,8 @@ $ node dist/main.js
 
 The development scripts (`npm start`, `npm run start:dev`, `npm run start:debug`) run with the **BACKEND_ENV** of the
 [.env.dev](.env.dev) file, **dev**: the dev database and settings, the sample secrets and the API documentation. The
-built application (`npm run start:prod`, `node dist/main.js`, a container) does not read it, like a Spring Boot jar
-built with the prod profile: set **BACKEND_ENV** where it runs, like `prod`.
+built application (`npm run start:prod`, `node dist/main.js`, a container) does not read it: set **BACKEND_ENV** where it
+runs, like `prod`.
 
 An optional `.env` file, ignored by git, holds local settings, like secrets: the application loads it with
 [dotenv](https://www.npmjs.com/package/dotenv) when it exists. A variable set in the environment wins over both files.
