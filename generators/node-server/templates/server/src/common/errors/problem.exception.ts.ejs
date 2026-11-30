@@ -165,32 +165,17 @@ export class BadRequestAlertException extends ProblemException {
 }
 <%_ if (generateUserManagement) { _%>
 
-/**
- * A login of another user. Like JHipster Spring Boot, the registration tells it in the detail too (the exception of its
- * service), the user management by its key only.
- */
+/** A login of another user: told by its key and its type, without a detail, like the other error.* problems. */
 export class LoginAlreadyUsedException extends BadRequestAlertException {
-  constructor(inDetail = false) {
-    super(
-      'Login name already used!',
-      'userManagement',
-      'userexists',
-      LOGIN_ALREADY_USED_TYPE,
-      inDetail ? 'Login name already used!' : undefined,
-    );
+  constructor() {
+    super('Login name already used!', 'userManagement', 'userexists', LOGIN_ALREADY_USED_TYPE);
   }
 }
 
-/** A mail of another user, told in the detail by the registration like the login. */
+/** A mail of another user, told like the login. */
 export class EmailAlreadyUsedException extends BadRequestAlertException {
-  constructor(inDetail = false) {
-    super(
-      'Email is already in use!',
-      'userManagement',
-      'emailexists',
-      EMAIL_ALREADY_USED_TYPE,
-      inDetail ? 'Email is already in use!' : undefined,
-    );
+  constructor() {
+    super('Email is already in use!', 'userManagement', 'emailexists', EMAIL_ALREADY_USED_TYPE);
   }
 }
 
