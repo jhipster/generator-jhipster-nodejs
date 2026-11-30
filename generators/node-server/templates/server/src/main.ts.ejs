@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import type { AddressInfo } from 'node:net';
 <%_ if (serviceDiscoveryEureka) { _%>
 import cloudConfigClient from 'cloud-config-client';
 <%_ } _%>
@@ -27,6 +28,8 @@ const appLogger = new LevelsConsoleLogger();
 Logger.overrideLogger(appLogger);
 const logger: Logger = new Logger('Main');
 const port = Number(process.env.NODE_SERVER_PORT || config.get('server.port'));
+// Every address without one, like Spring Boot.
+const address = config.getString('server.address') || undefined;
 <%_ if (serviceDiscoveryEureka) { _%>
 const useJHipsterRegistry = config.get('eureka.client.enabled');
 <%_ } _%>
@@ -65,15 +68,17 @@ async function bootstrap(): Promise<void> {
     setupSwagger(app);
   }
 
-  await app.listen(port);
-  logger.log(`Application listening on ${tlsOptions ? 'https' : 'http'} port ${port}`);
+  await (address ? app.listen(port, address) : app.listen(port));
+  // The port the server listens on, the one the system chose for the port 0, like Spring Boot.
+  const listeningPort = (app.getHttpServer().address() as AddressInfo).port;
+  logger.log(`Application listening on ${tlsOptions ? 'https' : 'http'} ${address ? `address ${address}, ` : ''}port ${listeningPort}`);
 <%_ if (serviceDiscoveryEureka) { _%>
   // Registered once it listens, so a gateway routes to the application once it answers.
-  app.get(EurekaService).register(port);
+  app.get(EurekaService).register(listeningPort);
 <%_ } _%>
 <%_ if (serviceDiscoveryConsul) { _%>
   // Registered once it listens, so a gateway routes to the application once it answers.
-  await app.get(ConsulService).register(port);
+  await app.get(ConsulService).register(listeningPort);
 <%_ } _%>
 }
 

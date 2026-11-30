@@ -1,4 +1,4 @@
-import { isInt, isNotEmpty, isPort<%- (authenticationTypeOauth2 || serviceDiscoveryEureka) ? ', isURL' : '' %> } from 'class-validator';
+import { isFQDN, isIP, isInt, isNotEmpty, isPort<%- (authenticationTypeOauth2 || serviceDiscoveryEureka) ? ', isURL' : '' %> } from 'class-validator';
 
 /**
  * The properties of the application the providers read with ConfigService<ApplicationConfig, true>, nested by the dotted
@@ -14,6 +14,7 @@ export interface ApplicationConfig {
   info: { 'display-ribbon-on-profiles': string };
   server: {
     port: string | number;
+    address: string;
     'forward-headers-strategy': 'none' | 'native';
     ssl: { enabled: boolean; 'key-store': string; 'key-store-password': string; 'key-store-type': string };
   };
@@ -107,6 +108,10 @@ export interface ApplicationConfig {
 /** A rule of a property: its path, the check of its value and the value it expects. */
 type Rule = [path: string, check: (value: unknown) => boolean, expected: string];
 
+/** An address the server binds to: an IP address, a host name, or none (every address). */
+const isAddress = (value: unknown): boolean =>
+  value === undefined || value === null || value === '' || (typeof value === 'string' && (isIP(value) || isFQDN(value, { require_tld: false })));
+
 <%_ if (authenticationTypeJwt) { _%>
 const positiveInt = (value: unknown): boolean => isInt(Number(value)) && Number(value) > 0;
 <%_ } _%>
@@ -118,6 +123,7 @@ const positiveInt = (value: unknown): boolean => isInt(Number(value)) && Number(
  */
 const rules: Rule[] = [
   ['server.port', value => isPort(String(value)), 'a port'],
+  ['server.address', isAddress, 'an IP address or a host name'],
   ['server.forward-headers-strategy', value => ['none', 'native'].includes(String(value)), 'none or native'],
   ['jhipster.clientApp.name', isNotEmpty, 'the name of the application'],
 <%_ if (authenticationTypeJwt) { _%>

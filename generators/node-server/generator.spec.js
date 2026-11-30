@@ -652,7 +652,7 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       );
       result.assertFileContent('server/src/registry/eureka.service.ts', 'beforeApplicationShutdown');
       result.assertFileContent('server/src/app.module.ts', 'EurekaService,');
-      result.assertFileContent('server/src/main.ts', /await app\.listen\(port\);[\s\S]*app\.get\(EurekaService\)\.register/);
+      result.assertFileContent('server/src/main.ts', /app\.listen\(port\)\);[\s\S]*app\.get\(EurekaService\)\.register\(listeningPort\)/);
       result.assertNoFileContent('server/src/main.ts', 'registerAsEurekaService');
     });
   });
@@ -679,7 +679,7 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertFileContent('server/src/registry/consul.service.ts', "discovery['health-check-path']");
       result.assertFileContent('server/src/registry/consul.service.ts', 'beforeApplicationShutdown');
       result.assertFileContent('server/src/app.module.ts', 'ConsulService,');
-      result.assertFileContent('server/src/main.ts', /await app\.listen\(port\);[\s\S]*app\.get\(ConsulService\)\.register/);
+      result.assertFileContent('server/src/main.ts', /app\.listen\(port\)\);[\s\S]*app\.get\(ConsulService\)\.register\(listeningPort\)/);
       expect(result.fs.readJSON(join(result.cwd, 'server/package.json')).dependencies).toHaveProperty('consul');
       result.assertNoFile('server/src/registry/eureka.service.ts');
     });
