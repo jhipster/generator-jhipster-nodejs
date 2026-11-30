@@ -45,12 +45,14 @@ export function requestPath(url: string): string {
 }
 
 /**
- * A request URL whose path Express reads another way than its text, a backslash taken for a slash once it has a fragment:
- * refused, like the firewall of Spring Security, so that the rules and the routes read the same path.
+ * A request URL that is not read as its text, refused with 400, so that the rules and the routes read the same path: a
+ * backslash, which Express takes for a slash once the URL has a fragment, and a fragment; in the path, a character a URI
+ * never has unencoded (RFC 3986), an encoded slash and an encoded NUL. A malformed escape, like %zz, is refused with 400
+ * by the router.
  */
 export function isRejectedUrl(url: string): boolean {
-  // An encoded slash or a NUL, which the server of JHipster Spring Boot (Tomcat) refuses with 400 too.
-  return /[\\#]/.test(url) || /%(?:2f|00)/i.test(requestPath(url));
+  const path = requestPath(url);
+  return /[\\#]/.test(url) || /["<>^`{|}]/.test(path) || /%(?:2f|00)/i.test(path);
 }
 
 /** The methods the firewall of Spring Security lets pass (StrictHttpFirewall): TRACE and the others are refused. */

@@ -112,6 +112,21 @@ describe('Path rules', () => {
       expect(await statusOf('/management%2Fenv')).toBe(400);
     });
 
+    it('refuses a URI that cannot be read with 400 as a problem, whatever the path', async () => {
+      const { port } = app.getHttpServer().address() as AddressInfo;
+      for (const target of ['/management/%zz', '/api/users/%E0%A4%A', '/api/users/a|b', '/api/x{y}']) {
+        const { status, type } = await new Promise<{ status?: number; type?: string }>((resolve, reject) => {
+          httpRequest({ host: '127.0.0.1', port, path: target }, response => {
+            response.resume();
+            resolve({ status: response.statusCode, type: response.headers['content-type'] });
+          })
+            .on('error', reject)
+            .end();
+        });
+        expect({ target, status, type }).toEqual({ target, status: 400, type: expect.stringMatching(/^application\/problem\+json/) });
+      }
+    });
+
     it('answers a request the firewall of Spring Security refuses as one of no user, like JHipster Spring Boot', async () => {
       const expected = <%- authenticationTypeJwt || (authenticationTypeOauth2 && applicationTypeMicroservice) ? 401 : 403 %>;
       for (const target of ['//management/env', '/management/env;x=1', '/management/%25']) {
