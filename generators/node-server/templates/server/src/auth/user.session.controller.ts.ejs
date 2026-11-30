@@ -6,7 +6,9 @@ import { Request, Response } from 'express';
 import { FormBody } from '../common/errors/json-body.interceptor.ts';
 import { AuthService } from './auth.service.ts';
 import { LoginCsrfGuard, setCsrfCookie } from './csrf.middleware.ts';
+<%_ if (nodejsRateLimit) { _%>
 import { RateLimited } from './rate-limit.ts';
+<%_ } _%>
 import { sessionUser } from './session-user.middleware.ts';
 import { Public } from './decorators/public.decorator.ts';
 import { describeSession, RememberMeService } from './remember-me.service.ts';
@@ -42,7 +44,9 @@ export class UserSessionController {
 
   @Post('/authentication')
   @Public()
+<%_ if (nodejsRateLimit) { _%>
   @RateLimited()
+<%_ } _%>
   @HttpCode(200)
   @ApiConsumes('application/x-www-form-urlencoded')
   // Like the formLogin of Spring Security, the parameters of a form only: another body, like JSON, logs nobody in.

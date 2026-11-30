@@ -21,7 +21,10 @@ export type NodejsApplication = {
   nodeServerDependencies: Record<string, string>;
   /** Whether the server sends mails (src/mail/): by default with the user management, the account mails. */
   nodejsMail: boolean;
-  /** Whether the routes that log in or take a password or a key are limited by client address (src/auth/rate-limit.ts). */
+  /**
+   * Whether the routes that log in or take a password or a key are limited by client address (src/auth/rate-limit.ts): by
+   * default when the application has one of them, false for no limit, like a blueprint composing this one limiting them its way.
+   */
   nodejsRateLimit: boolean;
   /** The folder of the docker compose files, from the root of the application: docker/. */
   dockerServicesDir: string;
