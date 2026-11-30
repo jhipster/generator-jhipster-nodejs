@@ -119,6 +119,21 @@ describe('Account', () => {
 
     });
 
+    it('/POST account update settings with a NUL in a text keeps it where the database does, else 400, never 500', async () => {
+        const firstName = 'first\u0000name';
+        const { status, body: problem } = await request(app.getHttpServer())
+            .post('/api/account')
+            .send({ ...testUserAuthenticated, firstName });
+        if (status === 200) {
+            // SQLite, MySQL or MongoDB.
+            const updatedUserSettings = await service.findByFields({ where: { login: testUserAuthenticated.login } });
+            expect(updatedUserSettings?.firstName).toEqual(firstName);
+        } else {
+            // PostgreSQL, whose texts have no NUL: a value the database refuses.
+            expect({ status, message: problem.message }).toEqual({ status: 400, message: 'error.dataIntegrityViolation' });
+        }
+    });
+
     it('/POST account update settings with an invalid mail is a validation error of userManagement', async () => {
         const { body: problem } = await request(app.getHttpServer())
             .post('/api/account')
