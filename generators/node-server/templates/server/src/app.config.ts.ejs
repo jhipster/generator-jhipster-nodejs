@@ -11,7 +11,7 @@ type AppConfigService = ConfigService<ApplicationConfig, true>;
 // The paths of the API, which CORS applies to like the WebConfigurer of JHipster Spring Boot.
 const CORS_PATHS = [/^\/api\//, /^\/management\//, /^\/v3\/api-docs(\?|$)/];
 // The paths of the API as Express routes them: case insensitive, with or without a trailing slash.
-const API_PATH = /^\/(?:api|management|v3\/api-docs)(?:\/|$)/i;
+export const API_PATH = /^\/(?:api|management|v3\/api-docs)(?:\/|$)/i;
 const REGEXP_SPECIAL_CHARACTERS = /[.+?^${}()|[\]\\]/g;
 
 function propertyList(value: string | undefined): string[] {
