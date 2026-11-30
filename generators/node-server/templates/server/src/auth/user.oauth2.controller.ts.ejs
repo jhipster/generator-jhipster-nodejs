@@ -43,7 +43,7 @@ export class UserOauth2Controller {
       const csrfToken = randomUUID();
       req.session.user = user;
       req.session.csrfToken = csrfToken;
-      setCsrfCookie(res, csrfToken);
+      setCsrfCookie(req, res, csrfToken);
       req.session.save(() => res.redirect('/'));
     });
   }

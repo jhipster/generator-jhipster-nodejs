@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { <%- authenticationTypeSession ? 'checkLoginCsrfToken, ' : '' %>CsrfMiddleware } from './csrf.middleware.ts';
 
-const call = (method: string, session: any, headers: Record<string, string> = {}): { res: any; next: any } => {
+const call = (method: string, session: any, headers: Record<string, string> = {}, secure = false): { res: any; next: any } => {
   const res = { cookie: vi.fn() };
   const next = vi.fn();
-  new CsrfMiddleware().use({ method, headers, session } as any, res as any, next);
+  new CsrfMiddleware().use({ method, headers, session, secure } as any, res as any, next);
   return { res, next };
 };
 
@@ -83,6 +83,19 @@ describe('CsrfMiddleware', () => {
   it('accepts an unsafe request of a logged session with its token', () => {
     const { next } = call('DELETE', { user: { login: 'user' }, csrfToken: 't0k' }, { 'x-xsrf-token': 't0k' });
     expect(next).toHaveBeenCalled();
+  });
+
+  it('gives a CSRF cookie secure over HTTPS only, like the session cookie', () => {
+    const session = { user: { login: 'user' }, csrfToken: 't0k' };
+    expect(call('GET', session, {}, true).res.cookie).toHaveBeenCalledWith('XSRF-TOKEN', 't0k', expect.objectContaining({ secure: true }));
+    expect(call('GET', session).res.cookie).toHaveBeenCalledWith('XSRF-TOKEN', 't0k', expect.objectContaining({ secure: false }));
+<%_ if (authenticationTypeSession) { _%>
+    expect(call('GET', {}, {}, true).res.cookie).toHaveBeenCalledWith(
+      'XSRF-TOKEN',
+      expect.any(String),
+      expect.objectContaining({ secure: true }),
+    );
+<%_ } _%>
   });
 
   it('creates the token of a session without one', () => {
