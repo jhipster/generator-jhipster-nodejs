@@ -2,7 +2,7 @@ import { TEMPLATES_WEBAPP_SOURCES_DIR } from 'generator-jhipster';
 import BaseApplicationGenerator from 'generator-jhipster/generators/base-application';
 import { createNeedleCallback } from 'generator-jhipster/generators/base-core/support';
 import { createKeyStore, formatDocAsApiDescription, formatDocAsJavaDoc } from 'generator-jhipster/generators/java/support';
-import { createBase64Secret, createReproducibleBase64Secret, mutateData } from 'generator-jhipster/utils';
+import { createBase64Secret, createReproducibleBase64Secret, mutateData, mutateDefaults } from 'generator-jhipster/utils';
 
 import { SERVER_NODEJS_SRC_DIR } from '../generator-nodejs-constants.js';
 
@@ -39,6 +39,23 @@ import {
 
 /** The time the end-to-end tests wait for the server, like the WAIT_TIMEOUT of java:server, which JHipster does not export. */
 const WAIT_TIMEOUT = 3 * 60000;
+
+/**
+ * The script the end-to-end tests wait for the server with, like the one of java:server: for a microservice through its
+ * gateway, which their microfrontend runs against (its own port is not published by a docker-compose deployment), for
+ * the other applications on their own port; longer for a gateway and with OAuth2. With e2eTls, ci:e2e:run sets
+ * E2E_SERVER_PROTOCOL to https, the packaged server started with its tls profile.
+ */
+const serverAwaitScript = application => {
+  let waitTimeout = WAIT_TIMEOUT * (application.applicationTypeGateway ? 2 : 1);
+  waitTimeout = application.authenticationTypeOauth2 ? waitTimeout * 2 : waitTimeout;
+
+  const protocol = application.e2eTls ? '${E2E_SERVER_PROTOCOL:-http}' : 'http';
+  const endpoint = application.applicationTypeMicroservice
+    ? `http-get://127.0.0.1:${application.gatewayServerPort}/${application.endpointPrefix}/management/health/readiness`
+    : `${protocol}-get://127.0.0.1:$npm_package_config_backend_port/management/health`;
+  return `echo "Waiting for server at port $npm_package_config_backend_port to start" && wait-on -t ${waitTimeout} ${endpoint} && echo "Server at port $npm_package_config_backend_port started"`;
+};
 
 const fieldTypes = {
   Boolean: 'boolean',
@@ -502,6 +519,42 @@ export default class extends BaseApplicationGenerator {
     });
   }
 
+  get [BaseApplicationGenerator.POST_PREPARING]() {
+    return this.asPostPreparingTaskGroup({
+      packageJsonScripts({ application }) {
+        // The scripts of the root package.json, written by javascript-simple-application: a script already set, by a
+        // blueprint composing this one at preparing, is kept, and one changes or removes any of them at default.
+        const { clientPackageManager: npm, clientFrameworkAny } = application;
+        const e2eTests = (application.testFrameworks ?? []).some(testFramework => ['cypress', 'playwright'].includes(testFramework));
+        mutateDefaults(application.packageJsonScripts, {
+          'backend:start': `${npm} run start:server`,
+          build: clientFrameworkAny ? `${npm} run build -w server && ${npm} run build -w client` : `${npm} run build -w server`,
+          'build:app': `${npm} run build -w server`,
+          lint: `${npm} run lint --workspaces`,
+          'lint:fix': `${npm} run lint:fix --workspaces`,
+          start: clientFrameworkAny
+            ? 'concurrently -k -s first -n application,client -c red,green npm:start:server npm:start:client'
+            : `${npm} run start:server`,
+          'start:server': `${npm} run start -w server`,
+          'test:server': `${npm} test -w server`,
+          'test:server:e2e': `${npm} run test:e2e -w server`,
+          test: `${npm} test --workspaces`,
+          ...(clientFrameworkAny
+            ? {
+                'app:start': `${npm} run build && BACKEND_ENV=dev ${npm} run start:prod -w server`,
+                'ci:e2e:package': `${npm} run build`,
+                ...(e2eTests ? { e2e: `${npm} run e2e -w client` } : {}),
+                'ci:e2e:server:start': `BACKEND_ENV=test ${npm} run start:prod -w server`,
+                'ci:server:await': serverAwaitScript(application),
+                'start:client': `${npm} run start -w client`,
+                'test:client': `${npm} test -w client`,
+              }
+            : {}),
+        });
+      },
+    });
+  }
+
   get [BaseApplicationGenerator.DEFAULT]() {
     return this.asDefaultTaskGroup({
       prepareColumnTransformers({ application, entities }) {
@@ -768,24 +821,6 @@ export default class extends BaseApplicationGenerator {
             this.packageJson.merge(rootPackageJsonOfWorkspace(this.readDestinationJSON(`${folder}package.json`)));
           }
         }
-      },
-      packageJsonE2eScripts({ application }) {
-        if (!application.clientFrameworkAny) return;
-        // Like the packageJsonE2eScripts of JHipster Spring Boot (java:server): the end-to-end tests wait for a microservice
-        // through its gateway, which their microfrontend runs against (its own port is not published by a docker-compose
-        // deployment), for the other applications on their own port; longer for a gateway and with OAuth2.
-        let waitTimeout = WAIT_TIMEOUT * (application.applicationTypeGateway ? 2 : 1);
-        waitTimeout = application.authenticationTypeOauth2 ? waitTimeout * 2 : waitTimeout;
-        // With e2eTls, ci:e2e:run sets E2E_SERVER_PROTOCOL to https, the packaged server started with its tls profile.
-        const protocol = application.e2eTls ? '${E2E_SERVER_PROTOCOL:-http}' : 'http';
-        const endpoint = application.applicationTypeMicroservice
-          ? `http-get://127.0.0.1:${application.gatewayServerPort}/${application.endpointPrefix}/management/health/readiness`
-          : `${protocol}-get://127.0.0.1:$npm_package_config_backend_port/management/health`;
-        this.packageJson.merge({
-          scripts: {
-            'ci:server:await': `echo "Waiting for server at port $npm_package_config_backend_port to start" && wait-on -t ${waitTimeout} ${endpoint} && echo "Server at port $npm_package_config_backend_port started"`,
-          },
-        });
       },
       ignoreClientIssues({ application }) {
         if (application.clientFrameworkNo) return;

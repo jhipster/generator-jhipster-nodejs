@@ -658,6 +658,31 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     });
   });
 
+  describe('with the scripts of the root package.json changed by a blueprint', () => {
+    beforeAll(async function () {
+      await helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true })
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint()
+        .withBlueprintConfig({})
+        .withTask('preparing', function ({ application }) {
+          application.packageJsonScripts.start = 'npm run start:other';
+        })
+        .withTask('default', function ({ application }) {
+          delete application.packageJsonScripts['test:server:e2e'];
+          delete application.packageJsonScripts['docker:build'];
+        });
+    });
+
+    it('should keep a script set at preparing and leave out the ones removed at default', () => {
+      result.assertJsonFileContent('package.json', { scripts: { start: 'npm run start:other', 'build:app': 'npm run build -w server' } });
+      result.assertNoFileContent('package.json', '"test:server:e2e"');
+      result.assertNoFileContent('package.json', '"docker:build"');
+    });
+  });
+
   describe('with session', () => {
     beforeAll(async function () {
       await helpers
