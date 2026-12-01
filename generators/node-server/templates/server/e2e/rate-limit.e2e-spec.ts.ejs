@@ -6,12 +6,15 @@ import request from '<%- authenticationTypeSession ? './csrf-request.ts' : 'supe
 describe('Rate limit', () => {
   let app: INestApplication;
 
+  // The request of supertest, the session one sending the CSRF token too.
+  type LoginRequest = ReturnType<ReturnType<typeof request>['post']>;
+
   // A login with a wrong password, a route limited by client address.
 <%_ if (authenticationTypeSession) { _%>
-  const login = (): request.Test =>
+  const login = (): LoginRequest =>
     request(app.getHttpServer()).post('/api/authentication').type('form').send({ username: 'nobody', password: 'wrong' });
 <%_ } else { _%>
-  const login = (): request.Test => request(app.getHttpServer()).post('/api/authenticate').send({ username: 'nobody', password: 'wrong' });
+  const login = (): LoginRequest => request(app.getHttpServer()).post('/api/authenticate').send({ username: 'nobody', password: 'wrong' });
 <%_ } _%>
 
   beforeAll(async () => {
