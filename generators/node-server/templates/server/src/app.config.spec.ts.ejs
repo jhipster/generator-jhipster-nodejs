@@ -23,7 +23,7 @@ describe('forwardedHeaders', () => {
   };
   const forwarded = { host: 'app:8080', 'x-forwarded-proto': 'https', 'x-forwarded-for': '203.0.113.1' };
 
-  it('keeps the forwarded headers of a host the deployment declares, with its port or any port', () => {
+  it('keeps the forwarded headers of a host the deployment declares, with its port or any port, the default ports left out', () => {
     expect(headersOf('native', 'app.example', { ...forwarded, 'x-forwarded-host': 'App.Example:443' })).toMatchObject({
       'x-forwarded-proto': 'https',
       'x-forwarded-host': 'App.Example:443',
@@ -31,6 +31,8 @@ describe('forwardedHeaders', () => {
     expect(headersOf('native', 'other, app.example:443', { ...forwarded, 'x-forwarded-host': 'app.example:443' })).toHaveProperty(
       'x-forwarded-proto',
     );
+    // Browsers leave out the default port of HTTPS.
+    expect(headersOf('native', 'app.example:443', { ...forwarded, 'x-forwarded-host': 'app.example' })).toHaveProperty('x-forwarded-proto');
     // Without X-Forwarded-Host, the Host header.
     expect(headersOf('native', 'app', forwarded)).toHaveProperty('x-forwarded-for', '203.0.113.1');
   });

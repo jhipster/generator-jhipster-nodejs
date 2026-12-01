@@ -43,6 +43,9 @@ server:
   # Behind a proxy of the local networks (a load balancer, an ingress) ending HTTPS: its X-Forwarded-* headers read for
   # the hosts the application is reached at, so that its URLs, its secure cookies and its HSTS are the ones of the
   # browser. Without them, the request is read as it reached the application.
+  # The host checked is the X-Forwarded-Host the proxy sends, else the Host it sends: a proxy that sends neither with the
+  # host of the browser (nginx without proxy_set_header) is read as it reached the application. Only the host is checked:
+  # the proxy replaces the X-Forwarded-Proto and the X-Forwarded-For of the client. A port of 80 or 443 is left out.
   # forward-headers-strategy: native
   # forwarded-hosts: www.example.com
 
