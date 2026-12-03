@@ -2,6 +2,9 @@ import { randomUUID } from 'crypto';
 import { <%- authenticationTypeSession ? 'CanActivate, ExecutionContext, ' : '' %>ForbiddenException, Injectable, NestMiddleware } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
 
+import { API_PATH } from '../app.config.ts';
+import { requestPath } from './path-rules.ts';
+
 /** The idle lifetime of a session, on the server: its cookie lasts until the browser is closed. */
 export const SESSION_MAX_AGE = 30 * 60 * 1000;
 
@@ -16,6 +19,13 @@ const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS', 'TRACE'];
 export function setCsrfCookie(req: Request, res: Response, token: string): void {
   res.cookie('XSRF-TOKEN', token, { sameSite: 'lax', path: '/', secure: req.secure });
 }
+
+/**
+ * Whether the response is one of the API, never kept by a shared cache (no-store): the XSRF-TOKEN cookie is set on those
+ * only, not on a file of the client, which a proxy or a CDN may keep and give another user with the token of a session.
+ * The clients get it from their first request to the API.
+ */
+const isApiRequest = (req: Request): boolean => API_PATH.test(requestPath(req.originalUrl));
 
 /** A cookie of a request. */
 export function cookieOf(req: Request, name: string): string | undefined {
@@ -76,7 +86,7 @@ export class CsrfMiddleware implements NestMiddleware {
 <%_ if (authenticationTypeSession) { _%>
       if (!SAFE_METHODS.includes(req.method)) {
         checkLoginCsrfToken(req);
-      } else if (!csrfCookie(req)) {
+      } else if (!csrfCookie(req) && isApiRequest(req)) {
         setCsrfCookie(req, res, randomUUID());
       }
 <%_ } _%>
@@ -84,7 +94,7 @@ export class CsrfMiddleware implements NestMiddleware {
       return;
     }
     session.csrfToken ??= randomUUID();
-    if (csrfCookie(req) !== session.csrfToken) {
+    if (csrfCookie(req) !== session.csrfToken && isApiRequest(req)) {
       // Like Spring Security, the cookie is set when the client has not the token of its session only (the session
       // of a remember-me login): a response of a session ended by a login meanwhile does not put the token
       // of the ended session back.

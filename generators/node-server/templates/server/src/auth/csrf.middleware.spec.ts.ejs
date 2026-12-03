@@ -2,10 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import { <%- authenticationTypeSession ? 'checkLoginCsrfToken, ' : '' %>CsrfMiddleware } from './csrf.middleware.ts';
 
-const call = (method: string, session: any, headers: Record<string, string> = {}, secure = false): { res: any; next: any } => {
+const call = (
+  method: string,
+  session: any,
+  headers: Record<string, string> = {},
+  secure = false,
+  originalUrl = '/api/account',
+): { res: any; next: any } => {
   const res = { cookie: vi.fn() };
   const next = vi.fn();
-  new CsrfMiddleware().use({ method, headers, session, secure } as any, res as any, next);
+  new CsrfMiddleware().use({ method, headers, session, secure, originalUrl } as any, res as any, next);
   return { res, next };
 };
 
@@ -96,6 +102,25 @@ describe('CsrfMiddleware', () => {
       expect.objectContaining({ secure: true }),
     );
 <%_ } _%>
+  });
+
+  it('gives the cookie on the requests of the API only, never on a file of the client a shared cache may keep', () => {
+    const session = { user: { login: 'user' }, csrfToken: 't0k' };
+    for (const url of ['/', '/index.html', '/main-ABC123.js', '/admin/user-management', '/apis']) {
+      const { res, next } = call('GET', session, {}, false, url);
+      expect(next).toHaveBeenCalled();
+      expect(res.cookie).not.toHaveBeenCalled();
+    }
+<%_ if (authenticationTypeSession) { _%>
+    expect(call('GET', {}, {}, false, '/index.html').res.cookie).not.toHaveBeenCalled();
+<%_ } _%>
+    for (const url of ['/api/account', '/management/info', '/v3/api-docs?group=x']) {
+      expect(call('GET', session, {}, false, url).res.cookie).toHaveBeenCalledWith('XSRF-TOKEN', 't0k', expect.any(Object));
+    }
+  });
+
+  it('checks the token of an unsafe request on any path', () => {
+    expect(() => call('POST', { user: { login: 'user' }, csrfToken: 't0k' }, {}, false, '/index.html')).toThrow(ForbiddenException);
   });
 
   it('creates the token of a session without one', () => {
