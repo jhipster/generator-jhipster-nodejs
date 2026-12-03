@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * A Thymeleaf expression of the mail templates of JHipster Spring Boot as Handlebars: a message (#{key(${a.b})}) as the
  * message helper of the server, a variable (${a.b}), a link with literal substitutions (@{|${baseUrl}/path|}), the

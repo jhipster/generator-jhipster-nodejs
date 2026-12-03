@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The criteria of the lists of the entities, like the filtering of JHipster Spring Boot (`filter` of the JDL,
  * jpaMetamodelFiltering): the properties a request filters on (`name.contains=a&countryId.in=1,2`), their operators and the
@@ -46,6 +47,8 @@ const isFilterableField = field =>
  * A property of the criteria: its name in the request, the property of the entity declaring it (its @Filterable
  * decorator), the property the query filters (the id of the related record for a relationship), its kind and the type of
  * its values.
+ * @param {string} name
+ * @param {{ key: string, property: string, kind: string, type: string, values?: string, approximate?: boolean }} property
  */
 const criteriaProperty = (name, { key, property, kind, type, values, approximate }) => ({
   name,

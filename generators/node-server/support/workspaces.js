@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * @typedef {object} WorkspacePackageJson
  * @property {Record<string, any>} [overrides]

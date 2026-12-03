@@ -1,3 +1,4 @@
+// @ts-check
 import { generateEntitySamples, isRequiredRelationship } from 'generator-jhipster/generators/base-application/support';
 
 import { apiFakeEntity, apiFakeValue, apiValue } from './api-fake-data.js';
@@ -51,7 +52,7 @@ export const uniqueSamples = (entity, values, count = UNIQUE_SAMPLES) => {
   if (fields.length === 0) return undefined;
   const [samples] = generateEntitySamples(entity, {
     seed: 'nodejs-unique-samples',
-    batches: [{ fields, format: 'json-serializable', count }],
+    batches: [{ fields, count }],
   });
   return samples.map(sample =>
     Object.fromEntries(fields.map(field => [field.fieldName, apiValue(field, sample[field.fieldName]) ?? null])),

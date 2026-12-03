@@ -1,3 +1,4 @@
+// @ts-check
 /** A relative import of a single line, its module path captured. */
 const relativeImport = /^import .+ from '(\.{1,2}\/[^']+)';$/;
 
@@ -31,7 +32,9 @@ export const compareModulePaths = (a, b) => {
 export const insertSortedImport = (content, importLine) => {
   if (unformatted(content).includes(unformatted(importLine))) return content;
   const lines = content.split('\n');
-  const [, path] = relativeImport.exec(importLine);
+  const [, path] = relativeImport.exec(importLine) ?? [];
+  // An import that is not relative, at the needle.
+  if (!path) return undefined;
   const index = lines.findIndex(line => {
     const [, linePath] = relativeImport.exec(line) ?? [];
     return linePath && compareModulePaths(linePath, path) > 0;

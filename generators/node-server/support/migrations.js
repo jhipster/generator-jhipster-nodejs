@@ -1,3 +1,4 @@
+// @ts-check
 import { isDeepStrictEqual } from 'node:util';
 
 import { bigDecimalPrecision } from './columns.js';
@@ -432,7 +433,7 @@ const hasJoinTable = ({ relationshipType, ownerSide }) => relationshipType === '
  * The migration of the relationships of an entity an update changelog changes, like the updated_entity_constraints changelog
  * of Liquibase: the join columns with their foreign keys and the join tables of the added relationships, and the ones of
  * the removed relationships dropped. None without a join column or a join table added or removed.
- * @param {{ entity: any, changelogDate: string, addedRelationships: any[], removedRelationships: any[] }} changes the changes of the changelog (changelogChanges)
+ * @param {{ entity: any, changelogDate: string, addedRelationships: any[], removedRelationships: any[], changedActionsRelationships?: any[] }} changes the changes of the changelog (changelogChanges)
  */
 export const updatedConstraintsMigration = ({
   entity,

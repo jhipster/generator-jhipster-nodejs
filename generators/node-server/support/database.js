@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The default port of each production database type of JHipster, the port of its docker service: the database of the
  * application-dev.yml and application-prod.yml files.
