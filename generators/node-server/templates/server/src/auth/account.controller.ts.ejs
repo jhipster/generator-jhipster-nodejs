@@ -4,6 +4,9 @@ import {
 <%_ if (generateUserManagement) { _%>
 import { JsonBody } from '../common/errors/json-body.interceptor.ts';
 import { Public } from './decorators/public.decorator.ts';
+  <%_ if (nodejsRateLimit) { _%>
+import { RateLimited } from './rate-limit.ts';
+  <%_ } _%>
 <%_ } _%>
 <%_ if (generateUserManagement) { _%>
 import { PasswordChangeDTO } from './dto/password-change.dto.ts';
@@ -76,6 +79,9 @@ export class AccountController {
   }
 
   @Post('/account/change-password')
+  <%_ if (nodejsRateLimit) { _%>
+  @RateLimited()
+  <%_ } _%>
   @HttpCode(200)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Change current password' })
@@ -100,6 +106,9 @@ export class AccountController {
   }
 
   @Post('/account/reset-password/init')
+  <%_ if (nodejsRateLimit) { _%>
+  @RateLimited()
+  <%_ } _%>
   @Public()
   @HttpCode(200)
   @ApiOperation({ summary: 'Send an email to reset the password of the user' })
@@ -123,6 +132,9 @@ export class AccountController {
   }
 
   @Post('/account/reset-password/finish')
+  <%_ if (nodejsRateLimit) { _%>
+  @RateLimited()
+  <%_ } _%>
   @Public()
   @HttpCode(200)
   @ApiOperation({ summary: 'Finish to reset the password of the user' })

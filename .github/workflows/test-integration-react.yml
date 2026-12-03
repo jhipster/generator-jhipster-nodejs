@@ -70,7 +70,11 @@ jobs:
         run: npm run test:server:e2e
         if: steps.compare.outputs.equals != 'true'
       - name: 'BUILD AND RUN SERVER APP'
-        run: npm run app:up
+        # The app of the Cypress tests without the limit of the logins by client address: they log in for each spec, from one
+        # address (the dev and test profiles have no limit, the prod one of the docker compose file has).
+        run: |
+          printf 'services:\n  app:\n    environment:\n      JHIPSTER_SECURITY_RATELIMIT_REQUESTS: 0\n' > "$RUNNER_TEMP/e2e.yml"
+          docker compose -f docker/app.yml -f "$RUNNER_TEMP/e2e.yml" up --wait
         env:
           PYTHON: /usr/bin/python3
         if: steps.compare.outputs.equals != 'true'

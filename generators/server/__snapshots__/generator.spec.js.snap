@@ -89,6 +89,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
   "server/e2e/path-rules.e2e-spec.ts": {
     "stateCleared": "modified",
   },
+  "server/e2e/rate-limit.e2e-spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/e2e/registration.e2e-spec.ts": {
     "stateCleared": "modified",
   },
@@ -198,6 +201,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "server/src/auth/payload.interface.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/rate-limit.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/registration.controller.ts": {

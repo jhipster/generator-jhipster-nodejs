@@ -50,6 +50,9 @@ import { AuthorityModule } from '../users/authority.module.ts';
 <%_ if (generateAuthenticationApi) { _%>
 import { AccountController } from './account.controller.ts';
 <%_ } _%>
+<%_ if (nodejsRateLimit) { _%>
+import { RateLimitModule } from './rate-limit.ts';
+<%_ } _%>
 <%_ if (generateUserRegistration) { _%>
 import { RegistrationController } from './registration.controller.ts';
 import { RegistrationService } from './registration.service.ts';
@@ -68,6 +71,10 @@ import { RegistrationService } from './registration.service.ts';
     UserModule,
 <%_ } _%>
     PassportModule,
+<%_ if (nodejsRateLimit) { _%>
+    // The limit of the requests of the routes that log in or take a password or a key (@RateLimited()).
+    RateLimitModule,
+<%_ } _%>
 <%_ if (authenticationType === 'jwt' && generateBuiltInUserEntity) { _%>
     JwtModule.registerAsync({
       inject: [ConfigService],
