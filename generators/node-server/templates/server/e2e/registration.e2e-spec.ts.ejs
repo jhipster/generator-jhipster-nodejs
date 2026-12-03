@@ -157,8 +157,9 @@ describe('Registration', () => {
         expect(problem).toMatchObject({
             type: 'https://www.jhipster.tech/problem/login-already-used',
             message: 'error.userexists',
-            detail: 'Login name already used!',
         });
+        // Without a detail, like the other error.* problems: the key tells it.
+        expect(problem.detail).toBeUndefined();
     });
 
     it('/POST register with the email of another user is an email already used problem', async () => {
@@ -172,8 +173,9 @@ describe('Registration', () => {
         expect(problem).toMatchObject({
             type: 'https://www.jhipster.tech/problem/email-already-used',
             message: 'error.emailexists',
-            detail: 'Email is already in use!',
         });
+        // Without a detail, like the other error.* problems: the key tells it.
+        expect(problem.detail).toBeUndefined();
     });
 
     it('/GET activate account', async () => {
