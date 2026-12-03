@@ -616,7 +616,12 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       ]) {
         result.assertNoFileContent(file, /rate-limit|RateLimit/);
       }
-      for (const file of ['server/src/config.ts', 'server/src/config/application.yml', 'server/src/config/application-test.yml']) {
+      for (const file of [
+        'server/src/config.ts',
+        'server/src/config/application.yml',
+        'server/src/config/application-dev.yml',
+        'server/src/config/application-test.yml',
+      ]) {
         result.assertNoFileContent(file, 'rate-limit');
       }
       result.assertNoFileContent('server/package.json', '@nestjs/throttler');
@@ -640,6 +645,13 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertFileContent('server/src/auth/user.jwt.controller.ts', "@Post('/authenticate')\n  @RateLimited()");
       result.assertFileContent('server/src/auth/registration.controller.ts', '@RateLimited()');
       result.assertFileContent('server/package.json', '@nestjs/throttler');
+    });
+
+    it('should not limit the dev and test profiles, whose end-to-end tests log in many times from one address', () => {
+      result.assertFileContent('server/src/config/application.yml', /rate-limit:\n {6}requests: 10\n/);
+      for (const file of ['server/src/config/application-dev.yml', 'server/src/config/application-test.yml']) {
+        result.assertFileContent(file, /rate-limit:\n(?: *#.*\n)* {6}requests: 0\n/);
+      }
     });
   });
 

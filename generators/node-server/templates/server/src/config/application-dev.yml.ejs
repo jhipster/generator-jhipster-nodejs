@@ -106,6 +106,12 @@ jhipster:
     allow-credentials: true
     max-age: 1800
 <%_ } _%>
+<%_ if (nodejsRateLimit) { _%>
+  security:
+    rate-limit:
+      # No limit in development: the end-to-end tests of the client (npm run e2e) log in many times from one address.
+      requests: 0
+<%_ } _%>
   mail: # specific JHipster mail property, for standard properties see MailProperties
     from: <%- baseName %>@localhost
     base-url: http://127.0.0.1:<%- serverPort %>
