@@ -187,6 +187,46 @@ export function trustProxy(strategy: string | undefined): string | false {
   return strategy === 'native' ? 'loopback, linklocal, uniquelocal' : false;
 }
 
+/** The forwarded headers Express reads behind a trusted proxy, and the standard one it does not. */
+const FORWARDED_HEADERS = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto'];
+
+/**
+ * With native, the forwarded headers of a request kept only when its host, the X-Forwarded-Host of the proxy (its first
+ * value, the one Express reads) else the Host header, is one of the hosts the deployment declares (server.forwarded-hosts,
+ * with its port or without one for any port, a host without a port as browsers give the default ones matching it with 80
+ * or 443 too), else removed: the request is then read as it reached the application, so that a host a client chooses
+ * never makes its URLs. Only the host is checked: a proxy that passes on the X-Forwarded-Proto and the X-Forwarded-For of
+ * a client lets it choose its protocol (its secure cookies, its HSTS) and its address with a host of the list, so the
+ * proxy replaces them.
+ */
+export function forwardedHeaders(
+  strategy: string | undefined,
+  hosts: string | undefined,
+): (req: Request, res: Response, next: NextFunction) => void {
+  const accepted = new Set(
+    String(hosts ?? '')
+      .split(',')
+      .map(host => host.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const forwarded = req.headers['x-forwarded-host'];
+    const host = String((Array.isArray(forwarded) ? forwarded[0] : forwarded) ?? req.headers.host ?? '')
+      .split(',', 1)[0]
+      .trim()
+      .toLowerCase();
+    const hostName = host.replace(/:\d+$/, '');
+    // A host without a port is the one of a default port, which browsers leave out: a host of the list with 80 or 443 too.
+    const candidates = host === hostName ? [host, `${host}:80`, `${host}:443`] : [host, hostName];
+    if (strategy !== 'native' || !candidates.some(candidate => accepted.has(candidate))) {
+      for (const name of FORWARDED_HEADERS) {
+        delete req.headers[name];
+      }
+    }
+    next();
+  };
+}
+
 /**
  * Configures the HTTP server of the application as it runs in production: main.ts and the e2e tests call it, so the e2e
  * tests exercise the same HTTP behaviour as the started application: what runs before the middlewares of the modules
@@ -201,7 +241,9 @@ export function configureApp(app: INestApplication): INestApplication {
   // Without the X-Powered-By: Express header, like the responses of JHipster Spring Boot.
   app.getHttpAdapter().getInstance().disable('x-powered-by');
   const configService = app.get<AppConfigService>(ConfigService);
-  (app as NestExpressApplication).set('trust proxy', trustProxy(configService.get('server.forward-headers-strategy', { infer: true })));
+  const strategy = configService.get('server.forward-headers-strategy', { infer: true });
+  (app as NestExpressApplication).set('trust proxy', trustProxy(strategy));
+  app.use(forwardedHeaders(strategy, configService.get('server.forwarded-hosts', { infer: true })));
   app.use(responseHeaders(<%- skipClient ? '' : 'configService' %>));
   const cors = corsOptions(configService);
   if (cors) {

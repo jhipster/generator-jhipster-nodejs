@@ -16,6 +16,8 @@ export interface ApplicationConfig {
     port: string | number;
     address: string;
     'forward-headers-strategy': 'none' | 'native';
+    /** With native, the hosts the application is reached at through its proxies, comma separated. */
+    'forwarded-hosts': string;
     ssl: { enabled: boolean; 'key-store': string; 'key-store-password': string; 'key-store-type': string };
   };
   jhipster: {
@@ -108,6 +110,24 @@ export interface ApplicationConfig {
 /** A rule of a property: its path, the check of its value and the value it expects. */
 type Rule = [path: string, check: (value: unknown) => boolean, expected: string];
 
+/** A list of hosts, comma separated, each a host name or an IP address with a port or not (an IPv6 address in brackets). */
+const isHostList = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === 'string' &&
+    value
+      .split(',')
+      .map(host => host.trim())
+      .filter(Boolean)
+      .every(host => {
+        const [, name, port] = /^(\[[^\]]+\]|[^:]+)(?::(\d+))?$/.exec(host) ?? [];
+        return (
+          name !== undefined &&
+          (isIP(name.replace(/^\[|\]$/g, '')) || isFQDN(name, { require_tld: false })) &&
+          (port === undefined || isPort(port))
+        );
+      }));
+
 /** An address the server binds to: an IP address, a host name, or none (every address). */
 const isAddress = (value: unknown): boolean =>
   value === undefined || value === null || value === '' || (typeof value === 'string' && (isIP(value) || isFQDN(value, { require_tld: false })));
@@ -125,6 +145,7 @@ const rules: Rule[] = [
   ['server.port', value => isPort(String(value)), 'a port'],
   ['server.address', isAddress, 'an IP address or a host name'],
   ['server.forward-headers-strategy', value => ['none', 'native'].includes(String(value)), 'none or native'],
+  ['server.forwarded-hosts', isHostList, 'host names or IP addresses, with a port or not, comma separated'],
   ['jhipster.clientApp.name', isNotEmpty, 'the name of the application'],
 <%_ if (authenticationTypeJwt) { _%>
   ['jhipster.security.authentication.jwt.token-validity-in-seconds', positiveInt, 'a positive number of seconds'],
@@ -165,6 +186,16 @@ export function validateConfiguration<T extends Record<string, unknown>>(configu
   const errors = rules
     .filter(([path, check]) => !check(valueOf(configuration, path)))
     .map(([path, , expected]) => `${path} is ${JSON.stringify(valueOf(configuration, path))}, expected ${expected}`);
+  const forwardedHosts = valueOf(configuration, 'server.forwarded-hosts');
+  if (
+    valueOf(configuration, 'server.forward-headers-strategy') === 'native' &&
+    !(typeof forwardedHosts === 'string' && forwardedHosts.trim())
+  ) {
+    // The proxies trusted for the hosts the deployment declares only: a host a client chooses is never the one of the application.
+    errors.push(
+      'server.forwarded-hosts is empty, expected the hosts the application is reached at through its proxies, with forward-headers-strategy native',
+    );
+  }
   if (errors.length > 0) {
     throw new Error(`Invalid configuration:\n  ${errors.join('\n  ')}`);
   }

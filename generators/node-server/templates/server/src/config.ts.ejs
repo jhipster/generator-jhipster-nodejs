@@ -74,6 +74,8 @@ export class Config {
   'info.display-ribbon-on-profiles' = 'dev';
   // The proxies whose X-Forwarded-* headers are trusted, like the server.forward-headers-strategy of Spring Boot: none or native.
   'server.forward-headers-strategy' = 'none';
+  // With native, the hosts the application is reached at through its proxies, comma separated.
+  'server.forwarded-hosts' = '';
   'server.ssl.enabled' = false;
   'server.ssl.key-store' = '';
   'server.ssl.key-store-password' = '';
