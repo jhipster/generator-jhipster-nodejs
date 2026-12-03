@@ -320,6 +320,34 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     });
   });
 
+  describe('with skipDocker, set by a blueprint composing this one', () => {
+    beforeAll(async function () {
+      await helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ authenticationType: 'oauth2' })
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint()
+        .withBlueprintConfig({ skipDocker: true });
+    });
+
+    it('should write no Docker file nor script', () => {
+      result.assertNoFile(['Dockerfile', '.dockerignore', 'docker/app.yml', 'docker/keycloak.yml', 'docker/sonar.yml']);
+      const { scripts } = result.fs.readJSON(join(result.cwd, 'package.json'));
+      expect(Object.keys(scripts).filter(script => script.includes('docker') || script === 'services:up' || script === 'app:up')).toEqual(
+        [],
+      );
+    });
+
+    it('should tell no Docker in the READMEs nor in the configuration files', () => {
+      result.assertNoFileContent('README.md', 'docker compose');
+      result.assertNoFileContent('README.md', 'Docker configurations for the application');
+      for (const file of ['server/README.md', 'server/src/config/application-dev.yml', 'server/src/config/application-prod.yml']) {
+        result.assertNoFileContent(file, /docker/i);
+      }
+    });
+  });
+
   describe('with mariadb', () => {
     beforeAll(async function () {
       await helpers

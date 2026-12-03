@@ -42,6 +42,13 @@ if (jdlOptions.devDatabaseType) {
 export default asCommand({
   configs: {
     ...jdlOptions,
+    // Without the Docker files, for an application whose server is not deployed by itself, like a desktop app embedding
+    // it: set in the configuration of the blueprint (.yo-rc.json), by a blueprint composing this one, no cli option.
+    skipDocker: {
+      description: 'Do not generate the Docker files: the Dockerfile, the docker compose files and their scripts',
+      default: false,
+      scope: 'blueprint',
+    },
     // The secret shared with JHipster's Spring Boot applications, given by the JDL or, like for them, by the hidden
     // --jwt-secret-key option (the one of the samples of a gateway and its microservices).
     jwtSecretKey: springBootCommand.configs.jwtSecretKey,

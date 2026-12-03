@@ -1643,9 +1643,9 @@ JHipster configuration is stored in this file at \`generator-jhipster\` key. You
 - \`.yo-resolve\` (optional) - Yeoman conflict resolver
 Allows to use a specific action when conflicts are found skipping prompts for files that matches a pattern. Each line should match \`[pattern] [action]\` with pattern been a [Minimatch](https://github.com/isaacs/minimatch#minimatch) pattern and action been one of skip (default if ommited) or force. Lines starting with \`#\` are considered comments and are ignored.
 - \`.jhipster/*.json\` - JHipster entity configuration files
-- \`/docker/\` - Docker configurations for the application and services that the application depends on
 - \`/client/\` - Web application.
 - \`/server/\` - NodeJS server application.
+- \`/docker/\` - Docker configurations for the application and services that the application depends on
 
 ## Development
 
@@ -1733,15 +1733,7 @@ The build folder with all compiled sources will be **server/dist**.
 
 ### Code quality using Sonar
 
-Sonar is used to analyse code quality. You can start a local Sonar server (accessible on http://localhost:9001) with:
-
-\`\`\`
-docker compose -f docker/sonar.yml up -d
-\`\`\`
-
-Note: we have turned off forced authentication redirect for UI in [docker/sonar.yml](docker/sonar.yml) for out of the box experience while trying out SonarQube, for real use cases turn it back on.
-
-You can run a Sonar analysis with using the [sonar-scanner](https://docs.sonarqube.org/display/SCAN/Analyzing+with+SonarQube+Scanner).
+Sonar is used to analyse code quality. You can run a Sonar analysis with using the [sonar-scanner](https://docs.sonarqube.org/display/SCAN/Analyzing+with+SonarQube+Scanner).
 Then, run a Sonar analysis in the server/ folder:
 
 \`\`\`sh
@@ -1749,6 +1741,15 @@ npm run sonar:scanner
 \`\`\`
 
 For more information, refer to the [Code quality page][].
+### A local Sonar server with Docker
+
+You can start a local Sonar server (accessible on http://localhost:9001) with:
+
+\`\`\`
+docker compose -f docker/sonar.yml up -d
+\`\`\`
+
+Note: we have turned off forced authentication redirect for UI in [docker/sonar.yml](docker/sonar.yml) for out of the box experience while trying out SonarQube, for real use cases turn it back on.
 
 
 
@@ -1833,11 +1834,10 @@ they test, the end-to-end tests in \`e2e\`.
 The database of each profile is the \`database\` section of its configuration file, read by
 [src/orm.config.ts](src/orm.config.ts) (the TypeORM options):
 
-- [src/config/application-dev.yml](src/config/application-dev.yml): the database of development, the one of the
-  \`docker\` folder (or a SQLite file);
+- [src/config/application-dev.yml](src/config/application-dev.yml): the database of development, a server on this
+  machine (or a SQLite file);
 - [src/config/application-test.yml](src/config/application-test.yml): an in-memory SQLite database for the tests;
-- [src/config/application-prod.yml](src/config/application-prod.yml): the production database, the service of the
-  docker compose files by default.
+- [src/config/application-prod.yml](src/config/application-prod.yml): the production database, the server of its host.
 
 \`\`\`yaml
 database:
@@ -1935,8 +1935,8 @@ $ node dist/main.js
 
 The development scripts (\`npm start\`, \`npm run start:dev\`, \`npm run start:debug\`) run with the **BACKEND_ENV** of the
 [.env.dev](.env.dev) file, **dev**: the dev database and settings, the sample secrets and the API documentation. The
-built application (\`npm run start:prod\`, \`node dist/main.js\`, the Docker image) does not read it, like a Spring Boot jar
-built with the prod profile: set **BACKEND_ENV** where it runs, like \`prod\`.
+built application (\`npm run start:prod\`, \`node dist/main.js\`, a container) does not read it: set **BACKEND_ENV** where it
+runs, like \`prod\`.
 
 An optional \`.env\` file, ignored by git, holds local settings, like secrets: the application loads it with
 [dotenv](https://www.npmjs.com/package/dotenv) when it exists. A variable set in the environment wins over both files.

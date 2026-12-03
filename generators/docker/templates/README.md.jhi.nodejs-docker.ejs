@@ -1,0 +1,51 @@
+<%#
+ Copyright 2019-2023 the original author or authors from the JHipster project
+
+ This file is part of the JHipster project, see https://www.jhipster.tech/
+ for more information.
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-%>
+<%#
+ This is a fragment file, it will be merged into to root template if available.
+ EJS fragments will process % delimiter tags in template and & delimiter tags in the merge process.
+-%>
+<&_ if (fragment.structureSection) { -&>
+- `/<%- dockerServicesDir %>` - Docker configurations for the application and services that the application depends on
+
+<&_ } -&>
+<&_ if (fragment.developmentSection) { -&>
+<%_ if (authenticationTypeOauth2) { _%>
+### Keycloak with Docker
+
+The JHipster Team has created a Docker container for you that has the default users and roles. Start Keycloak using the following command.
+
+```
+docker compose -f <%- dockerServicesDir %>keycloak.yml up
+```
+
+<%_ } _%>
+<&_ } -&>
+<&_ if (fragment.othersSection) { -&>
+
+### A local Sonar server with Docker
+
+You can start a local Sonar server (accessible on http://localhost:9001) with:
+
+```
+docker compose -f <%- dockerServicesDir %>sonar.yml up -d
+```
+
+Note: we have turned off forced authentication redirect for UI in [<%- dockerServicesDir %>sonar.yml](<%- dockerServicesDir %>sonar.yml) for out of the box experience while trying out SonarQube, for real use cases turn it back on.
+
+<&_ } -&>

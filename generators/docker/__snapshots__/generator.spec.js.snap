@@ -2,7 +2,13 @@
 
 exports[`SubGenerator docker of nodejs JHipster blueprint > run > should match the files snapshot 1`] = `
 {
+  ".dockerignore": {
+    "stateCleared": "modified",
+  },
   ".yo-rc.json": {
+    "stateCleared": "modified",
+  },
+  "Dockerfile": {
     "stateCleared": "modified",
   },
   "docker/app.yml": {

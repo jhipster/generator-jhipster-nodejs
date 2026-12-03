@@ -205,7 +205,10 @@ export default class extends BaseApplicationGenerator {
   get [BaseApplicationGenerator.COMPOSING]() {
     return this.asComposingTaskGroup({
       async composingTemplateTask() {
-        await this.composeWithJHipster('docker');
+        // The docker compose files of the application and of its services, without skipDocker.
+        if (!this.blueprintConfig.skipDocker) {
+          await this.composeWithJHipster('docker');
+        }
       },
       async composeMigrations() {
         // The migrations of the entities of a SQL database, from their changelogs, like the incremental Liquibase changelogs.
