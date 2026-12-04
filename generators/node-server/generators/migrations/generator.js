@@ -8,7 +8,7 @@ import {
 import { CONTEXT_DATA_APPLICATION_ENTITIES_KEY } from 'generator-jhipster/generators/base-application/support';
 
 import { SERVER_NODEJS_SRC_DIR } from '../../../generator-nodejs-constants.js';
-import { changelogMigrations, entityRecreations, migrationOfFile } from '../../support/index.js';
+import { changelogMigrations, entityRecreations, jsonMigration } from '../../support/index.js';
 
 import { migrationFiles } from './files.js';
 
@@ -20,10 +20,12 @@ import { migrationFiles } from './files.js';
  * migration it has the data of with override: false, the ones of its own changelogs, recorded in them, and the ones of the
  * creation of an entity no changelog followed, from the entity as it is; the file the project has is kept as it is, the
  * one missing written. A migration it has not the data of (an update, a removal, a creation another changelog followed) is
- * not declared, the generation warning when its file is missing. Every migration the changelogs record is registered.
+ * not declared, the generation warning when its file is missing. Every migration the changelogs record is registered. A
+ * migration is a JSON file, its operations, which the application runs with src/migrations/support/json-migration.ts: the
+ * code running the operations is generated again with the application, a migration written once only being data.
  */
 export default class extends BaseApplicationGenerator {
-  /** The migrations declared by this generation, by changelog with its entity, written when their file is missing. */
+  /** The migrations declared by this generation, written when their file is missing. */
   #migrations = [];
 
   constructor(args, options, features) {
@@ -87,14 +89,17 @@ export default class extends BaseApplicationGenerator {
 
   get [BaseApplicationGenerator.WRITING_OBJECTS]() {
     return this.asWritingObjectsTaskGroup({
-      async writeMigrations({ application }) {
-        for (const { entity, migrations } of this.#migrations) {
-          await this.writeFiles({ sections: migrationFiles, context: { ...application, ...entity, ...migrations } });
+      async writeMigrations() {
+        for (const migration of this.#migrations) {
+          await this.writeFiles({
+            sections: migrationFiles,
+            context: { nodejsJsonMigrationFileName: migration.fileName, nodejsJsonMigration: jsonMigration(migration) },
+          });
         }
       },
       warnOfMissingMigrations() {
         // The migrations the changelogs record which this generation has not the data of: a missing one is not written again.
-        const declared = new Set(this.#migrations.flatMap(({ migrations }) => Object.values(migrations).map(({ fileName }) => fileName)));
+        const declared = new Set(this.#migrations.map(migration => migration.fileName));
         for (const { changelog, fileName } of this.#recordedMigrations()) {
           const file = this.#migrationFile(fileName);
           if (!declared.has(fileName) && !this.fs.exists(this.destinationPath(file))) {
@@ -112,7 +117,7 @@ export default class extends BaseApplicationGenerator {
       registerMigrations({ source }) {
         // The migrations every changelog records, the ones of this generation included.
         for (const { fileName } of this.#recordedMigrations()) {
-          source.addMigrationToNodeConfig(this.#migrationClass(fileName));
+          source.addJsonMigrationToNodeConfig({ fileName });
         }
       },
     });
@@ -120,17 +125,7 @@ export default class extends BaseApplicationGenerator {
 
   /** The file of a migration, by its name. */
   #migrationFile(fileName) {
-    return `${SERVER_NODEJS_SRC_DIR}/src/migrations/${fileName}.ts`;
-  }
-
-  /**
-   * The class of a migration, the one its file exports: its timestamp does not always follow from the name of the file, the
-   * migrations of an entity created again running after its removal. By the name of its file when the file exports none.
-   */
-  #migrationClass(fileName) {
-    const file = this.destinationPath(this.#migrationFile(fileName));
-    const className = this.fs.exists(file) ? /export class (\w+) implements/.exec(this.fs.read(file))?.[1] : undefined;
-    return className ? { fileName, className } : migrationOfFile(fileName);
+    return `${SERVER_NODEJS_SRC_DIR}/src/migrations/${fileName}.json`;
   }
 
   /** The migrations every changelog records (nodejsMigrations), in the order of the changelogs. */
@@ -152,13 +147,10 @@ export default class extends BaseApplicationGenerator {
   #prepareMigrations(changelog, { entity, entities, recreations, recorded }) {
     const migrations = changelogMigrations(changelog, entity, entities, recreations);
     const { name } = changelog;
-    const declared = Object.fromEntries(
-      Object.entries(migrations).filter(([, migration]) => migration && (!recorded || recorded.includes(migration.fileName))),
-    );
-    this.#migrations.push({ entity, migrations: declared });
+    const declared = Object.values(migrations).filter(migration => migration && (!recorded || recorded.includes(migration.fileName)));
+    this.#migrations.push(...declared);
     if (!recorded) {
-      const nodejsMigrations = Object.values(declared).map(migration => migration.fileName);
-      this.setObjectConfig(name, { ...this.getObjectConfig(name), nodejsMigrations });
+      this.setObjectConfig(name, { ...this.getObjectConfig(name), nodejsMigrations: declared.map(migration => migration.fileName) });
     }
     return migrations;
   }

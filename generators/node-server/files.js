@@ -54,7 +54,12 @@ export const serverFiles = {
       path: SERVER_NODEJS_DIR,
       condition: ctx => ctx.databaseTypeSql,
       // The column types of the database of the active profiles, given to the entities and to the migrations.
-      templates: ['src/migrations/support/schema.ts', 'src/common/database/column-types.ts', 'src/common/database/column-types.spec.ts'],
+      templates: [
+        'src/migrations/support/schema.ts',
+        'src/migrations/support/json-migration.ts',
+        'src/common/database/column-types.ts',
+        'src/common/database/column-types.spec.ts',
+      ],
     },
     {
       path: SERVER_NODEJS_DIR,

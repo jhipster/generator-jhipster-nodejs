@@ -1,0 +1,153 @@
+import { readFileSync, readdirSync } from 'node:fs';
+
+import type { ColumnType, MigrationInterface, QueryRunner } from 'typeorm';
+
+import {
+  type MigrationColumn,
+  type MigrationForeignKey,
+  type MigrationJoinColumn,
+  addColumns,
+  createForeignKeys,
+  createJoinTable,
+  createTable,
+  dropColumns,
+  replaceForeignKeys,
+} from './schema.ts';
+
+/**
+ * The version of the format of the JSON migrations: a migration is written once, by the generation recording the changelog
+ * of its entity, so the application reads every version written, a newer one refused.
+ */
+export const JSON_MIGRATION_VERSION = 1;
+
+/** A column of a JSON migration: its type a JavaScript type by its name (String, Number, Boolean, Date), else one of the database. */
+export type JsonMigrationColumn = Omit<MigrationColumn, 'type'> & { type: string };
+
+/** A column of a join table of a JSON migration, with its foreign key. */
+export type JsonMigrationJoinColumn = Omit<MigrationJoinColumn, 'type'> & { type: string };
+
+/** An operation of a JSON migration on the schema, run by the function of schema.ts of its name. */
+export type JsonMigrationOperation =
+  | { operation: 'createTable'; tableName: string; columns: JsonMigrationColumn[]; relationUniques?: string[] }
+  | { operation: 'addColumns'; tableName: string; columns: JsonMigrationColumn[]; relationUniques?: string[] }
+  | { operation: 'dropColumns'; tableName: string; columnNames: string[] }
+  | { operation: 'createForeignKeys'; tableName: string; foreignKeys: MigrationForeignKey[] }
+  | { operation: 'replaceForeignKeys'; tableName: string; foreignKeys: MigrationForeignKey[] }
+  /** Drops every foreign key of the table. */
+  | { operation: 'dropForeignKeys'; tableName: string }
+  | { operation: 'createJoinTable'; tableName: string; joinColumn: JsonMigrationJoinColumn; inverseJoinColumn: JsonMigrationJoinColumn }
+  | { operation: 'dropTable'; tableName: string };
+
+/**
+ * A migration of the schema as data, src/migrations/<changelogDate>-<kind><Entity>.json: the migration of a changelog of an
+ * entity, which JHipster writes once. The code running its operations is generated again with the application, so a
+ * migration does not depend on the code of the version of the application that wrote it.
+ */
+export interface JsonMigration {
+  version: number;
+  /** The name of the migration, ending with the timestamp TypeORM runs it at. */
+  name: string;
+  description?: string;
+  up: JsonMigrationOperation[];
+  down: JsonMigrationOperation[];
+}
+
+/** The JavaScript types of the columns, by their name. */
+const javascriptTypes: Record<string, ColumnType> = { String, Number, Boolean, Date };
+
+/** The type of a column of a JSON migration: a JavaScript type by its name, else the one of the database. */
+const columnType = (type: string): ColumnType => javascriptTypes[type] ?? (type as ColumnType);
+
+/** A column of a JSON migration, a join column too, with its type. */
+const withColumnType = <T extends { type: string }>(column: T): Omit<T, 'type'> & { type: ColumnType } => ({
+  ...column,
+  type: columnType(column.type),
+});
+
+/** Runs the operations of a JSON migration, in their order. */
+export const runOperations = async (queryRunner: QueryRunner, operations: JsonMigrationOperation[]): Promise<void> => {
+  for (const operation of operations) {
+    switch (operation.operation) {
+      case 'createTable':
+        await createTable(queryRunner, operation.tableName, operation.columns.map(withColumnType), {
+          relationUniques: operation.relationUniques,
+        });
+        break;
+      case 'addColumns':
+        await addColumns(queryRunner, operation.tableName, operation.columns.map(withColumnType), {
+          relationUniques: operation.relationUniques,
+        });
+        break;
+      case 'dropColumns':
+        await dropColumns(queryRunner, operation.tableName, operation.columnNames);
+        break;
+      case 'createForeignKeys':
+        await createForeignKeys(queryRunner, operation.tableName, operation.foreignKeys);
+        break;
+      case 'replaceForeignKeys':
+        await replaceForeignKeys(queryRunner, operation.tableName, operation.foreignKeys);
+        break;
+      case 'dropForeignKeys': {
+        const table = await queryRunner.getTable(operation.tableName);
+        if (table) {
+          await queryRunner.dropForeignKeys(table, table.foreignKeys);
+        }
+        break;
+      }
+      case 'createJoinTable':
+        await createJoinTable(
+          queryRunner,
+          operation.tableName,
+          withColumnType(operation.joinColumn),
+          withColumnType(operation.inverseJoinColumn),
+        );
+        break;
+      case 'dropTable':
+        await queryRunner.dropTable(operation.tableName, true);
+        break;
+      default:
+        throw new Error(`The operation ${(operation as { operation: string }).operation} of a JSON migration is unknown`);
+    }
+  }
+};
+
+/** The class of a migration of TypeORM. */
+export type MigrationClass = new () => MigrationInterface;
+
+/**
+ * The migration of TypeORM of a JSON migration of src/migrations, by the name of its file: its name the one of the JSON,
+ * ending with its timestamp, its up and its down running its operations.
+ */
+export const jsonMigration = (fileName: string): MigrationClass => {
+  const file = new URL(`../${fileName}.json`, import.meta.url);
+  const migration = JSON.parse(readFileSync(file, 'utf8')) as JsonMigration;
+  if (migration.version > JSON_MIGRATION_VERSION) {
+    throw new Error(`The migration ${fileName} has the version ${migration.version} of the format, newer than the application reads`);
+  }
+  const { name } = migration;
+  // A class named like the migration, as TypeORM names a migration by its class.
+  const { [name]: migrationClass } = {
+    [name]: class implements MigrationInterface {
+      name = name;
+
+      async up(queryRunner: QueryRunner): Promise<void> {
+        await runOperations(queryRunner, migration.up);
+      }
+
+      async down(queryRunner: QueryRunner): Promise<void> {
+        await runOperations(queryRunner, migration.down);
+      }
+    },
+  };
+  return migrationClass;
+};
+
+/**
+ * The migrations of TypeORM of every JSON migration of src/migrations, in the order of their files: the ones the typeorm CLI
+ * runs (ormconfig.ts), with the migrations of TypeScript of the folder.
+ */
+export const jsonMigrations = (): MigrationClass[] =>
+  readdirSync(new URL('..', import.meta.url))
+    .filter(file => file.endsWith('.json'))
+    .sort()
+    .map(file => jsonMigration(file.slice(0, -'.json'.length)));
