@@ -689,6 +689,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/management/metrics.controller.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/json-migration.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/schema.ts": {
     "stateCleared": "modified",
   },
@@ -1127,6 +1130,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/migrations/1570200490072-SeedUsersRoles.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/json-migration.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {
@@ -1593,6 +1599,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/migrations/1570200270082-CreateSessions.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/json-migration.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/schema.ts": {
     "stateCleared": "modified",
   },
@@ -1877,21 +1886,28 @@ The application runs the ones not run yet at startup, in the order of the timest
 
 Like the Liquibase changelogs of JHipster Spring Boot, JHipster generates the migrations of the schema: \`CreateTables\`
 creates the tables of the users and of the authorities, then each entity has the migration adding its table
-(\`<changelogDate>-AddedEntity<Entity>.ts\`, its class ending with the timestamp of its \`changelogDate\`) and, when it has
-relationships, the one adding its foreign keys and its join tables (\`<changelogDate>-AddedEntityConstraints<Entity>.ts\`,
+(\`<changelogDate>-AddedEntity<Entity>.json\`, its name ending with the timestamp of its \`changelogDate\`) and, when it has
+relationships, the one adding its foreign keys and its join tables (\`<changelogDate>-AddedEntityConstraints<Entity>.json\`,
 its timestamp plus 3000000000000), run after the tables of every entity, like the constraints changelogs of Liquibase.
-The files of the migrations are named by the date of their changelog, so their imports in \`src/orm.config.ts\`, sorted by
-path, are in the order of the changelogs. A migration is written once: a regeneration keeps the file you have as it is,
-so a database the application ran it on already keeps its schema, and a change of your own to it is kept. A missing one
-is written again when the generation has its data, the creation of an entity no changelog followed; the one of an
-update, of a removal or of a creation a change followed is not, the generation warning of it: restore it, the
-application failing to start without it.
+The files of the migrations are named by the date of their changelog, so their entries in \`src/orm.config.ts\`
+(\`jsonMigration('<file>')\`) are in the order of the changelogs. A migration is written once: a regeneration keeps the
+file you have as it is, so a database the application ran it on already keeps its schema, and a change of your own to it
+is kept. A missing one is written again when the generation has its data, the creation of an entity no changelog
+followed; the one of an update, of a removal or of a creation a change followed is not, the generation warning of it:
+restore it, the application failing to start without it.
+
+The migrations of the entities are data, like the changelogs of Liquibase: the operations on the schema of their \`up\` and
+of their \`down\` (\`createTable\`, \`addColumns\`, \`dropColumns\`, \`createForeignKeys\`, \`replaceForeignKeys\`, \`dropForeignKeys\`,
+\`createJoinTable\`, \`dropTable\`), with the \`version\` of their format. The code running them,
+[src/migrations/support/json-migration.ts](src/migrations/support/json-migration.ts), is generated again with the
+application, so a migration written by a former version keeps running with the code of the current one. \`nest build\`
+copies them to \`dist/migrations\`.
 
 Like the incremental changelogs of Liquibase, a regeneration keeps the migrations of an entity and generates the ones of
 its changes since, run after the others (their timestamp plus 6000000000000):
-\`<changelogDate>-UpdatedEntity<Entity>.ts\` adds the columns of the added fields and drops the ones of the removed fields,
-then \`<changelogDate>-UpdatedEntityConstraints<Entity>.ts\` adds and drops the join columns, their foreign keys and the join
-tables of the relationships, and \`<changelogDate>-RemovedEntity<Entity>.ts\` drops the join tables and the table of a removed
+\`<changelogDate>-UpdatedEntity<Entity>.json\` adds the columns of the added fields and drops the ones of the removed fields,
+then \`<changelogDate>-UpdatedEntityConstraints<Entity>.json\` adds and drops the join columns, their foreign keys and the
+join tables of the relationships, and \`<changelogDate>-RemovedEntity<Entity>.json\` drops the join tables and the table of a removed
 entity, after the updates of the entities whose relationships referenced it. An entity created again after its removal
 has its table created after the migration dropping it, among the migrations of the changes, and the foreign keys and the
 join tables referencing it after its table. The changes are the changelogs JHipster
@@ -1903,9 +1919,10 @@ to a table having rows needs a migration of your own giving them a value (\`npm 
 
 The application runs the migrations [src/orm.config.ts](src/orm.config.ts) lists: import the class of a migration of
 your own and add it to \`migrations\`, so the application runs it at startup, like the ones JHipster adds. The
-\`typeorm:migration:run\` script runs every migration of the \`src/migrations\` folder (built in \`dist/migrations\`).
+\`typeorm:migration:run\` script runs every migration of the \`src/migrations\` folder (built in \`dist/migrations\`), the
+JSON ones included.
 
-TypeORM runs the migrations in the order of the timestamp ending their class name. The \`typeorm:migration:create\` and
+TypeORM runs the migrations in the order of the timestamp ending their name (the class name of a migration of TypeScript). The \`typeorm:migration:create\` and
 \`typeorm:migration:generate\` scripts give a migration of your own its time plus 6000000000000
 (see [typeorm-migration.ts](typeorm-migration.ts)), so it runs after the migrations JHipster generates for the entities,
 on an empty database too, like the changelogs added at the end of the \`master.xml\` of Liquibase.
@@ -2450,6 +2467,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/migrations/1570200490072-SeedUsersRoles.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/json-migration.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {

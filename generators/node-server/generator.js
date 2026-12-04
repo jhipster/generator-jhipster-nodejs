@@ -34,6 +34,7 @@ import {
   serverEnumInfo,
   thymeleafMailToHandlebars,
   toOneSortExample,
+  typescriptColumnType,
   userAuthorityJoinTable,
 } from './support/index.js';
 
@@ -332,6 +333,17 @@ export default class extends BaseApplicationGenerator {
               contentToAdd: `${className},`,
             }),
           );
+        // A JSON migration of src/migrations, the one of a changelog of an entity, run by the jsonMigration of
+        // src/migrations/support/json-migration.ts, which reads it.
+        source.addJsonMigrationToNodeConfig = ({ fileName }) =>
+          this.editFile(
+            `${nodeServerRootDir}src/orm.config.ts`,
+            addOrmConfigImport("import { jsonMigration } from './migrations/support/json-migration.ts';"),
+            createNeedleCallback({
+              needle: 'add-migration-to-ormconfig-migrations',
+              contentToAdd: `jsonMigration('${fileName}'),`,
+            }),
+          );
         // A module imported by the application module, like the module of an entity or a global module of a blueprint:
         // moduleClass, of modulePath (from src/, like entities/foo/foo.module.ts).
         source.addModuleToAppModule = ({ moduleClass, modulePath }) =>
@@ -511,7 +523,9 @@ export default class extends BaseApplicationGenerator {
         if (!application.databaseTypeSql) return;
         // The migrations of the SQL databases, like the Liquibase changelogs of JHipster Spring Boot (see support/migrations.js).
         if (application.generateBuiltInUserEntity) {
-          application.nodejsUserPrimaryKeyColumn = primaryKeyColumn(application.user);
+          const userPrimaryKeyColumn = primaryKeyColumn(application.user);
+          // The TypeScript of its type, in the migration CreateTables.
+          application.nodejsUserPrimaryKeyColumn = { ...userPrimaryKeyColumn, type: typescriptColumnType(userPrimaryKeyColumn.type) };
           application.nodejsUserAuthorityJoinTable = userAuthorityJoinTable(application);
         }
         // The migrations of the entities are the ones of their changelogs (the migrations generator).
