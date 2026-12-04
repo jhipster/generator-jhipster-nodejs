@@ -22,8 +22,9 @@ import { serverEnumInfo } from './enums.js';
  * and AddedEntityConstraints, then each update at the date of its changelog plus MIGRATION_TIMESTAMP_OFFSET (after the
  * constraints, like the incremental changelogs at the end of master.xml): UpdatedEntity adds the columns of the added
  * fields and drops the ones of the removed fields, then UpdatedEntityConstraints, 1 ms after, adds and drops the join
- * columns, their foreign keys and the join tables of the relationships. A migration is written once, by the generation
- * recording its changelog.
+ * columns, their foreign keys and the join tables of the relationships. An entity created again after its removal has its
+ * table among the migrations of the changes too, after the one dropping it, and the constraints referencing it after it
+ * (entityRecreations). A migration is written once, by the generation recording its changelog.
  */
 
 /**
@@ -67,17 +68,56 @@ const migrationTimestampOffsets = {
  * The class and the file of a migration of an entity, by its kind and the date of its changelog: its class ends with its
  * timestamp, the order TypeORM runs it in, and its file starts with the date of its changelog, so the files of the
  * migrations, and their imports sorted by path, are in the order of the changelogs, the ones of a new changelog after the
- * others. formerFileName is the file of the migration up to 0.0.2 of the blueprint (`<timestamp>-<kind><Entity>`).
+ * others.
  */
-const migrationName = (kind, entityClass, changelogDate) => {
-  const timestamp = changelogDateToTimestamp(changelogDate) + migrationTimestampOffsets[kind];
+const migrationName = (kind, entityClass, changelogDate, { runDate = changelogDate, offset = migrationTimestampOffsets[kind] } = {}) => {
+  const timestamp = changelogDateToTimestamp(runDate) + offset;
   return {
     timestamp,
     className: `${kind}${entityClass}${timestamp}`,
     fileName: `${changelogDate}-${kind}${entityClass}`,
-    formerFileName: `${timestamp}-${kind}${entityClass}`,
   };
 };
+
+/**
+ * The dates of the entities created again after their removal, by their name: the date of the last creation of each one
+ * that follows a removal of it. Its table is created after the migration dropping it, among the migrations of the changes
+ * (MIGRATION_TIMESTAMP_OFFSET), and so are the constraints referencing it, which run after it.
+ * @param {{ operation: string, entityName: string, changelogDate: string }[]} changelogs the changelogs, sorted by date
+ * @returns {Map<string, string>}
+ */
+export const entityRecreations = changelogs => {
+  const removed = new Set();
+  const recreations = new Map();
+  for (const { operation, entityName, changelogDate } of changelogs) {
+    if (operation === 'remove') {
+      removed.add(entityName);
+    } else if (operation === 'create' && removed.has(entityName)) {
+      recreations.set(entityName, changelogDate);
+    }
+  }
+  return recreations;
+};
+
+/**
+ * The timing of a migration of constraints referencing the tables of entities created again (entityRecreations): after the
+ * last of those tables, among the migrations of the changes, its date the latest of its changelog and of their creations.
+ * None when it references none, the migration keeping the timing of its kind.
+ * @param {string} changelogDate the date of the changelog of the migration
+ * @param {string[]} entityNames the entities the constraints reference
+ * @param {Map<string, string>} recreations the entities created again (entityRecreations)
+ */
+const afterRecreations = (changelogDate, entityNames, recreations) => {
+  const dates = entityNames.map(name => recreations.get(name)).filter(date => date !== undefined);
+  if (dates.length === 0) return {};
+  return { runDate: [changelogDate, ...dates].sort().at(-1), offset: MIGRATION_TIMESTAMP_OFFSET + 1 };
+};
+
+/** The names of the entities the join columns and the join tables of relationships reference. */
+const referencedEntityNames = relationships =>
+  relationships
+    .filter(relationship => hasJoinColumn(relationship) || hasJoinTable(relationship))
+    .map(({ otherEntity }) => otherEntity.name);
 
 /** The TypeScript of the type of a column whose @Column decorator has none: the TypeScript type of its property. */
 const typeOfFieldType = {
@@ -211,10 +251,16 @@ export const joinTable = (entity, relationship) => {
 };
 
 /** The migration adding the table of an entity, its name, its class and its columns, at the date of its creation. */
-export const entityMigration = (entity, changelogDate = entity.changelogDate) => {
+export const entityMigration = (entity, changelogDate = entity.changelogDate, recreations = new Map()) => {
   const relationships = joinColumnRelationships(entity);
   return {
-    ...migrationName('AddedEntity', entity.entityClass, changelogDate),
+    // Created again after its removal: after the migration dropping it.
+    ...migrationName(
+      'AddedEntity',
+      entity.entityClass,
+      changelogDate,
+      recreations.has(entity.name) ? { offset: MIGRATION_TIMESTAMP_OFFSET } : {},
+    ),
     tableName: entity.entityTableName,
     columns: [
       primaryKeyColumn(entity),
@@ -235,12 +281,17 @@ export const entityMigration = (entity, changelogDate = entity.changelogDate) =>
  * The migration adding the constraints of an entity, its foreign keys and its join tables, when it has some: run after the
  * migrations of every table, like the constraints changelogs of JHipster run after every table.
  */
-export const constraintsMigration = (entity, changelogDate = entity.changelogDate) => {
+export const constraintsMigration = (entity, changelogDate = entity.changelogDate, recreations = new Map()) => {
   const joinColumns = joinColumnRelationships(entity);
   const joinTables = joinTableRelationships(entity);
   if (joinColumns.length === 0 && joinTables.length === 0) return undefined;
   return {
-    ...migrationName('AddedEntityConstraints', entity.entityClass, changelogDate),
+    ...migrationName(
+      'AddedEntityConstraints',
+      entity.entityClass,
+      changelogDate,
+      afterRecreations(changelogDate, [entity.name, ...referencedEntityNames(entity.relationships)], recreations),
+    ),
     tableName: entity.entityTableName,
     foreignKeys: joinColumns.map(foreignKey),
     joinTables: joinTables.map(relationship => joinTable(entity, relationship)),
@@ -305,17 +356,18 @@ const foreignKeyCode = ({ columnName, referencedTableName, referencedColumnName,
  * @param {any} changelog the changelog
  * @param {any} entity the entity, prepared: none for a removal
  * @param {any[]} entities the entities of the application, prepared
+ * @param {Map<string, string>} [recreations] the entities created again after their removal (entityRecreations)
  */
-export const changelogMigrations = (changelog, entity, entities) => {
+export const changelogMigrations = (changelog, entity, entities, recreations = new Map()) => {
   const { changelogDate } = changelog;
   if (changelog.operation === 'create') {
     return {
-      nodejsMigration: entityMigration(entity, changelogDate),
-      nodejsConstraintsMigration: constraintsMigration(entity, changelogDate),
+      nodejsMigration: entityMigration(entity, changelogDate, recreations),
+      nodejsConstraintsMigration: constraintsMigration(entity, changelogDate, recreations),
     };
   }
   if (changelog.operation === 'update') {
-    const changes = { entity, changelogDate, ...changelogChanges(changelog, entity, entities) };
+    const changes = { entity, changelogDate, recreations, ...changelogChanges(changelog, entity, entities) };
     return {
       nodejsUpdatedMigration: updatedEntityMigration(changes),
       // The relationships after the fields, whose join columns may reference them.
@@ -433,7 +485,7 @@ const hasJoinTable = ({ relationshipType, ownerSide }) => relationshipType === '
  * The migration of the relationships of an entity an update changelog changes, like the updated_entity_constraints changelog
  * of Liquibase: the join columns with their foreign keys and the join tables of the added relationships, and the ones of
  * the removed relationships dropped. None without a join column or a join table added or removed.
- * @param {{ entity: any, changelogDate: string, addedRelationships: any[], removedRelationships: any[], changedActionsRelationships?: any[] }} changes the changes of the changelog (changelogChanges)
+ * @param {{ entity: any, changelogDate: string, addedRelationships: any[], removedRelationships: any[], changedActionsRelationships?: any[], recreations?: Map<string, string> }} changes the changes of the changelog (changelogChanges), and the entities created again (entityRecreations)
  */
 export const updatedConstraintsMigration = ({
   entity,
@@ -441,6 +493,7 @@ export const updatedConstraintsMigration = ({
   addedRelationships,
   removedRelationships,
   changedActionsRelationships = [],
+  recreations = new Map(),
 }) => {
   const addedJoinColumns = addedRelationships.filter(hasJoinColumn);
   const changes = {
@@ -460,7 +513,12 @@ export const updatedConstraintsMigration = ({
   };
   if (Object.values(changes).every(list => list.length === 0)) return undefined;
   return {
-    ...migrationName('UpdatedEntityConstraints', entity.entityClass, changelogDate),
+    ...migrationName(
+      'UpdatedEntityConstraints',
+      entity.entityClass,
+      changelogDate,
+      afterRecreations(changelogDate, referencedEntityNames(addedRelationships), recreations),
+    ),
     tableName: entity.entityTableName,
     ...changes,
     // The TypeScript of the names of the join columns, of the unique ones of the one-to-one relationships, and of the helpers
