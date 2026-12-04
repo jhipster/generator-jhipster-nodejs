@@ -8,6 +8,7 @@ import {
   changelogMigrations,
   constraintsMigration,
   entityMigration,
+  entityRecreations,
   fieldColumn,
   foreignKeyActions,
   joinTable,
@@ -241,7 +242,6 @@ describe('entityMigration', () => {
       timestamp,
       className: `AddedEntityCountry${timestamp}`,
       fileName: '20231215172615-AddedEntityCountry',
-      formerFileName: `${timestamp}-AddedEntityCountry`,
       tableName: 'country',
       columns: [
         { name: 'id', type: 'Number', primary: true, generated: 'increment' },
@@ -333,7 +333,6 @@ describe('constraintsMigration', () => {
       timestamp,
       className: `AddedEntityConstraintsCountry${timestamp}`,
       fileName: '20231215172615-AddedEntityConstraintsCountry',
-      formerFileName: `${timestamp}-AddedEntityConstraintsCountry`,
       tableName: 'country',
       foreignKeys: [
         { columnName: 'ownerId', referencedTableName: 'jhi_user', referencedColumnName: 'id' },
@@ -547,6 +546,23 @@ describe('the migrations of an update changelog', () => {
   });
 });
 
+describe('entityRecreations', () => {
+  it('gives the date of the last creation of each entity following a removal of it', () => {
+    const changelog = (operation, entityName, changelogDate) => ({ operation, entityName, changelogDate });
+    expect(
+      entityRecreations([
+        changelog('create', 'Shop', '20240101000000'),
+        changelog('create', 'Region', '20240101000001'),
+        changelog('remove', 'Shop', '20240102000000'),
+        changelog('create', 'Shop', '20240103000000'),
+        changelog('update', 'Region', '20240103000001'),
+        changelog('remove', 'Shop', '20240104000000'),
+        changelog('create', 'Shop', '20240105000000'),
+      ]),
+    ).toEqual(new Map([['Shop', '20240105000000']]));
+  });
+});
+
 describe('changelogMigrations', () => {
   it('gives the migrations of a creation at the date of its changelog: the table, then the constraints', () => {
     const timestamp = changelogDateToTimestamp('20240101000000');
@@ -561,6 +577,35 @@ describe('changelogMigrations', () => {
       nodejsConstraintsMigration: expect.objectContaining({
         className: `AddedEntityConstraintsShop${timestamp + CONSTRAINTS_TIMESTAMP_OFFSET}`,
       }),
+    });
+  });
+
+  it('gives the migrations of an entity created again after the one dropping it, its constraints after the tables they reference', () => {
+    const shop = entity({
+      name: 'Shop',
+      entityClass: 'Shop',
+      entityTableName: 'shop',
+      primaryKey,
+      relationships: [relationship({ relationshipType: 'many-to-one', relationshipFieldName: 'region', otherEntity: region })],
+    });
+    // Region created again after Shop, in the same generation: the constraints of Shop run after its table.
+    const recreations = new Map([
+      ['Shop', '20240103000000'],
+      ['Region', '20240103000001'],
+    ]);
+    const migrations = changelogMigrations({ operation: 'create', changelogDate: '20240103000000' }, shop, [region], recreations);
+    expect(migrations.nodejsMigration).toMatchObject({
+      timestamp: changelogDateToTimestamp('20240103000000') + MIGRATION_TIMESTAMP_OFFSET,
+      fileName: '20240103000000-AddedEntityShop',
+    });
+    expect(migrations.nodejsConstraintsMigration).toMatchObject({
+      timestamp: changelogDateToTimestamp('20240103000001') + MIGRATION_TIMESTAMP_OFFSET + 1,
+      fileName: '20240103000000-AddedEntityConstraintsShop',
+    });
+    // An entity not created again keeps the timing of a creation.
+    expect(changelogMigrations({ operation: 'create', changelogDate: '20240103000000' }, shop, [region], new Map())).toMatchObject({
+      nodejsMigration: { timestamp: changelogDateToTimestamp('20240103000000') },
+      nodejsConstraintsMigration: { timestamp: changelogDateToTimestamp('20240103000000') + CONSTRAINTS_TIMESTAMP_OFFSET },
     });
   });
 
@@ -584,7 +629,6 @@ describe('changelogMigrations', () => {
         timestamp,
         className: `RemovedEntityStore${timestamp}`,
         fileName: '20240101000000-RemovedEntityStore',
-        formerFileName: `${timestamp}-RemovedEntityStore`,
         entityName: 'store',
         tableName: 'store',
         joinTables: ['rel_store__products'],
