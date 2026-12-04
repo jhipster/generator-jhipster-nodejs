@@ -431,7 +431,10 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
   "server/src/migrations/1570200490072-SeedUsersRoles.ts": {
     "stateCleared": "modified",
   },
-  "server/src/migrations/20200101000100-AddedEntityFoo.ts": {
+  "server/src/migrations/20200101000100-AddedEntityFoo.json": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/json-migration.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {

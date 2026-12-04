@@ -9,6 +9,8 @@
 export type NodejsSource = {
   /** A migration of TypeORM registered in src/orm.config.ts: the class className of src/migrations/<fileName>.ts. */
   addMigrationToNodeConfig(migration: { className: string; fileName: string }): void;
+  /** A JSON migration of src/migrations (a changelog of an entity), run by src/migrations/support/json-migration.ts. */
+  addJsonMigrationToNodeConfig(migration: { fileName: string }): void;
   /** A module imported by the application module: moduleClass of src/<modulePath>, like entities/foo/foo.module.ts. */
   addModuleToAppModule(module: { moduleClass: string; modulePath: string }): void;
 };

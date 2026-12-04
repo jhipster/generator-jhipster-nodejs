@@ -8,7 +8,7 @@ import {
 import { CONTEXT_DATA_APPLICATION_ENTITIES_KEY } from 'generator-jhipster/generators/base-application/support';
 
 import { SERVER_NODEJS_SRC_DIR } from '../../../generator-nodejs-constants.js';
-import { changelogMigrations, migrationOfFile } from '../../support/index.js';
+import { changelogMigrations, entityRecreations, jsonMigration } from '../../support/index.js';
 
 import { migrationFiles } from './files.js';
 
@@ -16,11 +16,16 @@ import { migrationFiles } from './files.js';
  * The migrations of the entities of a SQL server, like the incremental Liquibase changelogs of JHipster Spring Boot: the
  * migrations of the changelogs of the entities JHipster records (jhipster:base-application:database-changelogs, the
  * changelogs custom object), a creation AddedEntity and AddedEntityConstraints, an update UpdatedEntity and
- * UpdatedEntityConstraints (see support/migrations.js). A generation writes the migrations of its own changelogs, recorded
- * in them, and registers every one: the ones of the former changelogs as they record them, written once.
+ * UpdatedEntityConstraints (see support/migrations.js). A migration is written once: each generation declares every
+ * migration it has the data of with override: false, the ones of its own changelogs, recorded in them, and the ones of the
+ * creation of an entity no changelog followed, from the entity as it is; the file the project has is kept as it is, the
+ * one missing written. A migration it has not the data of (an update, a removal, a creation another changelog followed) is
+ * not declared, the generation warning when its file is missing. Every migration the changelogs record is registered. A
+ * migration is a JSON file, its operations, which the application runs with src/migrations/support/json-migration.ts: the
+ * code running the operations is generated again with the application, a migration written once only being data.
  */
 export default class extends BaseApplicationGenerator {
-  /** The migrations of the changelogs of this generation, with their entity. */
+  /** The migrations declared by this generation, written when their file is missing. */
   #migrations = [];
 
   constructor(args, options, features) {
@@ -54,13 +59,28 @@ export default class extends BaseApplicationGenerator {
     return {
       prepareMigrations: ({ changelogs }) => {
         const entities = this.#entities;
+        // The entities created again after their removal, their migrations run after the one dropping them.
+        const recreations = entityRecreations(changelogs);
         // The last changelog of each entity, the changelogs being sorted by date.
         const lastChangelogs = new Map(changelogs.map(changelog => [changelog.entityName, changelog]));
-        for (const changelog of changelogs.filter(changelog => this.#writesMigrations(changelog, lastChangelogs))) {
+        for (const changelog of changelogs) {
+          const recorded = this.getObjectConfig(changelog.name)?.nodejsMigrations;
           // The entity of a creation or an update; a removal has none, its migration written from the entity before it.
           const entity = entities.find(entity => entity.name === changelog.entityName);
-          if (!(entity ?? changelog.previousEntity).skipServer) {
-            this.#prepareMigrations(changelog, entity, entities);
+          if (!recorded && isNewEntityChangelog(this, changelog)) {
+            if (!(entity ?? changelog.previousEntity).skipServer) {
+              this.#warnOfChanges(changelog, entity, this.#prepareMigrations(changelog, { entity, entities, recreations }));
+            }
+          } else if (
+            changelog.operation === 'create' &&
+            entity &&
+            !entity.skipServer &&
+            lastChangelogs.get(changelog.entityName) === changelog
+          ) {
+            // The creation of an entity no changelog followed, from the entity as it is: the migrations it records, or, for a
+            // project the changelogs of which record none (generated before JHipster recorded them, or by a former version of
+            // the blueprint, whose migrations are not kept), the ones of the entity, recorded.
+            this.#prepareMigrations(changelog, { entity, entities, recreations, recorded });
           }
         }
       },
@@ -69,11 +89,23 @@ export default class extends BaseApplicationGenerator {
 
   get [BaseApplicationGenerator.WRITING_OBJECTS]() {
     return this.asWritingObjectsTaskGroup({
-      async writeMigrations({ application }) {
-        for (const { entity, migrations, formerFileNames } of this.#migrations) {
-          await this.writeFiles({ sections: migrationFiles, context: { ...application, ...entity, ...migrations } });
-          for (const formerFileName of formerFileNames) {
-            this.removeFile(`${SERVER_NODEJS_SRC_DIR}/src/migrations/${formerFileName}.ts`);
+      async writeMigrations() {
+        for (const migration of this.#migrations) {
+          await this.writeFiles({
+            sections: migrationFiles,
+            context: { nodejsJsonMigrationFileName: migration.fileName, nodejsJsonMigration: jsonMigration(migration) },
+          });
+        }
+      },
+      warnOfMissingMigrations() {
+        // The migrations the changelogs record which this generation has not the data of: a missing one is not written again.
+        const declared = new Set(this.#migrations.map(migration => migration.fileName));
+        for (const { changelog, fileName } of this.#recordedMigrations()) {
+          const file = this.#migrationFile(fileName);
+          if (!declared.has(fileName) && !this.fs.exists(this.destinationPath(file))) {
+            this.log.warn(
+              `The migration ${file} of the changelog ${changelog.name} is missing, and the generation cannot write it again, the entity changed since: restore it, the application failing to start without it.`,
+            );
           }
         }
       },
@@ -84,43 +116,73 @@ export default class extends BaseApplicationGenerator {
     return this.asPostWritingObjectsTaskGroup({
       registerMigrations({ source }) {
         // The migrations every changelog records, the ones of this generation included.
-        for (const changelog of this.changelogs) {
-          for (const fileName of this.getObjectConfig(changelog.name)?.nodejsMigrations ?? []) {
-            source.addMigrationToNodeConfig(migrationOfFile(fileName));
-          }
+        for (const { fileName } of this.#recordedMigrations()) {
+          source.addJsonMigrationToNodeConfig({ fileName });
         }
       },
     });
   }
 
-  /**
-   * Whether the migrations of a changelog are written: the ones of a changelog of this generation, and the ones of the
-   * creation of an entity, its last changelog, generated again from the entity, which has not changed since (a project
-   * whose changelogs JHipster records for the first time, its entities as they are, included). The migrations of an
-   * update recorded before are kept: the entity before it is only known to the generation recording it.
-   */
-  #writesMigrations(changelog, lastChangelogs) {
-    return (
-      isNewEntityChangelog(this, changelog) || (changelog.operation === 'create' && lastChangelogs.get(changelog.entityName) === changelog)
-    );
+  /** The file of a migration, by its name. */
+  #migrationFile(fileName) {
+    return `${SERVER_NODEJS_SRC_DIR}/src/migrations/${fileName}.json`;
+  }
+
+  /** The migrations every changelog records (nodejsMigrations), in the order of the changelogs. */
+  *#recordedMigrations() {
+    for (const changelog of this.changelogs) {
+      for (const fileName of this.getObjectConfig(changelog.name)?.nodejsMigrations ?? []) {
+        yield { changelog, fileName };
+      }
+    }
   }
 
   /**
-   * The migrations of a changelog of this generation (support/migrations.js), written with its entity, and recorded in its
-   * object (nodejsMigrations), which the next generations register.
+   * The migrations of a changelog (support/migrations.js), declared with its entity: the ones it records, else every one,
+   * recorded in its object (nodejsMigrations), which the next generations register.
+   * @param {{ entity: any, entities: any[], recreations: Map<string, string>, recorded?: string[] }} context the entity of the
+   * changelog, the entities of the application, the ones created again after their removal (entityRecreations), and the
+   * migrations the changelog records
    */
-  #prepareMigrations(changelog, entity, entities) {
-    const migrations = changelogMigrations(changelog, entity, entities);
+  #prepareMigrations(changelog, { entity, entities, recreations, recorded }) {
+    const migrations = changelogMigrations(changelog, entity, entities, recreations);
     const { name } = changelog;
-    const recorded = this.getObjectConfig(name)?.nodejsMigrations ?? [];
-    const written = Object.values(migrations).filter(Boolean);
-    this.#migrations.push({
-      entity,
-      migrations,
-      // The files of the creation of an entity generated again, named by their timestamp up to 0.0.2 of the blueprint (its
-      // changelog recording them so, or none), now by the date of its changelog.
-      formerFileNames: written.filter(migration => !recorded.includes(migration.fileName)).map(migration => migration.formerFileName),
-    });
-    this.setObjectConfig(name, { ...this.getObjectConfig(name), nodejsMigrations: written.map(migration => migration.fileName) });
+    const declared = Object.values(migrations).filter(migration => migration && (!recorded || recorded.includes(migration.fileName)));
+    this.#migrations.push(...declared);
+    if (!recorded) {
+      this.setObjectConfig(name, { ...this.getObjectConfig(name), nodejsMigrations: declared.map(migration => migration.fileName) });
+    }
+    return migrations;
+  }
+
+  /**
+   * The warnings of a changelog of this generation, of its migrations: the data its removal deletes, and the changes of an
+   * update the migrations do not migrate, a migration of the developer's own changing the database instead.
+   */
+  #warnOfChanges(changelog, entity, { nodejsRemovedMigration }) {
+    const { entityName, operation } = changelog;
+    if (nodejsRemovedMigration) {
+      const { tableName, joinTables } = nodejsRemovedMigration;
+      this.log.warn(
+        `The migration of the removal of the entity ${entityName} drops its table ${tableName}${
+          joinTables.length > 0 ? ` and its join tables ${joinTables.join(', ')}` : ''
+        }, deleting their data.`,
+      );
+    } else if (operation === 'update') {
+      const notMigrated = [
+        ...(changelog.changedFields ?? []).map(field => `the field ${field}`),
+        // The microservice of an entity is not of its table.
+        ...(changelog.changedProperties ?? [])
+          .filter(property => property !== 'microserviceName')
+          .map(property => `the ${property} of the entity`),
+      ];
+      if (notMigrated.length > 0) {
+        this.log.warn(
+          `The migrations of the entity ${entityName} do not migrate ${notMigrated.join(', ')}, changed: change the table ${
+            entity.entityTableName
+          } with a migration of your own (npm run typeorm:migration:generate).`,
+        );
+      }
+    }
   }
 }
