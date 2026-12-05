@@ -30,6 +30,13 @@ describe('metrics', () => {
     expect(details?.items).toEqual([{ title: 'old_space', value: '50%', status: 'success', lines: [], cells: ['1M', '2M', '2M'] }]);
   });
 
+  it('should give 0% for a space without max', () => {
+    const [{ details }] = toMetrics([{ ...metrics, memory: { ...metrics.memory, old_space: { used: 1048576, committed: 1048576, max: 0 } } }])[0]
+      .blocks;
+
+    expect(details?.items[0]).toMatchObject({ title: 'old_space', value: '0%' });
+  });
+
   it('should show the memory and the process', () => {
     const [memory, process] = toMetrics([metrics])[0].blocks;
 

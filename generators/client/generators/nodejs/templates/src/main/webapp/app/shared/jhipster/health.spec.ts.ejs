@@ -13,4 +13,10 @@ describe('health', () => {
     expect(checks).toHaveLength(1);
     expect(checks[0]).toMatchObject({ id: 'db', healthy: false });
   });
+
+  it('should label a component and a status it does not know by their names', () => {
+    const [check] = toHealthChecks({ status: 'UP', components: { custom: { status: 'FROZEN' } } });
+
+    expect(check).toMatchObject({ id: 'custom', label: { text: 'custom' }, status: { text: 'FROZEN' }, healthy: false });
+  });
 });
