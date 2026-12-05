@@ -46,35 +46,5 @@
 <%_ } _%>
   "workspaces": [
       "server"
-  ],
-  "scripts": {
-    "backend:start": "<%- clientPackageManager %> run start:server",
-<%_ if (clientFrameworkAny) { _%>
-    "app:start": "<%- clientPackageManager %> run build && BACKEND_ENV=dev <%- clientPackageManager %> run start:prod -w server",
-    "ci:e2e:package": "<%- clientPackageManager %> run build",
-  <%_ if ((testFrameworks ?? []).some(testFramework => ['cypress', 'playwright'].includes(testFramework))) { _%>
-    "e2e": "<%- clientPackageManager %> run e2e -w client",
-  <%_ } _%>
-    "ci:e2e:server:start": "BACKEND_ENV=test <%- clientPackageManager %> run start:prod -w server",
-    "build": "<%- clientPackageManager %> run build -w server && <%- clientPackageManager %> run build -w client",
-<%_ } else { _%>
-    "build": "<%- clientPackageManager %> run build -w server",
-<%_ } _%>
-    "build:app": "<%- clientPackageManager %> run build -w server",
-    "lint": "<%- clientPackageManager %> run lint --workspaces",
-    "lint:fix": "<%- clientPackageManager %> run lint:fix --workspaces",
-<%_ if (clientFrameworkAny) { _%>
-    "start": "concurrently -k -s first -n application,client -c red,green npm:start:server npm:start:client",
-<%_ } else { _%>
-    "start": "<%- clientPackageManager %> run start:server",
-<%_ } _%>
-    "start:server": "<%- clientPackageManager %> run start -w server",
-<%_ if (clientFrameworkAny) { _%>
-    "start:client": "<%- clientPackageManager %> run start -w client",
-    "test:client": "<%- clientPackageManager %> test -w client",
-<%_ } _%>
-    "test:server": "<%- clientPackageManager %> test -w server",
-    "test:server:e2e": "<%- clientPackageManager %> run test:e2e -w server",
-    "test": "<%- clientPackageManager %> test --workspaces"
-  }
+  ]
 }

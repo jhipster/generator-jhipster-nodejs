@@ -1,4 +1,5 @@
 import BaseApplicationGenerator from 'generator-jhipster/generators/base-application';
+import { mutateDefaults } from 'generator-jhipster/utils';
 
 export default class extends BaseApplicationGenerator {
   constructor(args, opts, features) {
@@ -26,15 +27,13 @@ export default class extends BaseApplicationGenerator {
     });
   }
 
-  get [BaseApplicationGenerator.POST_WRITING]() {
-    return this.asPostWritingTaskGroup({
+  get [BaseApplicationGenerator.POST_PREPARING]() {
+    return this.asPostPreparingTaskGroup({
       packageJsonDockerScripts({ application }) {
-        // The build of the image of the application.
-        this.packageJson.merge({
-          scripts: {
-            'ci:docker:build': `${application.clientPackageManager} run docker:build`,
-            'docker:build': `docker build -t ${application.baseName.toLowerCase()} .`,
-          },
+        // The build of the image of the application, in the scripts of the root package.json (see node-server).
+        mutateDefaults(application.packageJsonScripts, {
+          'ci:docker:build': `${application.clientPackageManager} run docker:build`,
+          'docker:build': `docker build -t ${application.baseName.toLowerCase()} .`,
         });
       },
     });
