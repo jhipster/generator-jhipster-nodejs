@@ -347,13 +347,25 @@ exports[`SubGenerator client of nodejs JHipster blueprint > run > should match t
   "client/src/app/core/auth/user-route-access.service.ts": {
     "stateCleared": "modified",
   },
+  "client/src/app/core/interceptor/auth-expired.interceptor.spec.ts": {
+    "stateCleared": "modified",
+  },
   "client/src/app/core/interceptor/auth-expired.interceptor.ts": {
     "stateCleared": "modified",
   },
   "client/src/app/core/interceptor/auth.interceptor.ts": {
     "stateCleared": "modified",
   },
+  "client/src/app/core/interceptor/error-handler.interceptor.spec.ts": {
+    "stateCleared": "modified",
+  },
   "client/src/app/core/interceptor/error-handler.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "client/src/app/core/interceptor/language.interceptor.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "client/src/app/core/interceptor/language.interceptor.ts": {
     "stateCleared": "modified",
   },
   "client/src/app/core/interceptor/notification.interceptor.ts": {
@@ -387,12 +399,6 @@ exports[`SubGenerator client of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "client/src/app/core/util/index.ts": {
-    "stateCleared": "modified",
-  },
-  "client/src/app/core/util/operators.spec.ts": {
-    "stateCleared": "modified",
-  },
-  "client/src/app/core/util/operators.ts": {
     "stateCleared": "modified",
   },
   "client/src/app/core/util/parse-links.service.spec.ts": {
@@ -707,6 +713,12 @@ exports[`SubGenerator client of nodejs JHipster blueprint > run > should match t
   "client/src/app/shared/filter/index.ts": {
     "stateCleared": "modified",
   },
+  "client/src/app/shared/form/form-values.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "client/src/app/shared/form/form-values.ts": {
+    "stateCleared": "modified",
+  },
   "client/src/app/shared/form/index.ts": {
     "stateCleared": "modified",
   },
@@ -714,6 +726,18 @@ exports[`SubGenerator client of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "client/src/app/shared/form/select-options.directive.ts": {
+    "stateCleared": "modified",
+  },
+  "client/src/app/shared/form/server-error.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "client/src/app/shared/form/server-error.ts": {
+    "stateCleared": "modified",
+  },
+  "client/src/app/shared/form/server-field-errors.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "client/src/app/shared/form/server-field-errors.ts": {
     "stateCleared": "modified",
   },
   "client/src/app/shared/jhipster/admin.samples.ts": {
@@ -735,6 +759,12 @@ exports[`SubGenerator client of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "client/src/app/shared/jhipster/data-utils.ts": {
+    "stateCleared": "modified",
+  },
+  "client/src/app/shared/jhipster/entity-url.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "client/src/app/shared/jhipster/entity-url.ts": {
     "stateCleared": "modified",
   },
   "client/src/app/shared/jhipster/error.constants.ts": {
@@ -810,6 +840,9 @@ exports[`SubGenerator client of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "client/src/app/shared/language/translate.directive.ts": {
+    "stateCleared": "modified",
+  },
+  "client/src/app/shared/language/translation.provider.spec.ts": {
     "stateCleared": "modified",
   },
   "client/src/app/shared/language/translation.provider.ts": {
@@ -920,6 +953,9 @@ exports[`SubGenerator client of nodejs JHipster blueprint > run > should match t
   "client/src/content/images/logo-jhipster.png": {
     "stateCleared": "modified",
   },
+  "client/src/content/js/loading-error.js": {
+    "stateCleared": "modified",
+  },
   "client/src/content/scss/_bootstrap-variables.scss": {
     "stateCleared": "modified",
   },
@@ -1026,9 +1062,6 @@ exports[`SubGenerator client of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "server/src/i18n/messages_en.properties": {
-    "stateCleared": "modified",
-  },
-  "sonar-project.properties": {
     "stateCleared": "modified",
   },
 }
