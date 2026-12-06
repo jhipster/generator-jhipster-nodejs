@@ -29,7 +29,7 @@ describe('OAuth2 bearer tokens', () => {
     return authorization ? test.set('Authorization', authorization) : test;
   };
 <%_ } else { _%>
-  // A microservice has no account API, like the JHipster reference application: a route of an administrator instead.
+  // A microservice has no account API, based on the JHipster reference application: a route of an administrator instead.
   const account = (authorization?: string): request.Test => {
     const test = request(app.getHttpServer()).get('/management/env');
     return authorization ? test.set('Authorization', authorization) : test;
@@ -59,7 +59,7 @@ describe('OAuth2 bearer tokens', () => {
     delete process.env.JHIPSTER_SECURITY_OAUTH2_CLIENT_PROVIDER_OIDC_ISSUERURI;
   });
 
-  it('answers 401 without a session nor a bearer token, like the JHipster reference application', () => account().expect(401));
+  it('answers 401 without a session nor a bearer token, based on the JHipster reference application', () => account().expect(401));
 
 <%_ if (generateAuthenticationApi) { _%>
   it('accepts an access token of the identity provider, its user from its claims', async () => {
@@ -87,10 +87,10 @@ describe('OAuth2 bearer tokens', () => {
       .expect(401)
       .expect('WWW-Authenticate', /^Bearer error="invalid_token", error_description="The access token expired", /));
 
-  it('refuses a token of another issuer, like the JHipster reference application', () =>
+  it('refuses a token of another issuer, based on the JHipster reference application', () =>
     account(`Bearer ${token({ iss: 'http://127.0.0.1:1/realms/other' })}`).expect(401));
 
-  it('refuses a token for another audience, like the JHipster reference application', () =>
+  it('refuses a token for another audience, based on the JHipster reference application', () =>
     account(`Bearer ${token({ aud: 'another-api' })}`).expect(401));
 
   it('refuses a token without a subject, which RFC 9068 requires', async () => {
@@ -101,7 +101,7 @@ describe('OAuth2 bearer tokens', () => {
     }
   });
 
-  it('refuses an invalid token on a public path too, like the JHipster reference application', () =>
+  it('refuses an invalid token on a public path too, based on the JHipster reference application', () =>
     request(app.getHttpServer())
       .get('/management/info')
       .set('Authorization', `Bearer ${token({}, otherKey)}`)

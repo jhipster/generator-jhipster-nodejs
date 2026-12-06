@@ -39,12 +39,12 @@ import type { ApplicationConfig } from '../application-config.ts';
 <%_ if (generateUserManagement) { _%>
 
 /**
- * The auditor of the account actions done without an authenticated user (register, activate, reset the password), like
+ * The auditor of the account actions done without an authenticated user (register, activate, reset the password), based on
  * the JHipster reference application.
  */
 export const SYSTEM_AUDITOR = 'system';
 
-/** Like the JHipster reference application: a password of less characters or of more bytes than its length. */
+/** Based on the JHipster reference application: a password of less characters or of more bytes than its length. */
 export function isPasswordLengthInvalid(password?: string): boolean {
   return !password || password.length < PASSWORD_MIN_LENGTH || Buffer.byteLength(password) > PASSWORD_MAX_LENGTH;
 }
@@ -70,16 +70,16 @@ export class AuthService {
   ) {}
 
 <%_ if (generateUserManagement) { _%>
-  /** The hash an unknown login is checked with, like the timing attack protection of the JHipster reference application. */
+  /** The hash an unknown login is checked with, based on the timing attack protection of the JHipster reference application. */
   private unknownUserPasswordHash?: Promise<string>;
 
   /**
-   * The activated user of a login and its password, with its authorities, else 401, like the login of the JHipster
+   * The activated user of a login and its password, with its authorities, else 401, based on the login of the JHipster
    * reference application: the same answer to an unknown login, a wrong password and a user not activated, which tells
    * no account apart. Like it, a login that is a mail is the one of the user of that mail.
    */
   async authenticate(loginUserName: string, loginPassword: string): Promise<<%- user.dtoClass %>> {
-    // The logins and the mails are in lower case, like the ones of the JHipster reference application.
+    // The logins and the mails are in lower case, based on the ones of the JHipster reference application.
     const login = loginUserName.toLowerCase();
     const userFind = await this.userService.findByFields({
       where: isEmail(loginUserName, { require_tld: false }) ? { email: login } : { login },
@@ -121,7 +121,7 @@ export class AuthService {
   }
 
   async validateUser(payload: Payload): Promise<<%- user.dtoClass %> | undefined> {
-    // The user of the token subject, like the login of the tokens of the JHipster reference application.
+    // The user of the token subject, based on the login of the tokens of the JHipster reference application.
     return await this.userService.findByFields({ where: { login: payload.sub } });
   }
   <%_ } _%>
@@ -150,7 +150,7 @@ export class AuthService {
    */
   <%_ } _%>
   async changePassword(userLogin: string, currentClearTextPassword: string | undefined, newPassword: string | undefined<%- authenticationTypeSession ? ', keptSession?: string' : '' %>): Promise<void> {
-    // Like the JHipster reference application, the length of the new password.
+    // Based on the JHipster reference application, the length of the new password.
     if (isPasswordLengthInvalid(newPassword)) {
       throw new InvalidPasswordException();
     }
@@ -166,7 +166,7 @@ export class AuthService {
   }
 
   /**
-   * Like the JHipster reference application, gives a reset key, valid one day, to the activated user of the mail: the
+   * Based on the JHipster reference application, gives a reset key, valid one day, to the activated user of the mail: the
    * user returned is the one the mail with the key is for, undefined for another mail.
    */
   async requestPasswordReset(mail: string): Promise<<%- user.dtoClass %> | undefined> {
@@ -179,9 +179,9 @@ export class AuthService {
     return this.userService.save(userFind, SYSTEM_AUDITOR);
   }
 
-  /** Like the JHipster reference application, sets the new password of the user of a reset key given less than one day ago. */
+  /** Based on the JHipster reference application, sets the new password of the user of a reset key given less than one day ago. */
   async completePasswordReset(newPassword: string | undefined, key: string | undefined): Promise<void> {
-    // Like the JHipster reference application, the length of the new password before its key.
+    // Based on the JHipster reference application, the length of the new password before its key.
     if (isPasswordLengthInvalid(newPassword)) {
       throw new InvalidPasswordException();
     }
@@ -200,7 +200,7 @@ export class AuthService {
     if (!userFind) {
       throw new HttpException('Invalid login name!', HttpStatus.BAD_REQUEST);
     }
-    // Like the JHipster reference application, the mail in lower case, of no other user.
+    // Based on the JHipster reference application, the mail in lower case, of no other user.
     const email = newUserInfo.email.toLowerCase();
     const userFindEmail = await this.userService.findByFields({ where: { email } });
     if (userFindEmail && userFindEmail.login !== userFind.login) {

@@ -18,7 +18,7 @@ export interface EurekaClient {
 }
 
 /**
- * The registration of the application in the Eureka server (the JHipster Registry), like the JHipster reference
+ * The registration of the application in the Eureka server (the JHipster Registry), based on the JHipster reference
  * application: at the eureka.client.service-url.defaultZone, once the application listens, with the intervals of the
  * configuration, and cancelled when the application stops, so a gateway no longer routes to it.
  */
@@ -50,7 +50,7 @@ export class EurekaService implements BeforeApplicationShutdown {
         ipAddr: ipAddress,
         status: 'UP',
         port: { $: port, '@enabled': 'true' },
-        // The service id the instances are looked up by (the routes of a JHipster gateway): the name of the application, like
+        // The service id the instances are looked up by (the routes of a JHipster gateway): the name of the application, based on
         // the JHipster reference application.
         vipAddress: appName,
         homePageUrl: `${baseUrl}/`,
@@ -98,7 +98,7 @@ export class EurekaService implements BeforeApplicationShutdown {
         return;
       }
       this.logger.error(`Eureka registration failed, retried at each heartbeat: ${error.message}`);
-      // Registered by the first heartbeat the server answers (404 for an unknown instance), like the JHipster reference
+      // Registered by the first heartbeat the server answers (404 for an unknown instance), based on the JHipster reference
       // application keeps on registering: eureka-js-client starts the heartbeats and the registry fetches once
       // registered only.
       client.startHeartbeats();

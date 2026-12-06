@@ -14,13 +14,13 @@ export class Sort {
     if (sort) {
       const [property, given] = sort.split(',');
       this.property = property.trim();
-      // Like the JHipster reference application, the direction is case insensitive and ascending by default.
+      // Based on the JHipster reference application, the direction is case insensitive and ascending by default.
       this.direction = direction ?? (given?.trim().toUpperCase() === 'DESC' ? 'DESC' : 'ASC');
     }
   }
 
   /**
-   * The sorts of a sort parameter, like the JHipster reference application: its properties
+   * The sorts of a sort parameter, based on the JHipster reference application: its properties
    * separated by commas, the last value the direction when it is one (else a property too, ascending), the empty ones left
    * out.
    */
@@ -74,7 +74,7 @@ export class PageRequest {
       typeof sortProperties === 'function' ? sortProperties : (property: string): boolean => sortProperties?.includes(property) ?? true;
     const invalid = sorts.find(each => !isSortable(each.property));
     if (invalid && entityName) {
-      // Like the JHipster reference application, the error the clients translate.
+      // Based on the JHipster reference application, the error the clients translate.
       throw new BadRequestAlertException(`A ${entityName} cannot be sorted by ${invalid.property}`, entityName, 'notsortable');
     }
     if (invalid) {

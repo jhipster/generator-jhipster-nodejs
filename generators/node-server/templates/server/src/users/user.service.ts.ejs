@@ -71,7 +71,7 @@ export class UserService {
     }
 
     /**
-     * The users of the public user list, like the JHipster reference application: the activated ones, by their id and
+     * The users of the public user list, based on the JHipster reference application: the activated ones, by their id and
      * login only.
      */
     async findPublicUsers(options: FindManyOptions<<%- user.persistClass %>>): Promise<[PublicUserDTO[], number]> {
@@ -86,7 +86,7 @@ export class UserService {
     }
 
     /**
-     * The names of a list of authorities that exist, like the JHipster reference application: an unknown one is left
+     * The names of a list of authorities that exist, based on the JHipster reference application: an unknown one is left
      * out.
      */
     async knownAuthorities(names?: string[]): Promise<string[] | undefined> {

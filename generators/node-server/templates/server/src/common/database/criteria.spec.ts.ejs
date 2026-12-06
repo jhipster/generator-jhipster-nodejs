@@ -118,7 +118,7 @@ describe('criteriaOf', () => {
     });
   });
 
-  it('names the criteria of the entity in the errors of its values, like the JHipster reference application', () => {
+  it('names the criteria of the entity in the errors of its values, based on the JHipster reference application', () => {
     expect(() => criteriaWhere({ 'id.equals': 'a' }, criteriaOf(metadata))).toThrow(
       expect.objectContaining({
         problem: expect.objectContaining({

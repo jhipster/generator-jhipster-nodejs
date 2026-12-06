@@ -1,6 +1,6 @@
 <%_ // The relationships the other entity stores (nodejsMappedByRelationships): never stored from this entity.
     const inverseProperties = nodejsMappedByRelationships.map(relationship => relationship.propertyName);
-    // Like the DTOs of the JHipster reference application, a stored relationship gives the related record by its id
+    // Based on the DTOs of the JHipster reference application, a stored relationship gives the related record by its id
     // and its display field only (the other entity field), not the whole record: a related user without its account.
     const shownRelationships = dtoMapstruct ? persistableRelationships : [];
     const shownKeys = relationship => [...new Set([relationship.otherEntity.primaryKey.name, relationship.otherEntityField].filter(Boolean))];

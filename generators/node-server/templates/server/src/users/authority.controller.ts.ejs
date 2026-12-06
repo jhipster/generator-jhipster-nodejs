@@ -14,7 +14,7 @@ import { BadRequestAlertException } from '../common/errors/problem.exception.ts'
 const ENTITY_NAME = '<%- nodejsAuthorityAlertName %>';
 
 /**
- * The authorities, like the JHipster reference application: for the administrators, the profiles the user
+ * The authorities, based on the JHipster reference application: for the administrators, the profiles the user
  * management assigns, and the authority pages of the client.
  */
 @Controller('api/authorities')
@@ -32,7 +32,7 @@ export class AuthorityController {
 
   @Get()
 <%_ if (authority.nodejsReadOnlyRoles) { _%>
-  // The roles of @EntityReadAuthority read the authorities too, like the JHipster reference application.
+  // The roles of @EntityReadAuthority read the authorities too, based on the JHipster reference application.
   @Roles([<%- authority.nodejsReadRoles %>])
 <%_ } _%>
   @ApiOperation({ summary: 'Get all the authorities' })
@@ -44,7 +44,7 @@ export class AuthorityController {
 
   @Get('/:name')
 <%_ if (authority.nodejsReadOnlyRoles) { _%>
-  // The roles of @EntityReadAuthority read the authorities too, like the JHipster reference application.
+  // The roles of @EntityReadAuthority read the authorities too, based on the JHipster reference application.
   @Roles([<%- authority.nodejsReadRoles %>])
 <%_ } _%>
   @ApiOperation({ summary: 'Get an authority' })
@@ -64,7 +64,7 @@ export class AuthorityController {
   @ApiResponse({ status: 201, type: AuthorityDTO })
   @ApiResponse({ status: 400, description: 'The authority exists already.' })
   async create(@JsonBody() authorityDTO: AuthorityDTO): Promise<AuthorityDTO> {
-    // Like the JHipster reference application, the name is the id of an authority: an existing one is not a new one.
+    // Based on the JHipster reference application, the name is the id of an authority: an existing one is not a new one.
     if (await this.authorityRepository.findOne({ where: { name: authorityDTO.name } })) {
       throw new BadRequestAlertException('A new authority cannot already have an ID', ENTITY_NAME, 'idexists');
     }

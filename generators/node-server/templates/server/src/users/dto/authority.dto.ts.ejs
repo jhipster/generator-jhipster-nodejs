@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, MaxLength } from 'class-validator';
 
-/** An authority, like the authority of the JHipster reference application: its name, like ROLE_USER. */
+/** An authority, based on the authority of the JHipster reference application: its name, like ROLE_USER. */
 export class AuthorityDTO {
   @ApiProperty({ example: 'ROLE_USER', description: 'The name of the authority' })
   @IsNotEmpty()

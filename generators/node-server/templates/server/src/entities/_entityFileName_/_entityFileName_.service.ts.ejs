@@ -19,7 +19,7 @@ import { referenceById } from '../../common/reference-by-id.ts';
 _%>
 <%_ if (relationships.length > 0) { _%>
 /**
- * The entity to store: like the JHipster reference application, the relationships do not cascade, the related records
+ * The entity to store: based on the JHipster reference application, the relationships do not cascade, the related records
  * are referenced by their id and the inverse sides are not written.
  */
 const toStored = (entity: <%- entityClass %>): <%- entityClass %> => {
@@ -86,7 +86,7 @@ export class <%- entityClass %>Service {
       }
 
 <%_ for (const relationship of nodejsMappedByRelationships.filter(relationship => relationship.relationshipOneToOne)) { _%>
-      /** The records without <%- relationship.relationshipName %>, like the JHipster reference application. */
+      /** The records without <%- relationship.relationshipName %>, based on the JHipster reference application. */
       async findAllWhere<%- relationship.relationshipNameCapitalized %>IsNull(): Promise<<%- dtoClass %>[]> {
         const results = await this.<%- entityInstance %>Repository.find({ relations: { <%- relationship.propertyName %>: true } });
         return results.filter(<%- entityInstance %> => !<%- entityInstance %>.<%- relationship.propertyName %>).map(<%- entityInstance %> => <%- entityClass %>Mapper.fromEntityToDTO(<%- entityInstance %>));
@@ -127,7 +127,7 @@ export class <%- entityClass %>Service {
 <%_ } _%>
 <%_ if (databaseTypeSql && nodejsJoinTableProperties) { _%>
         await this.<%- entityInstance %>Repository.manager.transaction(async manager => {
-          // Like the JHipster reference application, the rows of the join tables this entity owns go with it, the ones
+          // Based on the JHipster reference application, the rows of the join tables this entity owns go with it, the ones
           // of the other side stay.
           for (const property of [<%- nodejsJoinTableProperties %>]) {
             const relation = manager.createQueryBuilder().relation(<%- entityClass %>, property).of(id);

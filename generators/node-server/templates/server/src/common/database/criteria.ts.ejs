@@ -23,7 +23,7 @@ import { ProblemException, validationProblem } from '../errors/problem.exception
 import { QueryParameters } from './pageable.ts';
 
 /**
- * The kind of a property of the criteria, its operators like the filters of the JHipster reference application: a
+ * The kind of a property of the criteria, its operators based on the filters of the JHipster reference application: a
  * Filter, a RangeFilter or a StringFilter.
  */
 export type CriteriaKind = 'equality' | 'range' | 'string';
@@ -47,7 +47,7 @@ type FilterableOptions = { kind: CriteriaKind; type: CriteriaType; values?: stri
 const filterables = new WeakMap<object, Map<string, FilterableOptions>>();
 
 /**
- * A property of an entity its lists filter on, like a filter of the criteria of the JHipster reference application: a
+ * A property of an entity its lists filter on, based on a filter of the criteria of the JHipster reference application: a
  * column, or a relationship to one record, filtered by the id of the related record (`countryId` for `country`).
  */
 export const Filterable =
@@ -60,7 +60,7 @@ export const Filterable =
 
 const criteriaOfEntities = new WeakMap<EntityMetadata, Record<string, CriteriaProperty>>();
 
-/** The name of the criteria of an entity in the errors of its values, like the JHipster reference application. */
+/** The name of the criteria of an entity in the errors of its values, based on the JHipster reference application. */
 const criteriaNames = new WeakMap<Record<string, CriteriaProperty>, string>();
 
 /** The criteria of an entity, from its @Filterable properties and the TypeORM metadata of its relationships. */
@@ -138,7 +138,7 @@ const operatorOf = (operator: string, value: string, property: CriteriaProperty)
       return Not(Equal(valueOf(value, property)));
     case 'in':
     case 'notIn': {
-      // A list separated by commas, like the JHipster reference application.
+      // A list separated by commas, based on the JHipster reference application.
       const values = In(value.split(',').map(each => valueOf(each, property)));
       return operator === 'in' ? values : Not(values);
     }
@@ -153,7 +153,7 @@ const operatorOf = (operator: string, value: string, property: CriteriaProperty)
     case 'lessThanOrEqual':
       return LessThanOrEqual(valueOf(value, property));
     case 'contains':
-      // Case insensitive, like the contains of the JHipster reference application.
+      // Case insensitive, based on the contains of the JHipster reference application.
       return ILike(`%${value}%`);
     default:
       return Not(ILike(`%${value}%`));
@@ -161,7 +161,7 @@ const operatorOf = (operator: string, value: string, property: CriteriaProperty)
 };
 
 /**
- * The TypeORM where of the criteria of a request, like the JHipster reference application:
+ * The TypeORM where of the criteria of a request, based on the JHipster reference application:
  * `name.contains=a&countryId.in=1,2&id.greaterThan=5`, every condition met. The parameters of no property of the criteria,
  * like the page and the sort, are ignored, as the reference application ignores them; the values are given to the query
  * as parameters, the properties are the ones of the criteria. A value of another type than its property, and a
@@ -223,7 +223,7 @@ export class CriteriaPipe implements PipeTransform<ParsedQs, FindOptionsWhere<un
 }
 
 /**
- * The where of the criteria of a list of an entity, the filters of its query parameters, like the JHipster reference
+ * The where of the criteria of a list of an entity, the filters of its query parameters, based on the JHipster reference
  * application: a value of another type than its property is a validation error.
  */
 export const Criteria = (entity: EntityTarget<unknown>): ParameterDecorator => QueryParameters(entity, CriteriaPipe);

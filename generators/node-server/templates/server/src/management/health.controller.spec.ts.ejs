@@ -57,7 +57,7 @@ describe('Health Controller', () => {
     expect(controller.liveness()).toEqual({ status: 'UP' });
   });
 
-  it('is ready when the database is up, like the readiness group of the JHipster reference application', async () => {
+  it('is ready when the database is up, based on the readiness group of the JHipster reference application', async () => {
     check.mockResolvedValue({ status: 'ok', info: { db: { status: 'up' } }, error: {}, details: { db: { status: 'up' } } });
     await expect(controller.readiness({ status: vi.fn() } as any)).resolves.toEqual({ status: 'UP' });
   });

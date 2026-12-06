@@ -6,11 +6,11 @@ import { URL } from 'url';
 import type { ApplicationConfig } from '../application-config.ts';
 import { Page } from './database/pagination.entity.ts';
 
-/** The change of a record an alert tells, like the alerts of the JHipster reference application. */
+/** The change of a record an alert tells, based on the alerts of the JHipster reference application. */
 export type AlertAction = 'created' | 'updated' | 'deleted';
 
 /**
- * The headers of the responses the JHipster clients read, like the JHipster reference application: the alerts, named
+ * The headers of the responses the JHipster clients read, based on the JHipster reference application: the alerts, named
  * after the application (jhipster.clientApp.name), and the pagination.
  */
 @Injectable()
@@ -27,12 +27,12 @@ export class HeaderUtil {
   }
 
   /**
-   * The alert of a change of a record, like the JHipster reference application: of an entity, or of the user
+   * The alert of a change of a record, based on the JHipster reference application: of an entity, or of the user
    * management without entity name. The status is the one of the route (201 for a creation, @HttpCode(204) for a deletion).
    */
   addAlertHeaders(res: Response, action: AlertAction, entityName: string | undefined, param: string): void {
 <%_ if (enableTranslation) { _%>
-    // The translation key of the alert, translated by the client, like the userManagement keys of the JHipster reference application.
+    // The translation key of the alert, translated by the client, based on the userManagement keys of the JHipster reference application.
     this.createAlert(res, entityName ? `${this.applicationName}.${entityName}.${action}` : `userManagement.${action}`, param);
 <%_ } else { _%>
     const subject = entityName ? { created: `A new ${entityName} is created`, updated: `A ${entityName} is updated`, deleted: `A ${entityName} is deleted` }[action] : `A user is ${action}`;
@@ -41,7 +41,7 @@ export class HeaderUtil {
   }
 
   /**
-   * Like the failure alert of the JHipster reference application (BadRequestAlertException), the status comes from the thrown exception.
+   * Based on the failure alert of the JHipster reference application (BadRequestAlertException), the status comes from the thrown exception.
    */
   addFailureAlertHeaders(res: Response, entityName: string, errorKey: string): void {
     res.set(`X-${this.applicationName}-error`, `error.${errorKey}`);
@@ -49,7 +49,7 @@ export class HeaderUtil {
   }
 
   /**
-   * The pagination headers, like the JHipster reference application: the total count of the elements, and the
+   * The pagination headers, based on the JHipster reference application: the total count of the elements, and the
    * links of the next, previous, last and first pages.
    */
   addPaginationHeaders<T>(res: Response, page: Page<T>): void {

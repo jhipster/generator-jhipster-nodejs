@@ -17,7 +17,7 @@ export function extractAuthoritiesFromClaims(claims: Record<string, unknown>): s
 
 /**
  * The user of the claims of an OIDC token (the ID token over the access token at the login, the access token of a
- * bearer request), like the OIDC user of the JHipster reference application: the login of preferred_username (else sub)
+ * bearer request), based on the OIDC user of the JHipster reference application: the login of preferred_username (else sub)
  * and the mail in lower case, the names, the language and the authorities.
  */
 export function oidcUserOfClaims(claims: Record<string, unknown>): <%- userLoginVmClass %> {

@@ -7,7 +7,7 @@ import type { ApplicationConfig } from '../application-config.ts';
 import { SessionStore } from './session.store.ts';
 
 /**
- * The HTTP session of a request, like the sessions of the JHipster reference application: the JSESSIONID cookie, the
+ * The HTTP session of a request, based on the sessions of the JHipster reference application: the JSESSIONID cookie, the
  * sessions in the database of the application (SessionStore), which outlive a restart and are shared by its instances.
  */
 @Injectable()
@@ -22,7 +22,7 @@ export class SessionMiddleware implements NestMiddleware {
       store,
       resave: false,
       saveUninitialized: false,
-      // Like the JSESSIONID of the JHipster reference application, a cookie until the browser is closed, set when the
+      // Based on the JSESSIONID of the JHipster reference application, a cookie until the browser is closed, set when the
       // session is created only: the session expires on the server, after 30 minutes without requests (SessionStore). A
       // cookie set again by every response would let a response of a session ended by a login meanwhile put the ended
       // session back.

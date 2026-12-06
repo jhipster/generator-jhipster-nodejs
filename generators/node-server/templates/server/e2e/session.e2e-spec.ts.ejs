@@ -83,12 +83,12 @@ describe('Session authentication', () => {
     return agent.post('/api/authentication').set('X-XSRF-TOKEN', token).type('form').send(form);
   };
 
-  it('answers 401 without a session, like the JHipster reference application, giving the client a CSRF token cookie', async () => {
+  it('answers 401 without a session, based on the JHipster reference application, giving the client a CSRF token cookie', async () => {
     const response = await agent.get('/api/account').expect(401);
     expect(cookieValue(response, 'XSRF-TOKEN')).toEqual(expect.any(String));
   });
 
-  it('refuses a login without the CSRF token of the cookie of the client, like the JHipster reference application, whatever its path', async () => {
+  it('refuses a login without the CSRF token of the cookie of the client, based on the JHipster reference application, whatever its path', async () => {
     await anonymousToken();
     // Express routes the paths whatever their case and a trailing slash.
     for (const path of ['/api/authentication', '/API/Authentication', '/api/authentication/']) {
@@ -108,13 +108,13 @@ describe('Session authentication', () => {
     await agent.post('/api/logout').set('X-XSRF-TOKEN', token).expect(200);
   });
 
-  it('refuses a JSON body with 401, like the JHipster reference application', async () => {
+  it('refuses a JSON body with 401, based on the JHipster reference application', async () => {
     const token = await anonymousToken();
     await agent.post('/api/authentication').set('X-XSRF-TOKEN', token).send({ username: 'session-user', password }).expect(401);
     await agent.get('/api/account').expect(401);
   });
 
-  it('logs in the user of a mail given as the login, in any case, like the JHipster reference application', async () => {
+  it('logs in the user of a mail given as the login, in any case, based on the JHipster reference application', async () => {
     expect((await login({ username: 'Session-User@Localhost', password })).status).toBe(200);
     const { body } = await agent.get('/api/account').expect(200);
     expect(body).toMatchObject({ login: 'session-user' });
@@ -135,7 +135,7 @@ describe('Session authentication', () => {
     expect(matches).toHaveBeenCalledWith(password, expect.any(String));
   });
 
-  it('logs out a user deactivated or removed at its next request, like the JHipster reference application reads the user again', async () => {
+  it('logs out a user deactivated or removed at its next request, based on the JHipster reference application reads the user again', async () => {
     await login({ username: 'session-user', password });
     await agent.get('/api/account').expect(200);
     const user = (await service.findByFields({ where: { login: 'session-user' } }))!;
@@ -163,7 +163,7 @@ describe('Session authentication', () => {
     const sessions = app.get<Repository<Session>>(getRepositoryToken(Session));
     const response = await login({ username: 'Session-User', password, 'remember-me': 'false' });
     expect(response.status).toBe(200);
-    // Like the JSESSIONID of the JHipster reference application, a cookie until the browser is closed: the session expires on the server.
+    // Based on the JSESSIONID of the JHipster reference application, a cookie until the browser is closed: the session expires on the server.
     expect(setCookie(response, 'JSESSIONID')).not.toMatch(/Expires|Max-Age/);
     expect(setCookie(response, 'XSRF-TOKEN')).not.toMatch(/Expires|Max-Age/);
     const [stored] = await sessions.find({ where: { login: 'session-user' } });
@@ -186,7 +186,7 @@ describe('Session authentication', () => {
     expect(await sessions.find({ where: { login: 'session-user' } })).toHaveLength(0);
   });
 
-  it('names the session cookie like the JHipster reference application, not secure behind an untrusted proxy (forward-headers-strategy none)', async () => {
+  it('names the session cookie based on the JHipster reference application, not secure behind an untrusted proxy (forward-headers-strategy none)', async () => {
     const token = await anonymousToken();
     const response = await agent
       .post('/api/authentication')
@@ -199,7 +199,7 @@ describe('Session authentication', () => {
     expect(setCookie(response, 'XSRF-TOKEN')).not.toContain('Secure');
   });
 
-  it('gives a remember-me cookie of its own, the session ending when the browser is closed, like the JHipster reference application', async () => {
+  it('gives a remember-me cookie of its own, the session ending when the browser is closed, based on the JHipster reference application', async () => {
     const response = await login({ username: 'session-user', password, 'remember-me': 'true' });
     expect(response.status).toBe(200);
     expect(setCookie(response, 'JSESSIONID')).not.toMatch(/Expires|Max-Age/);
@@ -463,7 +463,7 @@ describe('Session authentication', () => {
     expect(sessions).toHaveLength(1);
     expect(otherSessions).toHaveLength(1);
     expect(otherSessions[0].series).not.toEqual(sessions[0].series);
-    // Like the JHipster reference application, 200 for the series of another user, which is kept.
+    // Based on the JHipster reference application, 200 for the series of another user, which is kept.
     await agent.delete(`/api/account/sessions/${otherSessions[0].series}`).set('X-XSRF-TOKEN', token).expect(200);
     expect((await admin.get('/api/account/sessions').expect(200)).body).toHaveLength(1);
   });

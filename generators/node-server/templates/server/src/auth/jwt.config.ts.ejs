@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { ApplicationConfig } from '../application-config.ts';
 
 /**
- * The algorithm and the key of the JWTs, like the JHipster reference application: HS512, with the base64 decoded
+ * The algorithm and the key of the JWTs, based on the JHipster reference application: HS512, with the base64 decoded
  * `jhipster.security.authentication.jwt.base64-secret` as the key, so the applications of a microservice architecture
  * sharing that secret (a gateway of the JHipster reference application and NodeJS microservices, or the reverse) accept
  * each other's tokens.
@@ -15,7 +15,7 @@ export const JWT_MIN_KEY_BYTES = 64;
 export function jwtSecretKey(configService: ConfigService<ApplicationConfig, true>): Buffer {
   const secret = configService.get('jhipster.security.authentication.jwt.base64-secret', { infer: true });
   if (!secret) {
-    // Like the JHipster reference application, the application does not start without a secret: the secret-samples
+    // Based on the JHipster reference application, the application does not start without a secret: the secret-samples
     // profile has a sample for development, production sets its own.
     throw new Error(
       'jhipster.security.authentication.jwt.base64-secret is not set: set the JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64SECRET environment variable, or activate the secret-samples profile',
@@ -23,7 +23,7 @@ export function jwtSecretKey(configService: ConfigService<ApplicationConfig, tru
   }
   const key = Buffer.from(secret, 'base64');
   if (key.length < JWT_MIN_KEY_BYTES) {
-    // Like the HS512 key of the JHipster reference application (its JWT encoder refuses a shorter one).
+    // Based on the HS512 key of the JHipster reference application (its JWT encoder refuses a shorter one).
     throw new Error(
       `jhipster.security.authentication.jwt.base64-secret is too short: ${key.length * 8} bits, HS512 needs at least ${JWT_MIN_KEY_BYTES * 8} bits (a base64 secret of ${JWT_MIN_KEY_BYTES} bytes or more)`,
     );

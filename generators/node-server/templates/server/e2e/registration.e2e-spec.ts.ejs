@@ -70,18 +70,18 @@ describe('Registration', () => {
     });
 
     it('/POST register new user', async () => {
-        // Like the JHipster reference application, nothing in the answer: the activation key goes by mail only.
+        // Based on the JHipster reference application, nothing in the answer: the activation key goes by mail only.
         const { text } = await request(app.getHttpServer())
             .post('/api/register')
             .send({ ...testUserDTO, activated: true })
             .expect(201);
         expect(text).toBe('');
 
-        // Like the JHipster reference application, the login in lower case, and a user not activated whatever the request.
+        // Based on the JHipster reference application, the login in lower case, and a user not activated whatever the request.
         const registeredUser = (await service.findByFields({ where: { login: testUserDTO.login.toLowerCase() } }))!;
         expect(registeredUser.activated).toBe(false);
         expect(registeredUser.activationKey).toBeTruthy();
-        // Like the JHipster reference application, the auditor of an action without an authenticated user is system.
+        // Based on the JHipster reference application, the auditor of an action without an authenticated user is system.
         expect(registeredUser).toMatchObject({ createdBy: 'system', lastModifiedBy: 'system' });
         expect(sendActivationEmail).toHaveBeenCalledWith(expect.objectContaining({ login: registeredUser.login, activationKey: registeredUser.activationKey }));
         await service.delete(registeredUser);
@@ -99,7 +99,7 @@ describe('Registration', () => {
         await service.delete(registeredUser);
     });
 
-    it('/POST register with a too short or too long password is a validation error, like the JHipster reference application', async () => {
+    it('/POST register with a too short or too long password is a validation error, based on the JHipster reference application', async () => {
         for (const password of ['abc', 'p'.repeat(73)]) {
             const { body: problem } = await request(app.getHttpServer())
                 .post('/api/register')
@@ -114,7 +114,7 @@ describe('Registration', () => {
         expect(await service.findByFields({ where: { login: testUserDTO.login.toLowerCase() } })).toBeFalsy();
     });
 
-    it('/POST register without password is an invalid password problem, like the JHipster reference application', async () => {
+    it('/POST register without password is an invalid password problem, based on the JHipster reference application', async () => {
         const { password: _password, ...withoutPassword } = testUserDTO;
         const { body: problem } = await request(app.getHttpServer()).post('/api/register').send(withoutPassword).expect(400);
         expect(problem).toMatchObject({ type: 'https://www.jhipster.tech/problem/invalid-password', message: 'error.http.400' });
@@ -201,7 +201,7 @@ describe('Registration', () => {
             .expect(400);
     });
 
-    it('/GET activate account without key, like the required parameter of the JHipster reference application', async () => {
+    it('/GET activate account without key, based on the required parameter of the JHipster reference application', async () => {
         const { body } = await request(app.getHttpServer())
             .get('/api/activate')
             .expect(400);

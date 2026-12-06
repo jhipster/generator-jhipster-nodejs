@@ -6,11 +6,11 @@ const LONG_MAX = 2n ** 63n - 1n;
 const INTEGER = /^[-+]?\d+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The error of a parameter of the path that is not of its type, like the one of the JHipster reference application. */
+/** The error of a parameter of the path that is not of its type, based on the one of the JHipster reference application. */
 const conversionFailure = (name: string | undefined, value: string): BadRequestException =>
   new BadRequestException(`Failed to convert '${name}' with value: '${value}'`);
 
-/** A numeric id of the path, like the JHipster reference application: a 64-bit signed integer, else 400. */
+/** A numeric id of the path, based on the JHipster reference application: a 64-bit signed integer, else 400. */
 @Injectable()
 export class ParseLongPipe implements PipeTransform<string, number> {
   transform(value: string, { data }: ArgumentMetadata): number {
@@ -21,7 +21,7 @@ export class ParseLongPipe implements PipeTransform<string, number> {
   }
 }
 
-/** A UUID id of the path, like the JHipster reference application, else 400. */
+/** A UUID id of the path, based on the JHipster reference application, else 400. */
 @Injectable()
 export class ParseUuidPipe implements PipeTransform<string, string> {
   transform(value: string, { data }: ArgumentMetadata): string {
@@ -32,12 +32,12 @@ export class ParseUuidPipe implements PipeTransform<string, string> {
   }
 }
 
-/** The values of a boolean parameter, like the JHipster reference application. */
+/** The values of a boolean parameter, based on the JHipster reference application. */
 const TRUE_VALUES = ['true', 'on', 'yes', '1'];
 const FALSE_VALUES = ['false', 'off', 'no', '0'];
 
 /**
- * An optional boolean parameter, like the JHipster reference application: true, on, yes, 1 or false, off, no, 0 in any
+ * An optional boolean parameter, based on the JHipster reference application: true, on, yes, 1 or false, off, no, 0 in any
  * case, else 400 with the value. The ParseBoolPipe of Nest reads true and false only.
  */
 @Injectable()

@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 
 import { CONSTRAINT_VIOLATION_TYPE, DEFAULT_TYPE, ERR_VALIDATION, VALIDATION_DETAIL<%- generateUserManagement ? ', EMAIL_ALREADY_USED_TYPE, INVALID_PASSWORD_TYPE, LOGIN_ALREADY_USED_TYPE' : '' %> } from './error-constants.ts';
 
-/** An error of a field, like the JHipster reference application. */
+/** An error of a field, based on the JHipster reference application. */
 export interface FieldErrorVM {
   objectName: string;
   field: string;
@@ -24,7 +24,7 @@ export interface ProblemProperties {
   fieldErrors?: FieldErrorVM[];
 }
 
-/** The problem of a validation failure, like the JHipster reference application: the errors of the fields in its fieldErrors. */
+/** The problem of a validation failure, based on the JHipster reference application: the errors of the fields in its fieldErrors. */
 export const validationProblem = (fieldErrors: FieldErrorVM[]): ProblemProperties => ({
   type: CONSTRAINT_VIOLATION_TYPE,
   title: 'Method argument not valid',
@@ -66,7 +66,7 @@ const CONSTRAINT_CODES: Record<string, string> = {
 /**
  * The constraint of a field error, the first one the field fails, and its code (see FieldErrorVM): the one its
  * decorator tells by its context (`{ context: { code: 'DecimalMin' } }`), else the one of its constraint, a type
- * constraint being a typeMismatch, like a binding failure of the JHipster reference application. Like it, a missing
+ * constraint being a typeMismatch, based on a binding failure of the JHipster reference application. Like it, a missing
  * value fails its required constraint only, or its type constraint, NotNull: the other constraints accept it.
  */
 const failedConstraint = ({ value, constraints = {}, contexts = {} }: ValidationError): { message: string; code: string } | undefined => {
@@ -100,7 +100,7 @@ const objectNameOf = (body: object | undefined): string => {
 };
 
 /**
- * The errors of the validation of a request body, like the field errors of the JHipster reference application: the
+ * The errors of the validation of a request body, based on the field errors of the JHipster reference application: the
  * object (see objectNameOf), the field, and the message and the code of the constraint it fails.
  */
 export const toFieldErrors = (errors: ValidationError[], parentPath = ''): FieldErrorVM[] =>
@@ -111,7 +111,7 @@ export const toFieldErrors = (errors: ValidationError[], parentPath = ''): Field
     return [...(constraint ? [{ objectName, field, ...constraint }] : []), ...toFieldErrors(error.children ?? [], `${field}.`)];
   });
 
-/** The validation of a request body failed, like the JHipster reference application. */
+/** The validation of a request body failed, based on the JHipster reference application. */
 export class ValidationException extends ProblemException {
   constructor(errors: ValidationError[]) {
     super(HttpStatus.BAD_REQUEST, validationProblem(toFieldErrors(errors)));
@@ -122,7 +122,7 @@ export class ValidationException extends ProblemException {
 export const UNREADABLE = { context: { unreadable: true } };
 
 /**
- * Whether a value is of another type than its property: one a JSON deserializer refuses before any validation, like the
+ * Whether a value is of another type than its property: one a JSON deserializer refuses before any validation, based on the
  * JHipster reference application. A number out of its rules (a decimal for an integer) is a validation error.
  */
 const isUnreadable = ({ value, constraints = {}, contexts = {}, children = [] }: ValidationError): boolean => {
@@ -142,7 +142,7 @@ const isUnreadable = ({ value, constraints = {}, contexts = {}, children = [] }:
 export const unreadableBodyException = (): BadRequestException => new BadRequestException('Failed to read request');
 
 /**
- * The exception of the errors of a request body, like the JHipster reference application: a value of another type is a
+ * The exception of the errors of a request body, based on the JHipster reference application: a value of another type is a
  * body that is not read (error.http.400, without the errors of the fields), else the errors of the validation of its
  * fields.
  */
@@ -150,7 +150,7 @@ export const validationException = (errors: ValidationError[]): HttpException =>
   errors.some(isUnreadable) ? unreadableBodyException() : new ValidationException(errors);
 
 /**
- * A bad request of an entity, like the JHipster reference application: the translation key of the error and its
+ * A bad request of an entity, based on the JHipster reference application: the translation key of the error and its
  * parameter tell it to the clients, its default message stays out of the response.
  */
 export class BadRequestAlertException extends ProblemException {
@@ -181,7 +181,7 @@ export class EmailAlreadyUsedException extends BadRequestAlertException {
 }
 
 /**
- * An invalid password, like the JHipster reference application: a new password of an invalid length without detail, a
+ * An invalid password, based on the JHipster reference application: a new password of an invalid length without detail, a
  * wrong current password with the detail `Incorrect password`.
  */
 export class InvalidPasswordException extends ProblemException {
@@ -190,7 +190,7 @@ export class InvalidPasswordException extends ProblemException {
   }
 }
 
-/** A request of an account no user answers, like the JHipster reference application. */
+/** A request of an account no user answers, based on the JHipster reference application. */
 export class AccountResourceException extends ProblemException {
   constructor(detail: string) {
     super(HttpStatus.BAD_REQUEST, { title: 'Account resource request invalid', detail });

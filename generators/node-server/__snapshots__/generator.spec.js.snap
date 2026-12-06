@@ -1667,7 +1667,7 @@ Your app uses, to get and use the token, the \`server/src/config/application.yml
   security:
     authentication:
         jwt:
-            # This token must be encoded using Base64 and be at least 512 bits long, like the HS512 key of the JHipster reference application (you can type \`openssl rand -base64 64\` on your command line to generate one)
+            # This token must be encoded using Base64 and be at least 512 bits long, based on the HS512 key of the JHipster reference application (you can type \`openssl rand -base64 64\` on your command line to generate one)
             base64-secret: {yourSecret}
             # Token is valid 24 hours
             token-validity-in-seconds: 86400
@@ -1680,18 +1680,18 @@ For this you can use the client login page (if you have generated it), or a clie
 
 ### Authorization of the paths
 
-Like the JHipster reference application, the server checks the path of every request before its routes,
+Based on the JHipster reference application, the server checks the path of every request before its routes,
 by the rules of \`server/src/auth/path-rules.ts\`, the first one matching the request deciding: a public path passes, else a
 request without authentication gets 401 and a user without the authority of the path 403, whether the route exists or
 not. A path no rule matches is denied too. A route is protected again by the global guards of the \`AuthModule\`: the \`AuthGuard\`, an authenticated
 user but for a route marked \`@Public()\`, and the \`RolesGuard\`, the roles of its \`@Roles()\`. A new public route needs both,
 \`@Public()\` and a \`permitAll\` rule before the rule of its path.
 
-Like the JHipster reference application, the responses to a bearer token tell their reason in \`WWW-Authenticate\` ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750)): \`invalid_token\` with a 401, \`insufficient_scope\` with a 403. A 401 also tells where the metadata of the server as a protected resource are ([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728)), \`/.well-known/oauth-protected-resource\`, which answers without authentication.
+Based on the JHipster reference application, the responses to a bearer token tell their reason in \`WWW-Authenticate\` ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750)): \`invalid_token\` with a 401, \`insufficient_scope\` with a 403. A 401 also tells where the metadata of the server as a protected resource are ([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728)), \`/.well-known/oauth-protected-resource\`, which answers without authentication.
 
 ### Account mails
 
-Like the JHipster reference application, the server sends the account mails with [@nestjs-modules/mailer][] (Nodemailer): the activation mail of a registered user (who signs in once activated, with the link of the mail), the creation mail of a user created by an administrator and the password reset mail. Their HTML is the [Handlebars][] templates of \`server/src/templates/mail/\` (like the mail templates of the reference application; they interpolate values, escaped, and call the \`message\` helper of the server, they run no code), their texts the messages of \`server/src/i18n/messages*.properties\` in the language of the user, and their links open the client at \`jhipster.mail.base-url\`.
+Based on the JHipster reference application, the server sends the account mails with [@nestjs-modules/mailer][] (Nodemailer): the activation mail of a registered user (who signs in once activated, with the link of the mail), the creation mail of a user created by an administrator and the password reset mail. Their HTML is the [Handlebars][] templates of \`server/src/templates/mail/\` (like the mail templates of the reference application; they interpolate values, escaped, and call the \`message\` helper of the server, they run no code), their texts the messages of \`server/src/i18n/messages*.properties\` in the language of the user, and their links open the client at \`jhipster.mail.base-url\`.
 
 The SMTP server is set by the \`mail\` settings of \`server/src/config/application-dev.yml\` and \`application-prod.yml\` (\`localhost:25\` by default), or by environment variables like \`MAIL_HOST\`, \`MAIL_PORT\`, \`MAIL_SECURITY\`, \`MAIL_USERNAME\` and \`MAIL_PASSWORD\`. Its security, \`NONE\`, \`STARTTLS\` (required) or \`TLS\` (SMTPS), is by default TLS on the port 465 and, on the others, STARTTLS when the server offers it. An account mail that cannot be sent is logged as a warning, with its reason, without failing the request.
 
@@ -1863,7 +1863,7 @@ Like every property, an environment variable overrides them: \`DATABASE_HOST\`, 
 
 ### Configuration from environment variables
 
-Like the JHipster reference application, an environment variable overrides a property of the
+Based on the JHipster reference application, an environment variable overrides a property of the
 \`src/config/application*.yml\` files: its name is the property in upper case, with the dots as underscores and the dashes
 removed (or as underscores). For example, \`JHIPSTER_MAIL_BASEURL\` sets \`jhipster.mail.base-url\`. Secrets, like the JWT
 secret, can be kept out of the configuration files this way in production.
@@ -1874,7 +1874,7 @@ According [typeORM migration guide](https://github.com/typeorm/typeorm/blob/mast
 there are under [src/migrations/](src/migrations/) the scripts to create the database schema and after to insert data seed.
 The application runs the ones not run yet at startup, in the order of the timestamp of their name.
 
-Like the JHipster reference application, JHipster generates the migrations of the schema: \`CreateTables\`
+Based on the JHipster reference application, JHipster generates the migrations of the schema: \`CreateTables\`
 creates the tables of the users and of the authorities, then each entity has the migration adding its table
 (\`<changelogDate>-AddedEntity<Entity>.ts\`, its class ending with the timestamp of its \`changelogDate\`) and, when it has
 relationships, the one adding its foreign keys and its join tables (\`<changelogDate>-AddedEntityConstraints<Entity>.ts\`,
@@ -1956,14 +1956,14 @@ An optional \`.env\` file, ignored by git, holds local settings, like secrets: t
 
 ### Profiles
 
-Like the profiles of the JHipster reference application, **BACKEND_ENV** is a comma separated list of profiles, for
+Based on the profiles of the JHipster reference application, **BACKEND_ENV** is a comma separated list of profiles, for
 example \`prod,api-docs\`. Each profile loads its \`application-{profile}.yml\` file of the [config folder](src/config), when
 there is one, in the order of the list (the last one wins), and the profiles of its group (\`profiles.group\` of
 [application.yml](src/config/application.yml)): \`dev\` activates \`secret-samples\` and \`api-docs\`, \`test\` activates
 \`secret-samples\`. The standard profiles are:
 
 - \`dev\`, \`prod\` and \`test\`: the database and the settings of each environment;
-- \`api-docs\`: the OpenAPI document of the API at \`/v3/api-docs\`, for the administrators like the JHipster reference application;
+- \`api-docs\`: the OpenAPI document of the API at \`/v3/api-docs\`, for the administrators based on the JHipster reference application;
 - \`secret-samples\`: samples of the secrets (the JWT secret, the username and the password of the database) for development and CI, in
   [application-secret-samples.yml](src/config/application-secret-samples.yml). In production, set them with environment
   variables instead, like \`JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64SECRET\`;

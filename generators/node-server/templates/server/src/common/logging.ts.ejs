@@ -8,7 +8,7 @@ export const LEVELS = ['OFF', 'ERROR', 'WARN', 'INFO', 'DEBUG', 'TRACE'] as cons
 
 export type Level = (typeof LEVELS)[number];
 
-/** The root logger, the level of the loggers without a level of their own, like the JHipster reference application. */
+/** The root logger, the level of the loggers without a level of their own, based on the JHipster reference application. */
 export const ROOT = 'ROOT';
 
 /** The level of the JHipster reference application a log level of Nest needs to be printed. */
@@ -31,7 +31,7 @@ export function isLevel(level: unknown): level is Level {
 }
 
 /**
- * The levels of the loggers, like the JHipster reference application: a logger is the context of a Nest logger, like
+ * The levels of the loggers, based on the JHipster reference application: a logger is the context of a Nest logger, like
  * `AuthService`, with the level of its own (`logging.level.AuthService`), else the one of its parent (`a.b` for
  * `a.b.c`), else the one of the ROOT logger. The loggers endpoint reads and changes them while the application runs.
  */
@@ -69,7 +69,7 @@ export class LoggerLevels {
     return { configuredLevel: this.configured.get(name) ?? null, effectiveLevel: this.effectiveLevel(name) };
   }
 
-  /** Every known logger by name, the ROOT logger first then by name, like the JHipster reference application. */
+  /** Every known logger by name, the ROOT logger first then by name, based on the JHipster reference application. */
   getLevels(): Record<string, LoggerLevel> {
     const names = [...new Set([...this.known, ...this.configured.keys()])].sort((a, b) =>
       a === ROOT ? -1 : b === ROOT ? 1 : a.localeCompare(b),

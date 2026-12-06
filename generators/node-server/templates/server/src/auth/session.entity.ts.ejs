@@ -5,7 +5,7 @@ import { Column, Entity, Index,
 
 /**
  * A session of the server, kept in the database of the application by the SessionStore: the sessions outlive a restart
- * and are shared by the instances of the application, like the HTTP sessions of a cluster of the JHipster reference
+ * and are shared by the instances of the application, based on the HTTP sessions of a cluster of the JHipster reference
  * application, and the remember-me logins outlive a restart like its persistent tokens.
  */
 @Entity('<%- jhiTablePrefix %>_session')

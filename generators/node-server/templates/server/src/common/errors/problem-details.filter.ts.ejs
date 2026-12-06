@@ -57,7 +57,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return;
     }
     if (exception instanceof BadRequestAlertException) {
-      // Like the JHipster reference application, the alert headers the JHipster clients read first.
+      // Based on the JHipster reference application, the alert headers the JHipster clients read first.
       this.headerUtil.addFailureAlertHeaders(response, exception.entityName, exception.errorKey);
     }
     response
@@ -67,7 +67,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         type: DEFAULT_TYPE,
         title: STATUS_CODES[status],
         status,
-        // An error not anticipated, like the JHipster reference application in production: its message stays in the
+        // An error not anticipated, based on the JHipster reference application in production: its message stays in the
         // log.
         detail: exception instanceof HttpException ? detailOf(exception, request) : UNEXPECTED_DETAIL,
         instance: path,
@@ -80,14 +80,14 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
 /**
  * The message of an HttpException of Nest: the string it was created with, or the message of its response body. A path
- * without route answers its status text, like the JHipster reference application, instead of the message of the router.
+ * without route answers its status text, based on the JHipster reference application, instead of the message of the router.
  */
 const detailOf = (exception: HttpException, request: Request): string | undefined => {
   if (exception instanceof ProblemException) {
     return exception.problem.detail;
   }
   if (exception.cause instanceof SyntaxError) {
-    // Malformed JSON, which the body parser of Express refuses: like the JHipster reference application, without the
+    // Malformed JSON, which the body parser of Express refuses: based on the JHipster reference application, without the
     // message of the parser.
     return 'Failed to read request';
   }

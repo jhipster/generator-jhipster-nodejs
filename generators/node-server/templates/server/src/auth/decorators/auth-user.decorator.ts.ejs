@@ -2,7 +2,7 @@ import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 import { Request } from '../../common/request.ts';
 
 /**
- * The user of the request, which the PathRulesMiddleware authenticated, like the JHipster reference application:
+ * The user of the request, which the PathRulesMiddleware authenticated, based on the JHipster reference application:
  * undefined on a public route (@Public()) without user.
  */
 export const AuthUser = createParamDecorator(

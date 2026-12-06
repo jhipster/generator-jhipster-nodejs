@@ -18,7 +18,7 @@ import { RequestAuthenticator } from './request-authenticator.ts';
 import { RoleType } from './role-type.ts';
 
 /**
- * The authorization of the paths, before the routes, like the one of the JHipster reference application: the request
+ * The authorization of the paths, before the routes, based on the one of the JHipster reference application: the request
  * authenticated, its user set for the guards, then its path checked by the first rule matching it (PATH_RULES): a
  * public path passes, else a request without user is 401 and a user lacking the authority of the rule 403, whether the
  * route exists or not, so that the responses tell nothing of the routes of the server.
@@ -56,7 +56,7 @@ export class PathRulesMiddleware implements NestMiddleware {
     const path = requestPath(req.originalUrl);
     const metadata = req.method === 'GET' ? resourceMetadata(req, path) : undefined;
     if (metadata) {
-      // Like the JHipster reference application, before the authentication.
+      // Based on the JHipster reference application, before the authentication.
       res.json(metadata);
       return;
     }

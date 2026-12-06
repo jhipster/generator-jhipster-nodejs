@@ -8,12 +8,12 @@ import { requestPath } from './path-rules.ts';
 /** The idle lifetime of a session, on the server: its cookie lasts until the browser is closed. */
 export const SESSION_MAX_AGE = 30 * 60 * 1000;
 
-/** The methods that change nothing, which the CSRF token does not protect, like the ones of the JHipster reference application. */
+/** The methods that change nothing, which the CSRF token does not protect, based on the ones of the JHipster reference application. */
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS', 'TRACE'];
 
 /**
  * The XSRF-TOKEN cookie the clients (Angular HttpClient, axios) send back as the X-XSRF-TOKEN header: until the browser
- * is closed, like the one of the JHipster reference application, a remember-me session included. Secure over HTTPS,
+ * is closed, based on the one of the JHipster reference application, a remember-me session included. Secure over HTTPS,
  * like the session cookie: a request over plain HTTP neither reads it nor replaces it.
  */
 export function setCsrfCookie(req: Request, res: Response, token: string): void {
@@ -46,7 +46,7 @@ const csrfCookie = (req: Request): string | undefined => cookieOf(req, 'XSRF-TOK
 <%_ if (authenticationTypeSession) { _%>
 
 /**
- * The CSRF check of the unsafe requests of a client without a logged session, like the JHipster reference application:
+ * The CSRF check of the unsafe requests of a client without a logged session, based on the JHipster reference application:
  * the X-XSRF-TOKEN header is the token of the XSRF-TOKEN cookie of the client, else 403 (401 in the reference
  * application, its answer to an anonymous client), so another site cannot log the browser of a user into another
  * account, nor register or reset a password from it. Called by the login itself too, whatever the path Express routes
@@ -70,7 +70,7 @@ export class LoginCsrfGuard implements CanActivate {
 <%_ } _%>
 
 /**
- * The CSRF protection of the sessions, like the JHipster reference application: a logged session gives its token as the
+ * The CSRF protection of the sessions, based on the JHipster reference application: a logged session gives its token as the
  * XSRF-TOKEN cookie to a client without it, and every unsafe request of it, the logout included, must send it as
  * X-XSRF-TOKEN, else 403. A request with a bearer token has no session to protect.
 <%_ if (authenticationTypeSession) { _%>
@@ -95,7 +95,7 @@ export class CsrfMiddleware implements NestMiddleware {
     }
     session.csrfToken ??= randomUUID();
     if (csrfCookie(req) !== session.csrfToken && isApiRequest(req)) {
-      // Like the JHipster reference application, the cookie is set when the client has not the token of its session
+      // Based on the JHipster reference application, the cookie is set when the client has not the token of its session
       // only (the session of a remember-me login): a response of a session ended by a login meanwhile does not put the
       // token of the ended session back.
       setCsrfCookie(req, res, session.csrfToken);

@@ -11,7 +11,7 @@ import { InvalidBearerTokenException, hasBearerScheme } from './bearer-challenge
 export type AuthenticatedUser = NonNullable<Request['user']>;
 
 /**
- * The authentication of a request, once for the path rules and the guards (PathRulesMiddleware), like the JHipster
+ * The authentication of a request, once for the path rules and the guards (PathRulesMiddleware), based on the JHipster
  * reference application:
 <%_ if (authenticationTypeSession) { _%>
  * the user of the session of the login, else none.

@@ -30,12 +30,12 @@ const challenge = (parameters: Record<string, string>): string =>
     .join(', ')}`;
 
 /**
- * The WWW-Authenticate of a request without token, like the JHipster reference application: where the metadata of the
+ * The WWW-Authenticate of a request without token, based on the JHipster reference application: where the metadata of the
  * resource are.
  */
 export const missingTokenChallenge = (req: Request): string => challenge({ resource_metadata: `${origin(req)}${RESOURCE_METADATA_PATH}` });
 
-/** The WWW-Authenticate of a token refused (RFC 6750), like the JHipster reference application. */
+/** The WWW-Authenticate of a token refused (RFC 6750), based on the JHipster reference application. */
 export const invalidTokenChallenge = (req: Request, expired = false): string =>
   challenge({
     error: 'invalid_token',
@@ -45,7 +45,7 @@ export const invalidTokenChallenge = (req: Request, expired = false): string =>
     resource_metadata: `${origin(req)}${RESOURCE_METADATA_PATH}`,
   });
 
-/** The WWW-Authenticate of a token without the authority of the path, like the JHipster reference application. */
+/** The WWW-Authenticate of a token without the authority of the path, based on the JHipster reference application. */
 export const insufficientScopeChallenge = (): string =>
   challenge({
     error: 'insufficient_scope',

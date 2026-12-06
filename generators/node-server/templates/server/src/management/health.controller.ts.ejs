@@ -44,7 +44,7 @@ export class HealthController {
   }
 
   /**
-   * The liveness probe, like the liveness group of the JHipster reference application: UP while the application answers.
+   * The liveness probe, based on the liveness group of the JHipster reference application: UP while the application answers.
    */
   @ApiExcludeEndpoint()
   @Get('/health/liveness')
@@ -55,7 +55,7 @@ export class HealthController {
 
 <%_ if (databaseTypeSql) { _%>
   /**
-   * The readiness probe, like the readiness group of the JHipster reference application: UP once the application
+   * The readiness probe, based on the readiness group of the JHipster reference application: UP once the application
    * accepts requests and reaches its database, DOWN with the status 503 otherwise. A JHipster gateway waits for it before
    * routing to a microservice.
    */
@@ -68,7 +68,7 @@ export class HealthController {
   }
 <%_ } else { _%>
   /**
-   * The readiness probe, like the readiness group of the JHipster reference application: UP once the application
+   * The readiness probe, based on the readiness group of the JHipster reference application: UP once the application
    * accepts requests. A JHipster gateway waits for it before routing to a microservice.
    */
   @ApiExcludeEndpoint()

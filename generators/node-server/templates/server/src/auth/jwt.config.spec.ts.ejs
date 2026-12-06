@@ -12,7 +12,7 @@ describe('JWT key', () => {
     expect(jwtSecretKey(configServiceOf(key.toString('base64')))).toEqual(key);
   });
 
-  it('refuses a secret shorter than 512 bits, like the HS512 key of the JHipster reference application', () => {
+  it('refuses a secret shorter than 512 bits, based on the HS512 key of the JHipster reference application', () => {
     const secret = Buffer.alloc(JWT_MIN_KEY_BYTES - 1, 1).toString('base64');
     expect(() => jwtSecretKey(configServiceOf(secret))).toThrow(/too short: 504 bits/);
   });

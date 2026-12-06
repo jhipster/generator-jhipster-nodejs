@@ -44,7 +44,7 @@ export class SessionUserMiddleware implements NestMiddleware {
         session.user = sessionUser(user);
         // The session of a remember-me login is the same line of the sessions page, by its series.
         describeSession(req, rememberedSeries(req));
-        // The token of the cookie of the client, if it has one, so that its request passes like in the JHipster reference application.
+        // The token of the cookie of the client, if it has one, so that its request passes based on the JHipster reference application.
         session.csrfToken = cookieOf(req, 'XSRF-TOKEN') ?? randomUUID();
       } else if (login) {
         await this.rememberMeService.removeOf(login);

@@ -18,10 +18,10 @@ type Properties = Record<string, unknown>;
 export class Config {
   [key: string]: unknown;
 
-  // The level of the loggers without a level of their own, like the JHipster reference application.
+  // The level of the loggers without a level of their own, based on the JHipster reference application.
   'logging.level.ROOT' = 'INFO';
   'server.port' = '<%- serverPort %>';
-  // The network address the server binds to, like the JHipster reference application: every address when empty.
+  // The network address the server binds to, based on the JHipster reference application: every address when empty.
   'server.address' = '';
   'jhipster.clientApp.name' = '<%- nodejsClientAppName %>';
 <%_ if (serviceDiscoveryEureka) { _%>
@@ -50,12 +50,12 @@ export class Config {
   'jhipster.security.oauth2.client.registration.oidc.client-id' = '';
   'jhipster.security.oauth2.client.registration.oidc.client-secret' = '';
 <%_ } _%>
-  // The values of the env and configprops endpoints: never (shown as ******) like the JHipster reference application, or always.
+  // The values of the env and configprops endpoints: never (shown as ******) based on the JHipster reference application, or always.
   'management.endpoint.env.show-values' = 'never';
   'management.endpoint.configprops.show-values' = 'never';
-  // The prometheus endpoint, disabled in the prod profile like the JHipster reference application.
+  // The prometheus endpoint, disabled in the prod profile based on the JHipster reference application.
   'management.prometheus.metrics.export.enabled' = true;
-  // CORS is disabled without allowed-origins nor allowed-origin-patterns, like the JHipster reference application (application-dev.yml).
+  // CORS is disabled without allowed-origins nor allowed-origin-patterns, based on the JHipster reference application (application-dev.yml).
   'jhipster.cors.allowed-origins' = '';
   'jhipster.cors.allowed-origin-patterns' = '';
   'jhipster.cors.allowed-methods' = '';
@@ -77,7 +77,7 @@ export class Config {
   'jhipster.swagger.description' = '<%- baseName %> API documentation';
   'jhipster.swagger.version' = '0.0.1';
   'info.display-ribbon-on-profiles' = 'dev';
-  // The proxies whose X-Forwarded-* headers are trusted, like the JHipster reference application: none or native.
+  // The proxies whose X-Forwarded-* headers are trusted, based on the JHipster reference application: none or native.
   'server.forward-headers-strategy' = 'none';
   // With native, the hosts the application is reached at through its proxies, comma separated.
   'server.forwarded-hosts' = '';
@@ -142,7 +142,7 @@ export class Config {
   }
 
   /**
-   * Environment variables override the properties, like the JHipster reference application: a property is set by its
+   * Environment variables override the properties, based on the JHipster reference application: a property is set by its
    * name in upper case with the dots as underscores and the dashes removed, like JHIPSTER_MAIL_BASEURL for
    * jhipster.mail.base-url, or the dashes as underscores, like JHIPSTER_MAIL_BASE_URL.
    */
@@ -158,7 +158,7 @@ export class Config {
   }
 
   public postProcess(): void {
-    // ${random.value} is a random value, like in the JHipster reference application (the Eureka instance id).
+    // ${random.value} is a random value, based on the JHipster reference application (the Eureka instance id).
     const variables = { ...this, ...process.env, 'random.value': randomBytes(16).toString('hex') };
     for (const property of Object.keys(this)) {
       this[property] = this.processTemplate(this[property], variables);
@@ -179,7 +179,7 @@ const yamlConfig = yaml.load(fs.readFileSync(path.join(configFolder, 'applicatio
 };
 
 /**
- * The active profiles, like the JHipster reference application: the comma separated profiles of BACKEND_ENV (the
+ * The active profiles, based on the JHipster reference application: the comma separated profiles of BACKEND_ENV (the
  * default profile without it), each followed by the profiles of its group (profiles.group of application.yml), like dev
  * that activates secret-samples and api-docs.
  */
@@ -188,7 +188,7 @@ export const activeProfiles: string[] = expandProfiles(
   yamlConfig?.profiles?.group ?? {},
 );
 
-/** Whether one of the profiles is active, like the JHipster reference application. */
+/** Whether one of the profiles is active, based on the JHipster reference application. */
 export function isProfileActive(...profiles: string[]): boolean {
   return profiles.some(profile => activeProfiles.includes(profile));
 }
@@ -207,14 +207,14 @@ function expandProfiles(profiles: string[], groups: Record<string, string | stri
 logger.log(`The following ${activeProfiles.length} profiles are active: ${activeProfiles.join(', ')}`);
 
 // The application-{profile}.yml file of each active profile, when there is one, in the order of the profiles: the last
-// one wins, like in the JHipster reference application.
+// one wins, based on the JHipster reference application.
 const profileFiles = activeProfiles
   .map(profile => `application-${profile}.yml`)
   .filter(fileName => fs.existsSync(path.join(configFolder, fileName)));
 const profileConfigs = profileFiles.map(fileName => objectToArray(yaml.load(fs.readFileSync(path.join(configFolder, fileName), 'utf8'))));
 
 /**
- * The files of the configuration with their properties, like the property sources the env endpoint of the JHipster
+ * The files of the configuration with their properties, based on the property sources the env endpoint of the JHipster
  * reference application gives: the highest precedence first (the file of the last active profile), application.yml last.
  */
 export const configFiles: { name: string; properties: Record<string, ConfigValue> }[] = [
@@ -231,7 +231,7 @@ export { config };
  * environment variables and the cloud config), nested by their dotted names, so ConfigService.get('jhipster.swagger.title')
  * finds them. ConfigModule calls it when the application is created, after the cloud config is loaded by main.ts.
  * Providers and controllers read the configuration with ConfigService; config stays for the code running before the
- * application or outside of it (main.ts, tls.ts, the migrations). Validated like the configuration properties of the
+ * application or outside of it (main.ts, tls.ts, the migrations). Validated based on the configuration properties of the
  * JHipster reference application (application-config.ts): the application does not start with an invalid property.
  */
 export function configuration(): ApplicationConfig {

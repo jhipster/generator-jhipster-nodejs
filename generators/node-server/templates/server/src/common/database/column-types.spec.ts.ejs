@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { databaseColumnType, databaseDatetimePrecision } from './column-types.ts';
 
 describe('column types', () => {
-  it('should give the long blobs and texts of MySQL and MariaDB, like the JHipster reference application', () => {
+  it('should give the long blobs and texts of MySQL and MariaDB, based on the JHipster reference application', () => {
     expect(databaseColumnType('mysql', 'blob')).toBe('longblob');
     expect(databaseColumnType('mariadb', 'text')).toBe('longtext');
   });

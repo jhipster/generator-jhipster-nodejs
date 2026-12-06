@@ -14,7 +14,7 @@ export interface PageableOptions {
   entityName: string;
   /** The entity whose sortable properties a request sorts on (not @NotSortable). */
   entity?: EntityTarget<unknown>;
-  /** Else the properties a request sorts on, like the allowed ordered properties of the users of the JHipster reference application. */
+  /** Else the properties a request sorts on, based on the allowed ordered properties of the users of the JHipster reference application. */
   properties?: string[];
 }
 
@@ -41,7 +41,7 @@ export class PageRequestPipe implements PipeTransform<Request['query'], PageRequ
 export const QueryParameters = createParamDecorator((_data: unknown, context: ExecutionContext) => context.switchToHttp().getRequest<Request>().query);
 
 /**
- * The page request of a list, its page, size and sort parameters, like the JHipster reference application: a property
+ * The page request of a list, its page, size and sort parameters, based on the JHipster reference application: a property
  * the list does not sort on is the error.notsortable of the reference application.
  */
 export const Pageable = (options: PageableOptions): ParameterDecorator => QueryParameters(options, PageRequestPipe);

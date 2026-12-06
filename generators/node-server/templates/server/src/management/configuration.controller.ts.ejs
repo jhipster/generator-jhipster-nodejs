@@ -18,7 +18,7 @@ export interface Env {
   sources: ConfigurationSource[];
 }
 
-/** A property of the configuration, like the env/{name} endpoint of the JHipster reference application: its value and its sources. */
+/** A property of the configuration, based on the env/{name} endpoint of the JHipster reference application: its value and its sources. */
 export interface EnvProperty {
   property: { source: string; value: unknown };
   activeProfiles: string[];
@@ -33,7 +33,7 @@ export interface ConfigProps {
  * The env and configprops endpoints the configuration page of the JHipster clients calls, for the administrators: the
  * sources of the configuration (the environment variables, then the files of the active profiles and application.yml,
  * the highest precedence first) and the properties of the application by prefix. Their values are shown as ****** unless
- * management.endpoint.<endpoint>.show-values is always, like the JHipster reference application.
+ * management.endpoint.<endpoint>.show-values is always, based on the JHipster reference application.
  */
 @ApiExcludeController()
 @Controller('management')

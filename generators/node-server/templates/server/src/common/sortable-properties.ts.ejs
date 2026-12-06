@@ -4,7 +4,7 @@ import { EntityMetadata<%- databaseTypeMongodb ? ', FindOptionsOrder' : '' %> } 
 const notSortableProperties = new WeakMap<object, Set<string>>();
 
 /**
- * Marks a property no list of the entity can be sorted by, like the JHipster reference application: a
+ * Marks a property no list of the entity can be sorted by, based on the JHipster reference application: a
  * secret of the user, or a binary blob. On a relationship, no property of the related entity can be sorted by.
  */
 export function NotSortable(): PropertyDecorator {
@@ -34,7 +34,7 @@ const isSortableColumn = (metadata: EntityMetadata, property: string): boolean =
   !isNotSortable(metadata, property);
 
 /**
- * Whether a list of the entity can be sorted by a property, found by introspection of its TypeORM metadata like the
+ * Whether a list of the entity can be sorted by a property, found by introspection of its TypeORM metadata based on the
  * JHipster reference application: a column of the entity, or a column of an entity it relates to by a relationship
  * to one it owns, one level (`region.name`), but not a property marked by @NotSortable. A relationship itself, a
  * collection, a deeper path or what is not a column cannot be sorted by, nor the inverse side of a one-to-one, which the
