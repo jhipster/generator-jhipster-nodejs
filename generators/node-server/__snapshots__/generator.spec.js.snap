@@ -725,9 +725,6 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/vitest.config.ts": {
     "stateCleared": "modified",
   },
-  "sonar-project.properties": {
-    "stateCleared": "modified",
-  },
 }
 `;
 
@@ -1210,9 +1207,6 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/vitest.config.ts": {
     "stateCleared": "modified",
   },
-  "sonar-project.properties": {
-    "stateCleared": "modified",
-  },
 }
 `;
 
@@ -1632,9 +1626,6 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/vitest.config.ts": {
     "stateCleared": "modified",
   },
-  "sonar-project.properties": {
-    "stateCleared": "modified",
-  },
 }
 `;
 
@@ -1660,6 +1651,7 @@ Allows to use a specific action when conflicts are found skipping prompts for fi
 - \`.jhipster/*.json\` - JHipster entity configuration files
 - \`/client/\` - Web application.
 - \`/server/\` - NodeJS server application.
+
 - \`/docker/\` - Docker configurations for the application and services that the application depends on
 
 ## Development
@@ -1756,6 +1748,7 @@ npm run sonar:scanner
 \`\`\`
 
 For more information, refer to the [Code quality page][].
+
 ### A local Sonar server with Docker
 
 You can start a local Sonar server (accessible on http://localhost:9001) with:
@@ -2537,9 +2530,6 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/vitest.config.ts": {
-    "stateCleared": "modified",
-  },
-  "sonar-project.properties": {
     "stateCleared": "modified",
   },
 }
