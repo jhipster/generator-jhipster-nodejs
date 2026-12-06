@@ -81,10 +81,27 @@ describe('mail settings', () => {
     });
   });
 
-  it('should give the problem detail of a mail not sent', () => {
-    const problem = new MailError('error.mail.sendfailed', 'The mail could not be sent: Connection refused').toProblem();
+  it('should give the problem detail of a mail not sent, without the error of the mail server, kept as its cause', () => {
+    const error = new MailError('error.mail.sendfailed', 'The mail could not be sent', 'connect ECONNREFUSED 10.0.0.5:587');
+    const problem = error.toProblem();
 
+    expect(error.message).toBe('The mail could not be sent: connect ECONNREFUSED 10.0.0.5:587');
     expect(problem.getStatus()).toBe(502);
-    expect(problem.problem).toMatchObject({ detail: 'The mail could not be sent: Connection refused', message: 'error.mail.sendfailed' });
+    expect(problem.problem).toEqual({ title: 'Mail not sent', detail: 'The mail could not be sent', message: 'error.mail.sendfailed' });
+    expect(JSON.stringify(problem.getResponse())).not.toContain('ECONNREFUSED');
+    // Logged by the ProblemDetailsFilter with the problem.
+    expect(problem.cause).toBe(error);
+  });
+
+  it('should not tell the user of the mail server in the problem detail of a missing password', () => {
+    let error: MailError | undefined;
+    try {
+      mailTransport({ ...settings, auth: { type: 'password', username: 'smtpuser' } });
+    } catch (thrown) {
+      error = thrown as MailError;
+    }
+
+    expect(error?.message).toBe("The password of the mail user is not defined: the user 'smtpuser'");
+    expect(error?.toProblem().problem.detail).toBe('The password of the mail user is not defined');
   });
 });

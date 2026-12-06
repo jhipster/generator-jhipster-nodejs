@@ -122,6 +122,7 @@ describe('MailService', () => {
     expect(error).toBeInstanceOf(MailError);
     expect(error).toMatchObject({ messageKey: 'error.mail.sendfailed', message: 'The mail could not be sent: Connection refused' });
     expect((error as MailError).toProblem().getStatus()).toBe(502);
+    expect((error as MailError).toProblem().problem.detail).toBe('The mail could not be sent');
   });
 
   it('should send a test mail with the settings given over the ones in use, without keeping them', async () => {

@@ -92,17 +92,33 @@ export class ConfigMailSettingsProvider extends MailSettingsProvider {
  * refused it or did not answer).
  */
 export class MailError extends Error {
+  /**
+   * @param messageKey the key of the reason
+   * @param detail what failed, which tells nothing of the mail server nor of its settings: the detail of its problem
+   * @param reason why it failed, like the error of the SMTP server or of the provider, in its message after the detail
+   */
   constructor(
     readonly messageKey: string,
-    message: string,
+    readonly detail: string,
+    reason?: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(reason ? `${detail}: ${reason}` : detail, options);
     this.name = 'MailError';
   }
 
-  /** The problem detail of an API sending a mail, like a test mail: a bad gateway, its reason in its detail and message. */
+  /**
+   * The problem detail of an API sending a mail, like a test mail: a bad gateway, with what failed in its detail and the
+   * key of its reason in its message. Like the other server errors, the reason itself (the error of the SMTP server, of
+   * the provider, the user of the mail server) is not answered: the error is the cause of the problem, which the
+   * ProblemDetailsFilter logs with its stack.
+   */
   toProblem(): ProblemException {
-    return new ProblemException(HttpStatus.BAD_GATEWAY, { title: 'Mail not sent', detail: this.message, message: this.messageKey });
+    return new ProblemException(
+      HttpStatus.BAD_GATEWAY,
+      { title: 'Mail not sent', detail: this.detail, message: this.messageKey },
+      { cause: this },
+    );
   }
 }
 
@@ -113,7 +129,7 @@ export function mailTransport({ host, port, security, auth }: MailSettings) {
     throw new MailError('error.mail.authunsupported', 'The OAuth2 authentication of the mails is not supported');
   }
   if (auth && !auth.password) {
-    throw new MailError('error.mail.passwordundefined', `The password of the mail user '${auth.username}' is not defined`);
+    throw new MailError('error.mail.passwordundefined', 'The password of the mail user is not defined', `the user '${auth.username}'`);
   }
   return {
     host,
