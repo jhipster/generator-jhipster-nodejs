@@ -3,6 +3,8 @@
   "release-type": "node",
   "include-component-in-tag": false,
   "packages": {
-    ".": {}
+    ".": {
+      "release-as": "5.0.0-beta.0"
+    }
   }
 }
