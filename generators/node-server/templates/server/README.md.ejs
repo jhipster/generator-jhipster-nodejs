@@ -123,9 +123,17 @@ is kept. A missing one is written again when the generation has its data, the cr
 followed; the one of an update, of a removal or of a creation a change followed is not, the generation warning of it:
 restore it, the application failing to start without it.
 
-The migrations of the entities are data, like the changelogs of Liquibase: the operations on the schema of their `up` and
-of their `down` (`createTable`, `addColumns`, `dropColumns`, `createForeignKeys`, `replaceForeignKeys`, `dropForeignKeys`,
-`createJoinTable`, `dropTable`), with the `version` of their format. The code running them,
+The migrations of the entities are data, like the changeSets of Liquibase: their `changes` and the ones of their
+`rollback`, named like the changes of a Liquibase changelog (`createTable`, `addColumn`, `dropColumn`,
+`addForeignKeyConstraint`, `dropForeignKeyConstraint`, `dropTable`, and `createJoinTable`, the join table of a
+many-to-many relationship as TypeORM creates it), on the tables, the columns and the foreign keys TypeORM maps the
+entities to: a foreign key is known by its column, its name being the one TypeORM gives it. A migration has the `version`
+of its format, its JSON Schema
+([src/migrations/support/json-migration.schema.json](src/migrations/support/json-migration.schema.json), which editors
+check it with) and the `checksum` of its content: like Liquibase refuses a changeSet changed since it ran, the
+application refuses to start with a migration changed since it was written, as a database may have run it. Change the
+schema with a new migration instead; to keep a change of a migration no database ran, set its `checksum` to the one the
+error gives. The code running them,
 [src/migrations/support/json-migration.ts](src/migrations/support/json-migration.ts), is generated again with the
 application, so a migration written by a former version keeps running with the code of the current one. `nest build`
 copies them to `dist/migrations`.

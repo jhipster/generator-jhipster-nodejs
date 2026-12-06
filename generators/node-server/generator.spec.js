@@ -1572,36 +1572,37 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       expect(migrationOf('20200103000000-AddedEntityProduct')).toMatchObject({
         version: 1,
         name: 'AddedEntityProduct1578009600000',
-        up: [{ operation: 'createTable', tableName: 'product' }],
-        down: [{ operation: 'dropTable', tableName: 'product' }],
+        checksum: expect.stringMatching(/^sha256:/),
+        changes: [{ createTable: expect.objectContaining({ tableName: 'product' }) }],
+        rollback: [{ dropTable: { tableName: 'product' } }],
       });
     });
 
     it('should add the columns of the added fields and drop the ones of the removed fields, like the updated_entity changelog', () => {
-      const { up, down } = migrationOf(updatedMigration('UpdatedEntityCustomer'));
-      expect(up).toEqual([
-        { operation: 'addColumns', tableName: 'customer', columns: [{ name: 'status', type: 'String', length: 20, nullable: true }] },
-        { operation: 'dropColumns', tableName: 'customer', columnNames: ['legacy', 'photo', 'photo_content_type'] },
+      const { changes, rollback } = migrationOf(updatedMigration('UpdatedEntityCustomer'));
+      expect(changes).toEqual([
+        { addColumn: { tableName: 'customer', columns: [{ name: 'status', type: 'String', length: 20 }] } },
+        { dropColumn: { tableName: 'customer', columns: [{ name: 'legacy' }, { name: 'photo' }, { name: 'photo_content_type' }] } },
       ]);
-      expect(down).toEqual([{ operation: 'dropColumns', tableName: 'customer', columnNames: ['status'] }]);
+      expect(rollback).toEqual([{ dropColumn: { tableName: 'customer', columns: [{ name: 'status' }] } }]);
     });
 
     it('should change the join columns and the join tables of the relationships, like the updated_entity_constraints changelog', () => {
-      const { up } = migrationOf(updatedMigration('UpdatedEntityConstraintsPurchase'));
-      expect(up).toContainEqual({ operation: 'dropTable', tableName: 'rel_purchase__gifts' });
-      expect(up).toContainEqual({ operation: 'dropColumns', tableName: 'purchase', columnNames: ['sellerId'] });
+      const { changes: up } = migrationOf(updatedMigration('UpdatedEntityConstraintsPurchase'));
+      expect(up).toContainEqual({ dropTable: { tableName: 'rel_purchase__gifts' } });
+      expect(up).toContainEqual({ dropColumn: { tableName: 'purchase', columns: [{ name: 'sellerId' }] } });
       expect(up).toContainEqual({
-        operation: 'addColumns',
-        tableName: 'purchase',
-        columns: [{ name: 'voucherId', type: 'Number', nullable: true }],
-        relationUniques: ['voucherId'],
+        addColumn: { tableName: 'purchase', columns: [{ name: 'voucherId', type: 'Number' }], relationUniques: ['voucherId'] },
       });
       expect(up).toContainEqual({
-        operation: 'createForeignKeys',
-        tableName: 'purchase',
-        foreignKeys: [{ columnName: 'voucherId', referencedTableName: 'product', referencedColumnName: 'id' }],
+        addForeignKeyConstraint: {
+          baseTableName: 'purchase',
+          baseColumnNames: 'voucherId',
+          referencedTableName: 'product',
+          referencedColumnNames: 'id',
+        },
       });
-      expect(up).toContainEqual(expect.objectContaining({ operation: 'createJoinTable', tableName: 'rel_purchase__products' }));
+      expect(up).toContainEqual({ createJoinTable: expect.objectContaining({ tableName: 'rel_purchase__products' }) });
       expect(JSON.stringify(up)).not.toContain('customerId');
       expect(Object.keys(result.getSnapshot(`**/${migrationsDir}/*-UpdatedEntityPurchase.json`))).toEqual([]);
     });
@@ -1747,20 +1748,20 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
 
     it('should drop the table of the removed entity, like the dropTable of Liquibase', () => {
       expect(migrationOf(migrationFile('RemovedEntityProduct'))).toMatchObject({
-        up: [{ operation: 'dropTable', tableName: 'product' }],
-        down: [],
+        changes: [{ dropTable: { tableName: 'product' } }],
+        rollback: [],
       });
     });
 
     it('should drop the join columns and the join tables referencing it first, in the update of the entities that had them', () => {
       const file = migrationFile('UpdatedEntityConstraintsPurchase');
       expect(migrationOf(file)).toMatchObject({
-        up: [
-          { operation: 'dropTable', tableName: 'rel_purchase__products' },
-          { operation: 'dropColumns', tableName: 'purchase', columnNames: ['voucherId'] },
+        changes: [
+          { dropTable: { tableName: 'rel_purchase__products' } },
+          { dropColumn: { tableName: 'purchase', columns: [{ name: 'voucherId' }] } },
         ],
         // Nothing to undo: the join columns and the join tables dropped are not restored.
-        down: [],
+        rollback: [],
       });
       expect(timestampOf(migrationFile('RemovedEntityProduct'))).toBeGreaterThan(timestampOf(file));
     });
@@ -1822,7 +1823,7 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       it('should create its table again after the migration dropping it', () => {
         const recreated = lastMigrationFile('AddedEntityProduct');
         expect(recreated).not.toBe('20200103000000-AddedEntityProduct');
-        expect(migrationOf(recreated)).toMatchObject({ up: [{ operation: 'createTable', tableName: 'product' }] });
+        expect(migrationOf(recreated)).toMatchObject({ changes: [{ createTable: expect.objectContaining({ tableName: 'product' }) }] });
         const order = runOrder();
         expect(order.indexOf(recreated)).toBeGreaterThan(order.indexOf(lastMigrationFile('RemovedEntityProduct')));
       });
@@ -1833,15 +1834,11 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         const reviewConstraints = lastMigrationFile('AddedEntityConstraintsReview');
         const purchaseConstraints = lastMigrationFile('UpdatedEntityConstraintsPurchase');
         expect(migrationOf(reviewConstraints)).toMatchObject({
-          up: [{ operation: 'createForeignKeys', tableName: 'review', foreignKeys: [{ referencedTableName: 'product' }] }],
+          changes: [{ addForeignKeyConstraint: { baseTableName: 'review', referencedTableName: 'product' } }],
         });
-        expect(migrationOf(purchaseConstraints).up).toContainEqual(
-          expect.objectContaining({
-            operation: 'createForeignKeys',
-            tableName: 'purchase',
-            foreignKeys: [expect.objectContaining({ referencedTableName: 'product' })],
-          }),
-        );
+        expect(migrationOf(purchaseConstraints).changes).toContainEqual({
+          addForeignKeyConstraint: expect.objectContaining({ baseTableName: 'purchase', referencedTableName: 'product' }),
+        });
         expect(order.indexOf(reviewConstraints)).toBeGreaterThan(recreated);
         expect(order.indexOf(purchaseConstraints)).toBeGreaterThan(recreated);
         // The table of the new entity keeps the timing of a creation, at its date.

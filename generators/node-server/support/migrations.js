@@ -1,4 +1,5 @@
 // @ts-check
+import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
 import { bigDecimalPrecision } from './columns.js';
@@ -264,21 +265,71 @@ export const joinTable = (entity, relationship) => {
 };
 
 /**
- * A column of a JSON migration: its properties but the ones of their default, false (nullable, unique, primary) or none.
- * @param {Record<string, any>} column the column
+ * A column of a JSON migration, with the names of the column of a Liquibase changelog: its name, its type (a JavaScript type
+ * by its name, else one of the database, like the @Column decorator), its length, precision, scale and enum, autoIncrement
+ * for a generated number, generated for a generated uuid, and its constraints, primaryKey, unique, and nullable false
+ * (a column is nullable unless it says otherwise, like in Liquibase).
+ * @param {Record<string, any>} column the column of the migration: its options of the @Column decorator
  */
-const jsonColumn = column => Object.fromEntries(Object.entries(column).filter(([, value]) => value !== undefined && value !== false));
+export const jsonColumn = ({ name, type, length, precision, scale, enum: values, nullable, unique, primary, generated }) => {
+  const constraints = {
+    ...(primary ? { primaryKey: true } : {}),
+    ...(!primary && !nullable ? { nullable: false } : {}),
+    ...(unique ? { unique: true } : {}),
+  };
+  return {
+    name,
+    type,
+    ...(length === undefined ? {} : { length }),
+    ...(precision === undefined ? {} : { precision }),
+    ...(scale === undefined ? {} : { scale }),
+    ...(values === undefined ? {} : { enum: values }),
+    ...(generated === 'increment' ? { autoIncrement: true } : generated ? { generated } : {}),
+    ...(Object.keys(constraints).length > 0 ? { constraints } : {}),
+  };
+};
 
-/** The operation creating the join table of a JSON migration. */
-const createJoinTableOperation = ({ name, joinColumn, inverseJoinColumn }) => ({
-  operation: 'createJoinTable',
-  tableName: name,
-  joinColumn,
-  inverseJoinColumn,
+/**
+ * The changes of a JSON migration, named like the changes of a Liquibase changelog, but the join table of a many-to-many
+ * relationship (createJoinTable), which TypeORM creates with its indices and its foreign keys. The tables, the columns and
+ * the foreign keys are the ones TypeORM maps the entities to: a foreign key is known by its column, like TypeORM names it.
+ */
+const changes = {
+  /** The table of an entity, with the unique constraints of the join columns of its one-to-one relationships (relationUniques). */
+  createTable: (tableName, columns, relationUniques = []) => ({
+    createTable: { tableName, columns: columns.map(jsonColumn), ...(relationUniques.length > 0 ? { relationUniques } : {}) },
+  }),
+  addColumn: (tableName, columns, relationUniques = []) => ({
+    addColumn: { tableName, columns: columns.map(jsonColumn), ...(relationUniques.length > 0 ? { relationUniques } : {}) },
+  }),
+  dropColumn: (tableName, columnNames) => ({ dropColumn: { tableName, columns: columnNames.map(name => ({ name })) } }),
+  addForeignKeyConstraint: (baseTableName, { columnName, referencedTableName, referencedColumnName, onDelete, onUpdate }) => ({
+    addForeignKeyConstraint: {
+      baseTableName,
+      baseColumnNames: columnName,
+      referencedTableName,
+      referencedColumnNames: referencedColumnName,
+      ...(onDelete ? { onDelete } : {}),
+      ...(onUpdate ? { onUpdate } : {}),
+    },
+  }),
+  /** The foreign key of a column, known by the column: its name is the one TypeORM gives it. */
+  dropForeignKeyConstraint: (baseTableName, columnName) => ({ dropForeignKeyConstraint: { baseTableName, baseColumnNames: columnName } }),
+  createJoinTable: ({ name, joinColumn, inverseJoinColumn }) => ({
+    createJoinTable: { tableName: name, joinColumn: jsonJoinColumn(joinColumn), inverseJoinColumn: jsonJoinColumn(inverseJoinColumn) },
+  }),
+  dropTable: tableName => ({ dropTable: { tableName } }),
+};
+
+/** A column of a join table of a JSON migration, with its foreign key, named like the ones of addForeignKeyConstraint. */
+const jsonJoinColumn = ({ name, type, referencedTableName, referencedColumnName, onDelete, onUpdate }) => ({
+  name,
+  type,
+  referencedTableName,
+  referencedColumnNames: referencedColumnName,
+  ...(onDelete ? { onDelete } : {}),
+  ...(onUpdate ? { onUpdate } : {}),
 });
-
-/** The operation dropping a table of a JSON migration. */
-const dropTableOperation = tableName => ({ operation: 'dropTable', tableName });
 
 /**
  * The migration adding the table of an entity, at the date of its creation: its name, its class, and its operations, the
@@ -298,12 +349,11 @@ export const entityMigration = (entity, changelogDate = entity.changelogDate, re
       changelogDate,
       recreations.has(entity.name) ? { offset: MIGRATION_TIMESTAMP_OFFSET } : {},
     ),
-    description: `Added the entity ${entity.entityClass}.`,
-    up: [
-      {
-        operation: 'createTable',
+    comment: `Added the entity ${entity.entityClass}.`,
+    changes: [
+      changes.createTable(
         tableName,
-        columns: [
+        [
           primaryKeyColumn(entity),
           ...entity.fields.filter(field => !field.id).map(fieldColumn),
           ...relationships.map(relationship => ({
@@ -311,11 +361,11 @@ export const entityMigration = (entity, changelogDate = entity.changelogDate, re
             // Like the join column of a required relationship of JHipster Spring Boot, not null.
             nullable: !relationship.columnRequired,
           })),
-        ].map(jsonColumn),
-        ...(relationUniques.length > 0 ? { relationUniques } : {}),
-      },
+        ],
+        relationUniques,
+      ),
     ],
-    down: [dropTableOperation(tableName)],
+    rollback: [changes.dropTable(tableName)],
   };
 };
 
@@ -335,14 +385,14 @@ export const constraintsMigration = (entity, changelogDate = entity.changelogDat
       changelogDate,
       afterRecreations(changelogDate, [entity.name, ...referencedEntityNames(entity.relationships)], recreations),
     ),
-    description: `Added the constraints of the entity ${entity.entityClass}: its foreign keys and its join tables, after the tables they reference.`,
-    up: [
-      ...(joinColumns.length > 0 ? [{ operation: 'createForeignKeys', tableName, foreignKeys: joinColumns.map(foreignKey) }] : []),
-      ...joinTables.map(createJoinTableOperation),
+    comment: `Added the constraints of the entity ${entity.entityClass}: its foreign keys and its join tables, after the tables they reference.`,
+    changes: [
+      ...joinColumns.map(relationship => changes.addForeignKeyConstraint(tableName, foreignKey(relationship))),
+      ...joinTables.map(changes.createJoinTable),
     ],
-    down: [
-      ...joinTables.map(({ name }) => dropTableOperation(name)),
-      ...(joinColumns.length > 0 ? [{ operation: 'dropForeignKeys', tableName }] : []),
+    rollback: [
+      ...joinTables.map(({ name }) => changes.dropTable(name)),
+      ...joinColumns.map(relationship => changes.dropForeignKeyConstraint(tableName, joinColumnName(relationship))),
     ],
   };
 };
@@ -425,12 +475,12 @@ export const removedEntityMigration = ({ entityName, changelogDate, previousEnti
   const joinTables = previousEntity.relationships.filter(hasJoinTable).map(relationship => relationship.joinTable.name);
   return {
     ...migrationName('RemovedEntity', `${entityName.charAt(0).toUpperCase()}${entityName.slice(1)}`, changelogDate),
-    description: `Removed the entity ${entityName}: its join tables and its table dropped, not restored on the down, nor their values.`,
+    comment: `Removed the entity ${entityName}: its join tables and its table dropped, not restored on the rollback, nor their values.`,
     entityName,
     tableName,
     joinTables,
-    up: [...joinTables.map(dropTableOperation), dropTableOperation(tableName)],
-    down: [],
+    changes: [...joinTables.map(changes.dropTable), changes.dropTable(tableName)],
+    rollback: [],
   };
 };
 
@@ -490,16 +540,24 @@ const removedRelationship = (relationship, entities) => {
 export const updatedEntityMigration = ({ entity, changelogDate, addedFields, removedFields }) => {
   if (addedFields.length === 0 && removedFields.length === 0) return undefined;
   const tableName = entity.entityTableName;
-  const addedColumns = addedFields.map(fieldColumn).map(jsonColumn);
+  const addedColumns = addedFields.map(fieldColumn);
   const removedColumnNames = removedFields.map(field => field.columnName);
   return {
     ...migrationName('UpdatedEntity', entity.entityClass, changelogDate),
-    description: `Updated the fields of the entity ${entity.entityClass}: the columns of its added fields, the ones of its removed fields dropped, not restored on the down, nor their values.`,
-    up: [
-      ...(addedColumns.length > 0 ? [{ operation: 'addColumns', tableName, columns: addedColumns }] : []),
-      ...(removedColumnNames.length > 0 ? [{ operation: 'dropColumns', tableName, columnNames: removedColumnNames }] : []),
+    comment: `Updated the fields of the entity ${entity.entityClass}: the columns of its added fields, the ones of its removed fields dropped, not restored on the rollback, nor their values.`,
+    changes: [
+      ...(addedColumns.length > 0 ? [changes.addColumn(tableName, addedColumns)] : []),
+      ...(removedColumnNames.length > 0 ? [changes.dropColumn(tableName, removedColumnNames)] : []),
     ],
-    down: addedColumns.length > 0 ? [{ operation: 'dropColumns', tableName, columnNames: addedColumns.map(column => column.name) }] : [],
+    rollback:
+      addedColumns.length > 0
+        ? [
+            changes.dropColumn(
+              tableName,
+              addedColumns.map(column => column.name),
+            ),
+          ]
+        : [],
   };
 };
 
@@ -536,7 +594,7 @@ export const updatedConstraintsMigration = ({
   const addedJoinTables = addedRelationships.filter(hasJoinTable).map(relationship => joinTable(entity, relationship));
   const removedJoinColumns = removedRelationships.filter(hasJoinColumn).map(joinColumnName);
   const removedJoinTables = removedRelationships.filter(hasJoinTable).map(relationship => relationship.joinTable.name);
-  // The foreign keys replaced, with their new actions and, for the down, the actions they had.
+  // The foreign keys replaced, dropped and added again with their new actions and, on the rollback, the actions they had.
   const changedForeignKeys = changedActionsRelationships.map(({ relationship }) => foreignKey(relationship));
   const previousForeignKeys = changedActionsRelationships.map(({ relationship, previousActions }) => ({
     ...foreignKey(relationship),
@@ -544,22 +602,22 @@ export const updatedConstraintsMigration = ({
     onUpdate: undefined,
     ...previousActions,
   }));
+  const replaceForeignKeys = foreignKeys =>
+    foreignKeys.flatMap(each => [
+      changes.dropForeignKeyConstraint(tableName, each.columnName),
+      changes.addForeignKeyConstraint(tableName, each),
+    ]);
   const up = [
-    ...removedJoinTables.map(dropTableOperation),
-    ...(removedJoinColumns.length > 0 ? [{ operation: 'dropColumns', tableName, columnNames: removedJoinColumns }] : []),
+    ...removedJoinTables.map(changes.dropTable),
+    ...(removedJoinColumns.length > 0 ? [changes.dropColumn(tableName, removedJoinColumns)] : []),
     ...(addedJoinColumns.length > 0
       ? [
-          {
-            operation: 'addColumns',
-            tableName,
-            columns: addedJoinColumns.map(jsonColumn),
-            ...(relationUniques.length > 0 ? { relationUniques } : {}),
-          },
-          { operation: 'createForeignKeys', tableName, foreignKeys: addedJoinColumnRelationships.map(foreignKey) },
+          changes.addColumn(tableName, addedJoinColumns, relationUniques),
+          ...addedJoinColumnRelationships.map(relationship => changes.addForeignKeyConstraint(tableName, foreignKey(relationship))),
         ]
       : []),
-    ...(changedForeignKeys.length > 0 ? [{ operation: 'replaceForeignKeys', tableName, foreignKeys: changedForeignKeys }] : []),
-    ...addedJoinTables.map(createJoinTableOperation),
+    ...replaceForeignKeys(changedForeignKeys),
+    ...addedJoinTables.map(changes.createJoinTable),
   ];
   if (up.length === 0) return undefined;
   return {
@@ -569,32 +627,44 @@ export const updatedConstraintsMigration = ({
       changelogDate,
       afterRecreations(changelogDate, referencedEntityNames(addedRelationships), recreations),
     ),
-    description: `Updated the relationships of the entity ${entity.entityClass}: the join columns, their foreign keys and the join tables of its removed relationships dropped, not restored on the down, nor their values, the ones of its added relationships, the foreign keys of its changed onDelete and onUpdate replaced.`,
-    up,
-    down: [
-      ...(previousForeignKeys.length > 0
-        ? [{ operation: 'replaceForeignKeys', tableName, foreignKeys: previousForeignKeys.map(jsonColumn) }]
-        : []),
-      ...addedJoinTables.map(({ name }) => dropTableOperation(name)),
+    comment: `Updated the relationships of the entity ${entity.entityClass}: the join columns, their foreign keys and the join tables of its removed relationships dropped, not restored on the rollback, nor their values, the ones of its added relationships, the foreign keys of its changed onDelete and onUpdate replaced.`,
+    changes: up,
+    rollback: [
+      ...replaceForeignKeys(previousForeignKeys),
+      ...addedJoinTables.map(({ name }) => changes.dropTable(name)),
       ...(addedJoinColumns.length > 0
-        ? [{ operation: 'dropColumns', tableName, columnNames: addedJoinColumns.map(column => column.name) }]
+        ? [
+            changes.dropColumn(
+              tableName,
+              addedJoinColumns.map(column => column.name),
+            ),
+          ]
         : []),
     ],
   };
 };
 
+/** The JSON Schema of the JSON migrations, generated with the application, from the folder of the migrations. */
+export const JSON_MIGRATION_SCHEMA = './support/json-migration.schema.json';
+
 /**
- * The JSON of a migration of a changelog, which the generated application reads: the version of its format, its class,
- * what it does, and the operations of its up and of its down.
- * @param {{ className: string, description: string, up: any[], down: any[] }} migration the migration
+ * The checksum of the content of a JSON migration, all of it but its $schema and its checksum, in the order of its keys:
+ * the generated application refuses a migration whose content is no longer the one it was written with, like Liquibase
+ * refuses a changeSet changed since it ran (src/migrations/support/json-migration.ts computes it the same way).
+ * @param {Record<string, unknown>} content the content of the migration
  */
-export const jsonMigration = ({ className, description, up, down }) => ({
-  version: JSON_MIGRATION_VERSION,
-  name: className,
-  description,
-  up,
-  down,
-});
+export const jsonMigrationChecksum = content => `sha256:${createHash('sha256').update(JSON.stringify(content)).digest('hex')}`;
+
+/**
+ * The JSON of a migration of a changelog, which the generated application reads: its JSON Schema, the version of its
+ * format, its name, what it does (comment), the checksum of its content, its changes and the ones of its rollback.
+ * @param {{ className: string, comment: string, changes: any[], rollback: any[] }} migration the migration
+ */
+export const jsonMigration = ({ className, comment, changes, rollback }) => {
+  const content = { version: JSON_MIGRATION_VERSION, name: className, comment, changes, rollback };
+  const { version, name } = content;
+  return { $schema: JSON_MIGRATION_SCHEMA, version, name, comment, checksum: jsonMigrationChecksum(content), changes, rollback };
+};
 
 /**
  * The join table of the authorities of the built-in users, named like TypeORM names the junction table of the @JoinTable()

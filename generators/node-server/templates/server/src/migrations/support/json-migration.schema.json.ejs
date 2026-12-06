@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JSON migration",
+  "description": "A migration of the schema of the database as data, written once by JHipster for a changelog of an entity, like a changeSet of Liquibase, and run by json-migration.ts. Its changes are named like the ones of a Liquibase changelog, the tables, the columns and the foreign keys being the ones TypeORM maps the entities to.",
+  "type": "object",
+  "required": ["version", "name", "checksum", "changes", "rollback"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "description": "The version of the format, 1.", "const": 1 },
+    "name": {
+      "description": "The name of the migration, ending with the timestamp TypeORM runs it at.",
+      "type": "string",
+      "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*[0-9]{13}$"
+    },
+    "comment": { "description": "What the migration does.", "type": "string" },
+    "checksum": {
+      "description": "The SHA-256 of the JSON of the content of the migration, all of it but its $schema and its checksum, in the order of its keys: the application refuses a migration changed since it was written.",
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "changes": { "description": "The changes of the up of the migration, in their order.", "$ref": "#/$defs/changes" },
+    "rollback": { "description": "The changes of the down of the migration, in their order.", "$ref": "#/$defs/changes" }
+  },
+  "$defs": {
+    "changes": { "type": "array", "items": { "$ref": "#/$defs/change" } },
+    "change": {
+      "oneOf": [
+        { "$ref": "#/$defs/createTable" },
+        { "$ref": "#/$defs/addColumn" },
+        { "$ref": "#/$defs/dropColumn" },
+        { "$ref": "#/$defs/addForeignKeyConstraint" },
+        { "$ref": "#/$defs/dropForeignKeyConstraint" },
+        { "$ref": "#/$defs/createJoinTable" },
+        { "$ref": "#/$defs/dropTable" }
+      ]
+    },
+    "name": { "type": "string", "minLength": 1 },
+    "relationUniques": {
+      "description": "The join columns of one-to-one relationships, unique like TypeORM makes them.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/name" }
+    },
+    "foreignKeyAction": { "enum": ["NO ACTION", "RESTRICT", "CASCADE", "SET NULL", "SET DEFAULT"] },
+    "column": {
+      "description": "A column, like the column of a Liquibase changelog: nullable unless its constraints say otherwise.",
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "type": {
+          "description": "A JavaScript type by its name (String, Number, Boolean, Date), else a type of the database, like the type of the @Column decorator of TypeORM.",
+          "type": "string",
+          "minLength": 1
+        },
+        "length": { "type": "integer", "minimum": 1 },
+        "precision": { "type": "integer", "minimum": 0 },
+        "scale": { "type": "integer", "minimum": 0 },
+        "enum": { "type": "array", "items": { "type": "string" } },
+        "autoIncrement": { "description": "A number the database generates.", "const": true },
+        "generated": { "description": "A uuid TypeORM generates.", "const": "uuid" },
+        "constraints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "primaryKey": { "type": "boolean" },
+            "nullable": { "type": "boolean" },
+            "unique": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "joinColumn": {
+      "description": "A column of a join table, with its foreign key.",
+      "type": "object",
+      "required": ["name", "type", "referencedTableName", "referencedColumnNames"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "type": { "type": "string", "minLength": 1 },
+        "referencedTableName": { "$ref": "#/$defs/name" },
+        "referencedColumnNames": { "$ref": "#/$defs/name" },
+        "onDelete": { "$ref": "#/$defs/foreignKeyAction" },
+        "onUpdate": { "$ref": "#/$defs/foreignKeyAction" }
+      }
+    },
+    "createTable": {
+      "description": "Creates a table, unless it exists.",
+      "type": "object",
+      "required": ["createTable"],
+      "additionalProperties": false,
+      "properties": {
+        "createTable": {
+          "type": "object",
+          "required": ["tableName", "columns"],
+          "additionalProperties": false,
+          "properties": {
+            "tableName": { "$ref": "#/$defs/name" },
+            "columns": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/column" } },
+            "relationUniques": { "$ref": "#/$defs/relationUniques" }
+          }
+        }
+      }
+    },
+    "addColumn": {
+      "description": "Adds the columns a table does not have.",
+      "type": "object",
+      "required": ["addColumn"],
+      "additionalProperties": false,
+      "properties": {
+        "addColumn": {
+          "type": "object",
+          "required": ["tableName", "columns"],
+          "additionalProperties": false,
+          "properties": {
+            "tableName": { "$ref": "#/$defs/name" },
+            "columns": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/column" } },
+            "relationUniques": { "$ref": "#/$defs/relationUniques" }
+          }
+        }
+      }
+    },
+    "dropColumn": {
+      "description": "Drops the columns a table has, with their foreign keys.",
+      "type": "object",
+      "required": ["dropColumn"],
+      "additionalProperties": false,
+      "properties": {
+        "dropColumn": {
+          "type": "object",
+          "required": ["tableName", "columns"],
+          "additionalProperties": false,
+          "properties": {
+            "tableName": { "$ref": "#/$defs/name" },
+            "columns": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["name"],
+                "additionalProperties": false,
+                "properties": { "name": { "$ref": "#/$defs/name" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "addForeignKeyConstraint": {
+      "description": "Adds the foreign key of a column, unless the column has one.",
+      "type": "object",
+      "required": ["addForeignKeyConstraint"],
+      "additionalProperties": false,
+      "properties": {
+        "addForeignKeyConstraint": {
+          "type": "object",
+          "required": ["baseTableName", "baseColumnNames", "referencedTableName", "referencedColumnNames"],
+          "additionalProperties": false,
+          "properties": {
+            "baseTableName": { "$ref": "#/$defs/name" },
+            "baseColumnNames": { "$ref": "#/$defs/name" },
+            "referencedTableName": { "$ref": "#/$defs/name" },
+            "referencedColumnNames": { "$ref": "#/$defs/name" },
+            "onDelete": { "$ref": "#/$defs/foreignKeyAction" },
+            "onUpdate": { "$ref": "#/$defs/foreignKeyAction" }
+          }
+        }
+      }
+    },
+    "dropForeignKeyConstraint": {
+      "description": "Drops the foreign key of a column, known by its column (its name is the one TypeORM gives it), when the table has it.",
+      "type": "object",
+      "required": ["dropForeignKeyConstraint"],
+      "additionalProperties": false,
+      "properties": {
+        "dropForeignKeyConstraint": {
+          "type": "object",
+          "required": ["baseTableName", "baseColumnNames"],
+          "additionalProperties": false,
+          "properties": {
+            "baseTableName": { "$ref": "#/$defs/name" },
+            "baseColumnNames": { "$ref": "#/$defs/name" }
+          }
+        }
+      }
+    },
+    "createJoinTable": {
+      "description": "Creates the join table of a many-to-many relationship, with its indices and its foreign keys, unless it exists, like TypeORM creates the junction table of a @JoinTable.",
+      "type": "object",
+      "required": ["createJoinTable"],
+      "additionalProperties": false,
+      "properties": {
+        "createJoinTable": {
+          "type": "object",
+          "required": ["tableName", "joinColumn", "inverseJoinColumn"],
+          "additionalProperties": false,
+          "properties": {
+            "tableName": { "$ref": "#/$defs/name" },
+            "joinColumn": { "$ref": "#/$defs/joinColumn" },
+            "inverseJoinColumn": { "$ref": "#/$defs/joinColumn" }
+          }
+        }
+      }
+    },
+    "dropTable": {
+      "description": "Drops a table, when it exists.",
+      "type": "object",
+      "required": ["dropTable"],
+      "additionalProperties": false,
+      "properties": {
+        "dropTable": {
+          "type": "object",
+          "required": ["tableName"],
+          "additionalProperties": false,
+          "properties": { "tableName": { "$ref": "#/$defs/name" } }
+        }
+      }
+    }
+  }
+}

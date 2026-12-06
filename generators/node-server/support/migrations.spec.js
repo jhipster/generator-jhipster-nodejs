@@ -13,6 +13,7 @@ import {
   foreignKeyActions,
   joinTable,
   jsonMigration,
+  jsonMigrationChecksum,
   primaryKeyColumn,
   typeormCamelCase,
   typescriptColumnType,
@@ -67,8 +68,8 @@ const field = ({ fieldValidateRules = [], ...properties }) => ({
   ...properties,
 });
 
-/** The operation of a kind of the up of a migration, the first one. */
-const upOperation = (migration, operation) => migration.up.find(each => each.operation === operation);
+/** The change of a kind of the changes of a migration, the first one. */
+const change = (migration, kind) => migration.changes.find(each => kind in each)?.[kind];
 
 describe('fieldColumn', () => {
   it('should give a column of a TypeScript type without a migration type a String', () => {
@@ -158,11 +159,11 @@ describe('updatedConstraintsMigration', () => {
       [],
     );
     const migration = updatedConstraintsMigration({ entity: owner, changelogDate: '20231215172715', ...changes });
-    const foreignKey = { columnName: 'regionId', referencedTableName: 'region', referencedColumnName: 'id' };
-    expect(migration.up).toEqual([
-      { operation: 'replaceForeignKeys', tableName: 'owner', foreignKeys: [{ ...foreignKey, onDelete: 'CASCADE' }] },
-    ]);
-    expect(migration.down).toEqual([{ operation: 'replaceForeignKeys', tableName: 'owner', foreignKeys: [foreignKey] }]);
+    const foreignKey = { baseTableName: 'owner', baseColumnNames: 'regionId', referencedTableName: 'region', referencedColumnNames: 'id' };
+    const drop = { dropForeignKeyConstraint: { baseTableName: 'owner', baseColumnNames: 'regionId' } };
+    // Dropped and added again with its new actions, like the changelog of Liquibase, and with the ones it had on the rollback.
+    expect(migration.changes).toEqual([drop, { addForeignKeyConstraint: { ...foreignKey, onDelete: 'CASCADE' } }]);
+    expect(migration.rollback).toEqual([drop, { addForeignKeyConstraint: foreignKey }]);
   });
 });
 
@@ -181,7 +182,7 @@ describe('entityMigration', () => {
         }),
       ],
     });
-    expect(upOperation(constraintsMigration(owner), 'createForeignKeys').foreignKeys[0]).toMatchObject({
+    expect(change(constraintsMigration(owner), 'addForeignKeyConstraint')).toMatchObject({
       onDelete: 'CASCADE',
       onUpdate: 'SET NULL',
     });
@@ -193,11 +194,11 @@ describe('entityMigration', () => {
   });
 
   it('should add a primary key of an entity with a UUID, generated', () => {
-    expect(upOperation(entityMigration(gadget), 'createTable').columns[0]).toEqual({
+    expect(change(entityMigration(gadget), 'createTable').columns[0]).toEqual({
       name: 'id',
       type: 'uuid',
-      primary: true,
       generated: 'uuid',
+      constraints: { primaryKey: true },
     });
   });
 
@@ -209,19 +210,22 @@ describe('entityMigration', () => {
       primaryKey,
       relationships: [relationship({ relationshipType: 'many-to-one', relationshipFieldName: 'venue', otherEntity: venue })],
     });
-    expect(upOperation(entityMigration(venue), 'createTable').columns[0]).toEqual({ name: 'id', type: 'String', primary: true });
-    expect(upOperation(entityMigration(show), 'createTable').columns[1]).toEqual({ name: 'venueId', type: 'String', nullable: true });
+    expect(change(entityMigration(venue), 'createTable').columns[0]).toEqual({
+      name: 'id',
+      type: 'String',
+      constraints: { primaryKey: true },
+    });
+    expect(change(entityMigration(show), 'createTable').columns[1]).toEqual({ name: 'venueId', type: 'String' });
   });
 
   it('should not generate a primary key the client gives', () => {
     const column = primaryKeyOf =>
-      upOperation(
-        entityMigration(entity({ entityTableName: 'plan', changelogDate: '20231215172715', primaryKey: primaryKeyOf })),
-        'createTable',
-      ).columns[0];
-    expect(column({ name: 'slug', typeString: true })).toEqual({ name: 'slug', type: 'String', primary: true });
-    expect(column({ name: 'code' })).toEqual({ name: 'code', type: 'Number', primary: true });
-    expect(column({ name: 'key', typeUUID: true })).toEqual({ name: 'key', type: 'uuid', primary: true });
+      change(entityMigration(entity({ entityTableName: 'plan', changelogDate: '20231215172715', primaryKey: primaryKeyOf })), 'createTable')
+        .columns[0];
+    const primary = { constraints: { primaryKey: true } };
+    expect(column({ name: 'slug', typeString: true })).toEqual({ name: 'slug', type: 'String', ...primary });
+    expect(column({ name: 'code' })).toEqual({ name: 'code', type: 'Number', ...primary });
+    expect(column({ name: 'key', typeUUID: true })).toEqual({ name: 'key', type: 'uuid', ...primary });
   });
 
   it('should keep the generated id of the built-in User, whose String id of OAuth2 the server does not store', () => {
@@ -238,7 +242,7 @@ describe('entityMigration', () => {
       relationships: [relationship({ relationshipType: 'many-to-one', relationshipFieldName: 'user', otherEntity: oauth2User })],
     });
     expect(primaryKeyColumn(oauth2User)).toEqual({ name: 'id', type: 'Number', primary: true, generated: 'increment' });
-    expect(upOperation(entityMigration(note), 'createTable').columns[1]).toEqual({ name: 'userId', type: 'Number', nullable: true });
+    expect(change(entityMigration(note), 'createTable').columns[1]).toEqual({ name: 'userId', type: 'Number' });
   });
 
   it('should add the table, with the primary key, the fields and the join columns, named like TypeORM', () => {
@@ -259,23 +263,24 @@ describe('entityMigration', () => {
       timestamp,
       className: `AddedEntityCountry${timestamp}`,
       fileName: '20231215172615-AddedEntityCountry',
-      description: 'Added the entity Country.',
-      up: [
+      comment: 'Added the entity Country.',
+      changes: [
         {
-          operation: 'createTable',
-          tableName: 'country',
-          // The properties of the columns but the ones of their default, false.
-          columns: [
-            { name: 'id', type: 'Number', primary: true, generated: 'increment' },
-            { name: 'name', type: 'String', nullable: true },
-            // Not null, the join column of a required relationship.
-            { name: 'regionId', type: 'Number' },
-            { name: 'gadgetId', type: 'uuid', nullable: true },
-          ],
-          relationUniques: ['gadgetId'],
+          createTable: {
+            tableName: 'country',
+            // Like the columns of a Liquibase changelog: nullable unless their constraints say otherwise.
+            columns: [
+              { name: 'id', type: 'Number', autoIncrement: true, constraints: { primaryKey: true } },
+              { name: 'name', type: 'String' },
+              // Not null, the join column of a required relationship.
+              { name: 'regionId', type: 'Number', constraints: { nullable: false } },
+              { name: 'gadgetId', type: 'uuid' },
+            ],
+            relationUniques: ['gadgetId'],
+          },
         },
       ],
-      down: [{ operation: 'dropTable', tableName: 'country' }],
+      rollback: [{ dropTable: { tableName: 'country' } }],
     });
   });
 });
@@ -331,10 +336,15 @@ describe('constraintsMigration', () => {
     });
     person.relationships = [people];
     person.persistableRelationships = [people];
-    const { tableName, joinColumn, inverseJoinColumn } = upOperation(constraintsMigration(person), 'createJoinTable');
+    const { tableName, joinColumn, inverseJoinColumn } = change(constraintsMigration(person), 'createJoinTable');
     expect([joinColumn.name, inverseJoinColumn.name]).toEqual(['person_id_1', 'person_id_2']);
-    // The @JoinTable of the entity has the columns of its migration.
-    expect(joinTable(person, people)).toEqual({ name: tableName, joinColumn, inverseJoinColumn });
+    // The @JoinTable of the entity has the table and the columns of its migration.
+    const entityJoinTable = joinTable(person, people);
+    expect([entityJoinTable.name, entityJoinTable.joinColumn.name, entityJoinTable.inverseJoinColumn.name]).toEqual([
+      tableName,
+      joinColumn.name,
+      inverseJoinColumn.name,
+    ]);
   });
 
   it('should run after the migrations of the tables it references, the latest one', () => {
@@ -361,26 +371,36 @@ describe('constraintsMigration', () => {
       timestamp,
       className: `AddedEntityConstraintsCountry${timestamp}`,
       fileName: '20231215172615-AddedEntityConstraintsCountry',
-      up: [
+      changes: [
         {
-          operation: 'createForeignKeys',
-          tableName: 'country',
-          foreignKeys: [
-            { columnName: 'ownerId', referencedTableName: 'jhi_user', referencedColumnName: 'id' },
-            { columnName: 'regionId', referencedTableName: 'region', referencedColumnName: 'id' },
-          ],
+          addForeignKeyConstraint: {
+            baseTableName: 'country',
+            baseColumnNames: 'ownerId',
+            referencedTableName: 'jhi_user',
+            referencedColumnNames: 'id',
+          },
         },
         {
-          operation: 'createJoinTable',
-          tableName: 'rel_country__gadgets',
-          joinColumn: { name: 'country_id', type: 'Number', referencedTableName: 'country', referencedColumnName: 'id' },
-          inverseJoinColumn: { name: 'gadgets_id', type: 'uuid', referencedTableName: 'gadget', referencedColumnName: 'id' },
+          addForeignKeyConstraint: {
+            baseTableName: 'country',
+            baseColumnNames: 'regionId',
+            referencedTableName: 'region',
+            referencedColumnNames: 'id',
+          },
+        },
+        {
+          createJoinTable: {
+            tableName: 'rel_country__gadgets',
+            joinColumn: { name: 'country_id', type: 'Number', referencedTableName: 'country', referencedColumnNames: 'id' },
+            inverseJoinColumn: { name: 'gadgets_id', type: 'uuid', referencedTableName: 'gadget', referencedColumnNames: 'id' },
+          },
         },
       ],
-      // The join tables, then the foreign keys of the table.
-      down: [
-        { operation: 'dropTable', tableName: 'rel_country__gadgets' },
-        { operation: 'dropForeignKeys', tableName: 'country' },
+      // The join tables, then the foreign keys of the table, each one known by its column.
+      rollback: [
+        { dropTable: { tableName: 'rel_country__gadgets' } },
+        { dropForeignKeyConstraint: { baseTableName: 'country', baseColumnNames: 'ownerId' } },
+        { dropForeignKeyConstraint: { baseTableName: 'country', baseColumnNames: 'regionId' } },
       ],
     });
   });
@@ -451,15 +471,23 @@ describe('changelogDateToTimestamp', () => {
 });
 
 describe('jsonMigration', () => {
-  it('gives the JSON of a migration: the version of its format, its class, what it does, its up and its down', () => {
+  it('gives the JSON of a migration: its schema, the version of its format, its class, what it does, its checksum, its changes and its rollback', () => {
     const migration = entityMigration(entity({ ...region, entityClass: 'Region' }));
-    expect(jsonMigration(migration)).toEqual({
+    const json = jsonMigration(migration);
+    expect(json).toEqual({
+      $schema: './support/json-migration.schema.json',
       version: 1,
       name: migration.className,
-      description: 'Added the entity Region.',
-      up: migration.up,
-      down: migration.down,
+      comment: 'Added the entity Region.',
+      checksum: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+      changes: migration.changes,
+      rollback: migration.rollback,
     });
+    // The checksum of its content, in the order of its keys, without its schema and its checksum.
+    const { $schema: _schema, checksum, ...content } = json;
+    expect(Object.keys(content)).toEqual(['version', 'name', 'comment', 'changes', 'rollback']);
+    expect(checksum).toBe(jsonMigrationChecksum(content));
+    expect(jsonMigrationChecksum({ ...content, comment: 'Changed.' })).not.toBe(checksum);
   });
 });
 
@@ -521,12 +549,17 @@ describe('the migrations of an update changelog', () => {
     expect(migration).toMatchObject({
       className: `UpdatedEntityShop${timestamp}`,
       fileName: '20231215172515-UpdatedEntityShop',
-      up: [
-        { operation: 'addColumns', tableName: 'shop', columns: [{ name: 'status', type: 'String', nullable: true }] },
-        { operation: 'dropColumns', tableName: 'shop', columnNames: ['legacy', 'photo', 'photo_content_type', 'notes'] },
+      changes: [
+        { addColumn: { tableName: 'shop', columns: [{ name: 'status', type: 'String' }] } },
+        {
+          dropColumn: {
+            tableName: 'shop',
+            columns: [{ name: 'legacy' }, { name: 'photo' }, { name: 'photo_content_type' }, { name: 'notes' }],
+          },
+        },
       ],
       // The columns of the removed fields not restored.
-      down: [{ operation: 'dropColumns', tableName: 'shop', columnNames: ['status'] }],
+      rollback: [{ dropColumn: { tableName: 'shop', columns: [{ name: 'status' }] } }],
     });
   });
 
@@ -535,25 +568,24 @@ describe('the migrations of an update changelog', () => {
     expect(migration).toMatchObject({
       className: `UpdatedEntityConstraintsShop${timestamp + 1}`,
       fileName: '20231215172515-UpdatedEntityConstraintsShop',
-      up: [
-        { operation: 'dropTable', tableName: 'rel_shop__gifts' },
+      changes: [
+        { dropTable: { tableName: 'rel_shop__gifts' } },
         // The join column of the one-to-one relationship before, named by the primary key of its other entity.
-        { operation: 'dropColumns', tableName: 'shop', columnNames: ['ownerId', 'countryId'] },
+        { dropColumn: { tableName: 'shop', columns: [{ name: 'ownerId' }, { name: 'countryId' }] } },
+        { addColumn: { tableName: 'shop', columns: [{ name: 'countryId', type: 'Number' }] } },
         {
-          operation: 'addColumns',
-          tableName: 'shop',
-          columns: [{ name: 'countryId', type: 'Number', nullable: true }],
+          addForeignKeyConstraint: {
+            baseTableName: 'shop',
+            baseColumnNames: 'countryId',
+            referencedTableName: 'region',
+            referencedColumnNames: 'id',
+          },
         },
-        {
-          operation: 'createForeignKeys',
-          tableName: 'shop',
-          foreignKeys: [{ columnName: 'countryId', referencedTableName: 'region', referencedColumnName: 'id' }],
-        },
-        expect.objectContaining({ operation: 'createJoinTable', tableName: 'rel_shop__gadgets' }),
+        { createJoinTable: expect.objectContaining({ tableName: 'rel_shop__gadgets' }) },
       ],
-      down: [
-        { operation: 'dropTable', tableName: 'rel_shop__gadgets' },
-        { operation: 'dropColumns', tableName: 'shop', columnNames: ['countryId'] },
+      rollback: [
+        { dropTable: { tableName: 'rel_shop__gadgets' } },
+        { dropColumn: { tableName: 'shop', columns: [{ name: 'countryId' }] } },
       ],
     });
   });
@@ -572,8 +604,8 @@ describe('the migrations of an update changelog', () => {
       shop,
       [region, gadget],
     );
-    expect(updatedConstraintsMigration({ entity: shop, changelogDate, addedRelationships: [], removedRelationships }).up).toEqual([
-      { operation: 'dropColumns', tableName: 'shop', columnNames: ['sellerId'] },
+    expect(updatedConstraintsMigration({ entity: shop, changelogDate, addedRelationships: [], removedRelationships }).changes).toEqual([
+      { dropColumn: { tableName: 'shop', columns: [{ name: 'sellerId' }] } },
     ]);
   });
 
@@ -588,8 +620,15 @@ describe('the migrations of an update changelog', () => {
   it('drops the columns of the removed fields only, without adding one', () => {
     const migration = updatedEntityMigration({ ...changes, addedFields: [] });
     expect(migration).toMatchObject({
-      up: [{ operation: 'dropColumns', tableName: 'shop', columnNames: ['legacy', 'photo', 'photo_content_type', 'notes'] }],
-      down: [],
+      changes: [
+        {
+          dropColumn: {
+            tableName: 'shop',
+            columns: [{ name: 'legacy' }, { name: 'photo' }, { name: 'photo_content_type' }, { name: 'notes' }],
+          },
+        },
+      ],
+      rollback: [],
     });
   });
 
@@ -683,15 +722,12 @@ describe('changelogMigrations', () => {
         timestamp,
         className: `RemovedEntityStore${timestamp}`,
         fileName: '20240101000000-RemovedEntityStore',
-        description: 'Removed the entity store: its join tables and its table dropped, not restored on the down, nor their values.',
+        comment: 'Removed the entity store: its join tables and its table dropped, not restored on the rollback, nor their values.',
         entityName: 'store',
         tableName: 'store',
         joinTables: ['rel_store__products'],
-        up: [
-          { operation: 'dropTable', tableName: 'rel_store__products' },
-          { operation: 'dropTable', tableName: 'store' },
-        ],
-        down: [],
+        changes: [{ dropTable: { tableName: 'rel_store__products' } }, { dropTable: { tableName: 'store' } }],
+        rollback: [],
       },
     });
   });

@@ -57,6 +57,8 @@ export const serverFiles = {
       templates: [
         'src/migrations/support/schema.ts',
         'src/migrations/support/json-migration.ts',
+        'src/migrations/support/json-migration.spec.ts',
+        'src/migrations/support/json-migration.schema.json',
         'src/common/database/column-types.ts',
         'src/common/database/column-types.spec.ts',
       ],
