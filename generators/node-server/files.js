@@ -218,6 +218,13 @@ export const serverFiles = {
       templates: ['package.json'],
     },
   ],
+  rateLimit: [
+    {
+      path: SERVER_NODEJS_DIR,
+      condition: ctx => ctx.nodejsRateLimit,
+      templates: ['src/auth/rate-limit.ts', 'e2e/rate-limit.e2e-spec.ts'],
+    },
+  ],
   bearer: [
     {
       path: SERVER_NODEJS_DIR,

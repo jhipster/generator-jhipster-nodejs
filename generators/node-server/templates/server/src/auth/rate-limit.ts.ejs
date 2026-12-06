@@ -1,0 +1,29 @@
+import { applyDecorators, UseGuards } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+
+import type { ApplicationConfig } from '../application-config.ts';
+
+/**
+ * The limit of the requests of a client address to each route that logs in or takes a password or a key (the
+ * jhipster.security.rate-limit properties): over it, 429 with Retry-After, so that guessing a password or listing the
+ * accounts is slow. In the memory of each instance of the application. The address is the one of the connection, else
+ * the one a trusted proxy forwards (server.forward-headers-strategy).
+ */
+export const RateLimitModule = ThrottlerModule.forRootAsync({
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService<ApplicationConfig, true>) => {
+    const requests = Number(configService.get('jhipster.security.rate-limit.requests', { infer: true }));
+    return {
+      throttlers: [
+        { limit: requests, ttl: Number(configService.get('jhipster.security.rate-limit.window-in-seconds', { infer: true })) * 1000 },
+      ],
+      // 0 requests: no limit.
+      skipIf: () => requests === 0,
+      errorMessage: 'Too many requests, retry later',
+    };
+  },
+});
+
+/** A route limited by client address (RateLimitModule). */
+export const RateLimited = (): MethodDecorator & ClassDecorator => applyDecorators(UseGuards(ThrottlerGuard));

@@ -592,6 +592,69 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertNoFileContent('README.md', 'An account mail that cannot be sent');
     });
   });
+  describe('without the rate limit, turned off by a blueprint', () => {
+    beforeAll(async function () {
+      await helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true })
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint()
+        .withBlueprintConfig({})
+        .withTask('preparing', function ({ application }) {
+          application.nodejsRateLimit = false;
+        });
+    });
+
+    it('should write no limit, nor import it', () => {
+      result.assertNoFile(['server/src/auth/rate-limit.ts', 'server/e2e/rate-limit.e2e-spec.ts']);
+      for (const file of [
+        'server/src/auth/auth.module.ts',
+        'server/src/auth/user.jwt.controller.ts',
+        'server/src/auth/account.controller.ts',
+        'server/src/auth/registration.controller.ts',
+      ]) {
+        result.assertNoFileContent(file, /rate-limit|RateLimit/);
+      }
+      for (const file of [
+        'server/src/config.ts',
+        'server/src/config/application.yml',
+        'server/src/config/application-dev.yml',
+        'server/src/config/application-test.yml',
+      ]) {
+        result.assertNoFileContent(file, 'rate-limit');
+      }
+      result.assertNoFileContent('server/package.json', '@nestjs/throttler');
+    });
+  });
+
+  describe('with the rate limit', () => {
+    beforeAll(async function () {
+      await helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true })
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint()
+        .withBlueprintConfig({});
+    });
+
+    it('should limit the routes that log in or take a password or a key', () => {
+      result.assertFile(['server/src/auth/rate-limit.ts', 'server/e2e/rate-limit.e2e-spec.ts']);
+      result.assertFileContent('server/src/auth/auth.module.ts', 'RateLimitModule,');
+      result.assertFileContent('server/src/auth/user.jwt.controller.ts', "@Post('/authenticate')\n  @RateLimited()");
+      result.assertFileContent('server/src/auth/registration.controller.ts', '@RateLimited()');
+      result.assertFileContent('server/package.json', '@nestjs/throttler');
+    });
+
+    it('should not limit the dev and test profiles, whose end-to-end tests log in many times from one address', () => {
+      result.assertFileContent('server/src/config/application.yml', /rate-limit:\n {6}requests: 10\n/);
+      for (const file of ['server/src/config/application-dev.yml', 'server/src/config/application-test.yml']) {
+        result.assertFileContent(file, /rate-limit:\n(?: *#.*\n)* {6}requests: 0\n/);
+      }
+    });
+  });
+
   describe('with session', () => {
     beforeAll(async function () {
       await helpers

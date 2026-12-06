@@ -4,6 +4,9 @@ import { Response } from 'express';
 import { UserLoginDTO } from './dto/user-login.dto.ts';
 import { AuthService } from './auth.service.ts';
 import { Public } from './decorators/public.decorator.ts';
+<%_ if (nodejsRateLimit) { _%>
+import { RateLimited } from './rate-limit.ts';
+<%_ } _%>
 import { ApiTags, ApiResponse, ApiOperation } from '@nestjs/swagger';
 
 @Controller('api')
@@ -14,6 +17,9 @@ export class UserJWTController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('/authenticate')
+<%_ if (nodejsRateLimit) { _%>
+  @RateLimited()
+<%_ } _%>
   @HttpCode(200)
   @ApiOperation({ summary: 'Authorization api retrieving token' })
   @ApiResponse({

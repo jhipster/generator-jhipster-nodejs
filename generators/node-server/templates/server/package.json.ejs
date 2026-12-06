@@ -66,6 +66,9 @@
 <%_ } _%>
     "@nestjs/swagger": "<%- nodeServerDependencies['@nestjs/swagger'] %>",
     "@nestjs/terminus": "<%- nodeServerDependencies['@nestjs/terminus'] %>",
+<%_ if (nodejsRateLimit) { _%>
+    "@nestjs/throttler": "<%- nodeServerDependencies['@nestjs/throttler'] %>",
+<%_ } _%>
     "@nestjs/typeorm": "<%- nodeServerDependencies['@nestjs/typeorm'] %>",
 <%_ if (generateUserManagement) { _%>
     "bcrypt": "<%- nodeServerDependencies.bcrypt %>",

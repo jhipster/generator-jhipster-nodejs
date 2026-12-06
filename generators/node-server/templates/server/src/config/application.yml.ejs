@@ -112,6 +112,16 @@ jhipster:
       # account for Keycloak, api://default for Okta.
       audience: account,api://default
 <%_ } _%>
+<%_ if (nodejsRateLimit) { _%>
+    # The requests a client address makes to a route that logs in or takes a password or a key (the login, the
+    # registration, the activation, the password reset and change) in a window: over it, 429 with Retry-After, so that
+    # guessing a password or listing the accounts is slow. 0 for no limit, like the dev and test profiles. Counted in the
+    # memory of each instance; behind a proxy of the local networks, set server.forward-headers-strategy to native, else
+    # every client is the address of the proxy, all of them sharing one limit.
+    rate-limit:
+      requests: 10
+      window-in-seconds: 60
+<%_ } _%>
   mail:
     from: <%- baseName %>@localhost
   swagger:

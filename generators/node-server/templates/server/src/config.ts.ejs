@@ -30,6 +30,11 @@ export class Config {
 <%_ if (!skipClient) { _%>
   'jhipster.security.content-security-policy' = "default-src 'self'; frame-src 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval'<%- locals.microfrontend && locals.clientFrameworkAngular ? ' blob:' : '' %> https://storage.googleapis.com; style-src 'self'<%- locals.clientThemeAny ? ' https://fonts.googleapis.com' : '' %> 'unsafe-inline'; img-src 'self' data:; font-src 'self'<%- locals.clientThemeAny ? ' https://fonts.gstatic.com' : '' %> data:";
 <%_ } _%>
+<%_ if (nodejsRateLimit) { _%>
+  // The requests of a client address to a route that logs in or takes a password or a key, in a window: 0 for no limit.
+  'jhipster.security.rate-limit.requests' = 10;
+  'jhipster.security.rate-limit.window-in-seconds' = 60;
+<%_ } _%>
 <%_ if (authenticationType === 'jwt') { _%>
   'jhipster.security.authentication.jwt.base64-secret' = '';
   'jhipster.security.authentication.jwt.token-validity-in-seconds' = 86400;
