@@ -18,8 +18,8 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
 import { <%- generateBuiltInUserEntity ? 'auditColumns, createJoinTable, ' : '' %>createTable } from './support/schema.ts';
 
 /**
- * The tables of the built-in users and authorities, like the initial schema of JHipster Spring Boot. A database created by
- * a former version of the application ran this migration already, its schema synchronized from the entities.
+ * The tables of the built-in users and authorities, like the initial schema of the JHipster reference application. A
+ * database created by a former version of the application ran this migration already, its schema synchronized from the entities.
  */
 export class CreateTables1570200270081 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {

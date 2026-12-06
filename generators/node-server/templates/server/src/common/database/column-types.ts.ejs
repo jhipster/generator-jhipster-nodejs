@@ -3,9 +3,10 @@ import type { ColumnType } from 'typeorm';
 import { config } from '../../config.ts';
 
 /**
- * The databases with the column types of JHipster Spring Boot better-sqlite3 (dev and test) has not: the blobs and the
- * texts up to 4 GB (longblob, longtext; blob and text keep 64 KB) and the microseconds of the instants (datetime(6)) of
- * MySQL and MariaDB, like the blobType, clobType and datetimeType properties of its Liquibase changelogs.
+ * The databases with the column types of the JHipster reference application better-sqlite3 (dev and test) has not: the
+ * blobs and the texts up to 4 GB (longblob, longtext; blob and text keep 64 KB) and the microseconds of the instants
+ * (datetime(6)) of MySQL and MariaDB, like the blobType, clobType and datetimeType properties of its Liquibase
+ * changelogs.
  */
 const LONG_TYPES_DATABASES = ['mysql', 'mariadb', 'aurora-mysql'];
 

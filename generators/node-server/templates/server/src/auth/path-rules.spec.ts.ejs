@@ -38,7 +38,7 @@ describe('path rules', () => {
 
   it('refuses a URL with a backslash or a fragment, which Express reads another way', () => {
     expect(['/management\\env#x', '/api\\admin/users', '/api/x#y', '/api/x?y=%23'].map(isRejectedUrl)).toEqual([true, true, true, false]);
-    // An encoded slash or a NUL, refused by the server of Spring too.
+    // An encoded slash or a NUL, refused by the JHipster reference application too.
     expect(['/api/x%2F1', '/api/x/%00', '/api/x?y=%2F'].map(isRejectedUrl)).toEqual([true, true, false]);
     // A character a URI never has unencoded, in the path.
     expect(['/api/users/a|b', '/api/x{y}', '/api/x^', '/api/x"', '/api/x?y=a|b', '/api/users/a%7Cb'].map(isRejectedUrl)).toEqual([
@@ -51,7 +51,7 @@ describe('path rules', () => {
     ]);
   });
 
-  it('tells the requests the firewall of Spring Security refuses', () => {
+  it('tells the requests the JHipster reference application refuses', () => {
     expect(isFirewallRejected('TRACE', '/api/x')).toBe(true);
     expect(['//api/x', '/api/x;y=1', '/api/x/%25', '/api/x?y=a//b;c'].map(url => isFirewallRejected('GET', url))).toEqual([
       true,

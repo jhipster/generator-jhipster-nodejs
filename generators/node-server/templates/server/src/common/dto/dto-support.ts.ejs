@@ -22,7 +22,7 @@ export const numberFromString = ({ value }: TransformFnParams): unknown =>
 export type RelatedDTO<T> = T;
 
 /**
- * The size of a binary blob, like the @Size of a byte[] of JHipster Spring Boot: the bytes of its base64, from min to max
+ * The size of a binary blob, like the JHipster reference application: the bytes of its base64, from min to max
  * (no maximum when it is not given). A value that is not a text is left to the type validator of the field (@IsBase64).
  */
 export const ByteLength = (min: number, max?: number, options?: ValidationOptions): PropertyDecorator =>

@@ -27,8 +27,9 @@ cloud:
       prefer-ip-address: true
 
 <%_ } _%>
-# The level of the loggers, like Spring Boot: ROOT for the loggers without a level of their own, a logger by the
-# context of its Nest logger (like AuthService: DEBUG). The logs page of the client changes them while it runs.
+# The level of the loggers, like the JHipster reference application: ROOT for the loggers without a level of their
+# own, a logger by the context of its Nest logger (like AuthService: DEBUG). The logs page of the client changes them
+# while it runs.
 logging:
   level:
     ROOT: DEBUG
@@ -50,7 +51,7 @@ server:
 # DATABASE_HOST or DATABASE_PASSWORD.
 database:
 <%_ if (nodeDevDatabaseType === 'better-sqlite3') { _%>
-  # SQLite, the embedded database of development like H2 in a Spring Boot application.
+  # SQLite, the embedded database of development like H2 in the JHipster reference application.
   type: better-sqlite3
   name: '<%- nodeDevSqliteDatabase %>'
   logging: true
@@ -71,7 +72,7 @@ database:
 
 <%_ if (nodejsMail) { _%>
 # The SMTP server of the mails<%- generateUserManagement ? ' (activation, creation, password reset)' : '' %>, read by the mail module
-# (@nestjs-modules/mailer), like spring.mail of JHipster Spring Boot: environment variables override each property, like MAIL_HOST
+# (@nestjs-modules/mailer), like the JHipster reference application: environment variables override each property, like MAIL_HOST
 # or MAIL_PASSWORD. The security, NONE, STARTTLS (required) or TLS (SMTPS), is by default TLS on the port 465 and, on the
 # others, STARTTLS when the server offers it.
 mail:
@@ -94,7 +95,7 @@ jhipster:
   #   allow-credentials: true
   #   max-age: 1800
 <%_ } else { _%>
-  # CORS is only enabled by default with the "dev" profile, like JHipster Spring Boot.
+  # CORS is only enabled by default with the "dev" profile, like the JHipster reference application.
   cors:
     # Allow Ionic for JHipster by default
     allowed-origins: "http://localhost:8100,https://localhost:8100<% if (devServerPortProxy) { %>,http://localhost:<%- devServerPortProxy %>,https://localhost:<%- devServerPortProxy %><% } %><% if (!skipClient) { %>,http://localhost:<%- devServerPort %>,https://localhost:<%- devServerPort %><% } %>"

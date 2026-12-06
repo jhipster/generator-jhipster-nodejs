@@ -20,7 +20,7 @@ const unsignedToken = (claims: object): string =>
   `${Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.`;
 
 /**
- * The login with the identity provider, like the oauth2Login of JHipster Spring Boot: the authorization code with PKCE,
+ * The login with the identity provider, like the JHipster reference application: the authorization code with PKCE,
  * the tokens of the token endpoint of the provider, a new session for the user, and the logout URL of the provider.
  */
 describe('OAuth2 login', () => {
@@ -92,7 +92,7 @@ describe('OAuth2 login', () => {
     // The code exchanged with its PKCE verifier.
     expect(tokenRequests.at(-1)).toMatch(/code=the-code/);
     expect(tokenRequests.at(-1)).toMatch(/code_verifier=/);
-    // Like Spring Security, a new session at the login.
+    // Like the JHipster reference application, a new session at the login.
     expect(setCookie(callback, 'JSESSIONID')).toBeDefined();
     expect(cookieValue(callback, 'JSESSIONID')).not.toBe(cookieValue(authorization, 'JSESSIONID'));
 

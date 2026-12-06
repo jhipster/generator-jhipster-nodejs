@@ -30,22 +30,22 @@ const challenge = (parameters: Record<string, string>): string =>
     .join(', ')}`;
 
 /**
- * The WWW-Authenticate of a request without token, like the BearerTokenAuthenticationEntryPoint of Spring Security: where
- * the metadata of the resource are.
+ * The WWW-Authenticate of a request without token, like the JHipster reference application: where the metadata of the
+ * resource are.
  */
 export const missingTokenChallenge = (req: Request): string => challenge({ resource_metadata: `${origin(req)}${RESOURCE_METADATA_PATH}` });
 
-/** The WWW-Authenticate of a token refused (RFC 6750), like the BearerTokenAuthenticationEntryPoint of Spring Security. */
+/** The WWW-Authenticate of a token refused (RFC 6750), like the JHipster reference application. */
 export const invalidTokenChallenge = (req: Request, expired = false): string =>
   challenge({
     error: 'invalid_token',
-    // The same texts as JHipster Spring Boot, which tell nothing of how the token is verified.
+    // The same texts as the JHipster reference application, which tell nothing of how the token is verified.
     error_description: expired ? 'The access token expired' : 'The access token is invalid',
     error_uri: ERROR_URI,
     resource_metadata: `${origin(req)}${RESOURCE_METADATA_PATH}`,
   });
 
-/** The WWW-Authenticate of a token without the authority of the path, like the BearerTokenAccessDeniedHandler of Spring Security. */
+/** The WWW-Authenticate of a token without the authority of the path, like the JHipster reference application. */
 export const insufficientScopeChallenge = (): string =>
   challenge({
     error: 'insufficient_scope',

@@ -9,7 +9,10 @@ import { LoggersController } from './loggers.controller.ts';
 import { ManagementController } from './management.controller.ts';
 import { MetricsController } from './metrics.controller.ts';
 
-/** The management endpoints of Spring Boot Actuator and the API documentation the admin pages of the JHipster clients use. */
+/**
+ * The management endpoints, like the ones of the JHipster reference application, and the API documentation the admin
+ * pages of the JHipster clients use.
+ */
 @Module({
   controllers: [ApiDocsController, ConfigurationController, LoggersController, ManagementController, MetricsController],
   providers: [

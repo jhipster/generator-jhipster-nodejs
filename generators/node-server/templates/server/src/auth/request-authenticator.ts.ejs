@@ -11,8 +11,8 @@ import { InvalidBearerTokenException, hasBearerScheme } from './bearer-challenge
 export type AuthenticatedUser = NonNullable<Request['user']>;
 
 /**
- * The authentication of a request, once for the path rules and the guards (PathRulesMiddleware), like the authentication
- * filters of Spring Security:
+ * The authentication of a request, once for the path rules and the guards (PathRulesMiddleware), like the JHipster
+ * reference application:
 <%_ if (authenticationTypeSession) { _%>
  * the user of the session of the login, else none.
 <%_ } else if (authenticationTypeOauth2) { _%>

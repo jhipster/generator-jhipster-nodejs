@@ -50,7 +50,7 @@ describe('validationException', () => {
     }
   });
 
-  it('is a body that is not read for a value of another type, like the JSON deserialization of JHipster Spring Boot', async () => {
+  it('is a body that is not read for a value of another type, like the JHipster reference application', async () => {
     for (const values of [{ age: 'x' }, { level: 'NOPE' }, { span: 'zzz' }, { name: { a: 1 } }, { name: 'A', age: 'x' }]) {
       const exception = await exceptionOf(values);
       expect(exception).toBeInstanceOf(BadRequestException);
@@ -58,7 +58,7 @@ describe('validationException', () => {
     }
   });
 
-  it('gives each field error the code of its constraint, like the FieldErrorVM of JHipster Spring Boot', async () => {
+  it('gives each field error the code of its constraint, like the JHipster reference application', async () => {
     const codeOf = async (values: Partial<SampleDTO>): Promise<unknown> =>
       ((await exceptionOf(values)) as ValidationException).problem.fieldErrors?.map(({ field, code }) => `${field} ${code}`);
     expect(await codeOf({ name: undefined })).toEqual(['name NotNull']);

@@ -91,7 +91,7 @@ export class <%- dtoClass %> {
   // Like the @NotEmpty of a collection: a required many-to-many has at least one record.
   @ArrayNotEmpty({ context: { code: 'NotEmpty' } })
   <%_ } else if (relationship.nodejsRequired) { _%>
-  // Like the @NotNull relationships of JHipster Spring Boot.
+  // Like the required relationships of the JHipster reference application.
   @IsNotEmpty()
   <%_ } _%>
   @IsRelated('<%- relationship.otherEntity.primaryKey.name %>', '<%- relationship.otherEntity.primaryKey.jsonType %>'<%- relationship.collection ? ', true' : '' %>)

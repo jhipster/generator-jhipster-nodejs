@@ -12,7 +12,7 @@ interface DriverError {
 
 /**
  * The SQLSTATE of PostgreSQL: the integrity constraint violations (class 23) and the data exceptions (class 22), like the
- * DataException of Hibernate: a value too long for its column, a character its encoding refuses (a NUL).
+ * JHipster reference application: a value too long for its column, a character its encoding refuses (a NUL).
  */
 const POSTGRES_STATES = /^2[23][0-9A-Z]{3}$/;
 /** MySQL and MariaDB: a null, a duplicate, a foreign key, a check, a value too long. */
@@ -25,7 +25,7 @@ const ORACLE_ERRORS = [1, 1400, 2290, 2291, 2292, 12899];
 const MONGODB_ERRORS = [11000, 11001];
 
 /**
- * Whether an error of the database is a violation of its integrity, like the DataIntegrityViolationException of Spring: a
+ * Whether an error of the database is a violation of its integrity, like the JHipster reference application: a
  * constraint (not null, unique, foreign key, check) or a value the column refuses. A query error of TypeORM keeps the
  * error of the driver.
  */
@@ -43,7 +43,7 @@ export const isDataIntegrityViolation = (error: unknown): boolean => {
   );
 };
 
-/** A request the database refuses for its integrity, like JHipster Spring Boot: 400, without the error of the database. */
+/** A request the database refuses for its integrity, like the JHipster reference application: 400, without the error of the database. */
 export class DataIntegrityViolationException extends ProblemException {
   constructor() {
     super(HttpStatus.BAD_REQUEST, { message: 'error.dataIntegrityViolation', detail: 'Data integrity violation' });

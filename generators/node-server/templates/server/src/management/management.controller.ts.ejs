@@ -5,7 +5,10 @@ import { activeProfiles } from '../config.ts';
 import { Public } from '../auth/index.ts';
 import type { ApplicationConfig } from '../application-config.ts';
 
-/** The info of the info endpoint of Spring Boot Actuator the JHipster clients read: the profiles and the ribbon. */
+/**
+ * The info of the info endpoint of the JHipster reference application the JHipster clients read: the profiles and the
+ * ribbon.
+ */
 export interface Info {
   activeProfiles: string[];
   'display-ribbon-on-profiles': string;

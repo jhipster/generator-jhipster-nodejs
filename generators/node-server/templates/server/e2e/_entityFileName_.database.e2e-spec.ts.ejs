@@ -32,8 +32,8 @@ import * as <%- sampleEntity.entityInstance %>Samples from './samples/<%- sample
 <%_ } _%>
 
 /**
- * <%- entityClass %> stored in the database and read back through the REST API, like the resource tests of JHipster
- * Spring Boot: the values of every field as the API exchanges them<% if (storedRelationships.length > 0) { %>, and the relationships stored by the id of the related
+ * <%- entityClass %> stored in the database and read back through the REST API, like the resource tests of the JHipster
+ * reference application: the values of every field as the API exchanges them<% if (storedRelationships.length > 0) { %>, and the relationships stored by the id of the related
  * record, without changing it<% } %>.
  */
 describe('<%- entityClass %> on the database', () => {
@@ -96,7 +96,7 @@ _%>
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
     const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(200);
     expect(read).toMatchObject(expected(createdValues));
-    // Like JHipster Spring Boot, the entity is not audited: no audit field, of a related record neither.
+    // Like the JHipster reference application, the entity is not audited: no audit field, of a related record neither.
     expect(JSON.stringify(read)).not.toMatch(/"(createdBy|createdDate|lastModifiedBy|lastModifiedDate)"/);
 <%_ if (updatableEntity) { _%>
 
@@ -114,7 +114,7 @@ _%>
 <%_ const optionalField = fields.find(field => !field.id && !field.transient && !field.fieldValidationRequired && field.fieldName in created.values); _%>
 <%_ if (optionalField) { _%>
 
-  it('should clear the <%- optionalField.fieldName %> a PUT does not give, like JHipster Spring Boot replacing the record', async () => {
+  it('should clear the <%- optionalField.fieldName %> a PUT does not give, like the JHipster reference application replacing the record', async () => {
     const server = app.getHttpServer();
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
     const { <%- optionalField.fieldName %>: _<%- optionalField.fieldName %>, ...withoutField } = stored;
@@ -128,7 +128,7 @@ _%>
   });
 <%_ } _%>
 
-  it('should list the stored records<%- pagination === 'no' ? '' : ', with the pagination headers of JHipster Spring Boot' %>', async () => {
+  it('should list the stored records<%- pagination === 'no' ? '' : ', with the pagination headers of the JHipster reference application' %>', async () => {
     const server = app.getHttpServer();
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
 
@@ -143,7 +143,7 @@ _%>
   });
 <%_ if (!primaryKey.autoGenerate) { _%>
 
-  it('should refuse a new record with the <%- primaryKey.name %> of an existing one, like JHipster Spring Boot', async () => {
+  it('should refuse a new record with the <%- primaryKey.name %> of an existing one, like the JHipster reference application', async () => {
     const server = app.getHttpServer();
     const values = <%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>;
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(values).expect(201);
@@ -156,7 +156,7 @@ _%>
 <%_ } _%>
 <%_ if (databaseTypeSql && primaryKey.typeString && primaryKey.autoGenerate) { _%>
 
-  it('should give a new record a UUID as its String <%- primaryKey.name %>, like the @GeneratedValue of JHipster Spring Boot', async () => {
+  it('should give a new record a UUID as its String <%- primaryKey.name %>, like the JHipster reference application', async () => {
     const server = app.getHttpServer();
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
 
@@ -211,7 +211,7 @@ _%>
     expect(read.<%- property %>).toMatchObject({ <%- otherId %>: related.<%- otherId %> });
   <%_ } _%>
   <%_ if (otherEntity.builtInUser) { _%>
-    // The keys of the user never in a response, like the @JsonIgnore keys of JHipster Spring Boot.
+    // The keys of the user never in a response, like the JHipster reference application.
     expect(JSON.stringify(read.<%- property %>)).not.toMatch(/e2e-(activation|reset)-key/);
   <%_ } _%>
   <%_ if (otherTextField) { _%>
@@ -220,7 +220,8 @@ _%>
   <%_ } _%>
 
   <%_ if (collection && otherValues) { _%>
-    // Like JHipster Spring Boot, the foreign key of the join table keeps a related record in use, a data integrity violation.
+    // Like the JHipster reference application, the foreign key of the join table keeps a related record in use, a data
+    // integrity violation.
     const { body: problem } = await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${related.<%- otherId %>}`).expect(400);
     expect(problem).toMatchObject({ message: 'error.dataIntegrityViolation', detail: 'Data integrity violation' });
     await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${related.<%- otherId %>}`).expect(200);
@@ -234,7 +235,7 @@ _%>
   <%_ } _%>
   });
 
-  it('should refuse the <%- property %> relationship with a related record without its id, like the transient reference of JHipster Spring Boot', async () => {
+  it('should refuse the <%- property %> relationship with a related record without its id, like the JHipster reference application', async () => {
     const { body: problem } = await request(app.getHttpServer())
       .post('/api/<%- entityApiUrl %>')
       .send({ ...createdValues<%- spreads[entityInstance] ?? '' %>, <%- property %>: <%- collection ? '[{}]' : '{}' %> })
@@ -252,7 +253,7 @@ _%>
       const otherValues = relationship.nodejsRelatedValues;
   _%>
 
-  it('should not store the <%- property %> relationship from this side, like the mappedBy side of JHipster Spring Boot', async () => {
+  it('should not store the <%- property %> relationship from this side, like the JHipster reference application', async () => {
     const server = app.getHttpServer();
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
     const reference = { <%- primaryKey.name %>: stored.<%- primaryKey.name %> };
@@ -287,7 +288,7 @@ _%>
 <%_ // A generated id in the order of the records: not one the client gives, a UUID, nor a String id of SQL (a UUID the entity generates). _%>
 <%_ if (sortedById) { _%>
 
-  it('should sort the list by id, the newest first with id,desc, like Spring Data', async () => {
+  it('should sort the list by id, the newest first with id,desc, like the JHipster reference application', async () => {
     const server = app.getHttpServer();
     const { body: first } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
     const { body: second } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...updatedValues${spreads[entityInstance]} }` : 'updatedValues' %>).expect(201);
@@ -302,7 +303,7 @@ _%>
 <%_ } _%>
 <%_ if (nodejsSortExample) { _%>
 
-  it('should sort the list by a column of a relationship to one, like JHipster Spring Boot', async () => {
+  it('should sort the list by a column of a relationship to one, like the JHipster reference application', async () => {
     await request(app.getHttpServer())
       .get('/api/<%- entityApiUrl %>?sort=<%- nodejsSortExample.property %>.<%- nodejsSortExample.column %>,asc&sort=<%- pk %>,asc')
       .expect(200);
@@ -310,7 +311,7 @@ _%>
 <%_ } _%>
 <%_ if (databaseTypeMongodb) { _%>
 
-  it('should answer an id that is not an ObjectId as an unknown one, like JHipster Spring Boot', async () => {
+  it('should answer an id that is not an ObjectId as an unknown one, like the JHipster reference application', async () => {
     const server = app.getHttpServer();
     await request(server).get('/api/<%- entityApiUrl %>/not-an-id').expect(404);
     await request(server).delete('/api/<%- entityApiUrl %>/not-an-id').expect(204);
@@ -322,7 +323,7 @@ _%>
       const ownerValues = relationship.nodejsRelatedValues;
   _%>
 
-  it('should give the records without <%- relationship.propertyName %> to its is-null filter, like JHipster Spring Boot', async () => {
+  it('should give the records without <%- relationship.propertyName %> to its is-null filter, like the JHipster reference application', async () => {
     const server = app.getHttpServer();
     const { body: free } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
     const { body: linked } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...updatedValues${spreads[entityInstance]} }` : 'updatedValues' %>).expect(201);
@@ -343,10 +344,10 @@ _%>
 <%_ } _%>
 <%_ if (nodejsCriteria) { _%>
 
-  /** The properties of the criteria, like the <%- entityClass %>Criteria of JHipster Spring Boot, by their kind. */
+  /** The properties of the criteria, like the ones of the JHipster reference application, by their kind. */
   const criteria: { name: string; property: string; kind: 'equality' | 'range' | 'string'; approximate?: boolean }[] = <%- nodejsCriteria.tests %>;
 
-  it('should filter the list by the criteria of every property, like the filtering of JHipster Spring Boot', async () => {
+  it('should filter the list by the criteria of every property, like the filtering of the JHipster reference application', async () => {
     const server = app.getHttpServer();
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
     const id = stored.<%- primaryKey.name %>;
@@ -382,13 +383,13 @@ _%>
         expect(await found(`${name}.lessThan`, value), `${name}.lessThan`).toBe(false);
       }
       if (kind === 'string') {
-        // Case insensitive, like the contains of JHipster Spring Boot.
+        // Case insensitive, like the contains of the JHipster reference application.
         expect(await found(`${name}.contains`, String(value).toUpperCase()), `${name}.contains`).toBe(true);
         expect(await found(`${name}.doesNotContain`, value), `${name}.doesNotContain`).toBe(false);
       }
     }
   <%_ if (primaryKey.fields[0].fieldTypeNumeric) { _%>
-    // A value of another type is a bad request, like the binding of the criteria by Spring.
+    // A value of another type is a bad request, like the JHipster reference application.
     await request(server).get('/api/<%- entityApiUrl %>?<%- primaryKey.name %>.equals=not-a-number').expect(400);
   <%_ } _%>
 

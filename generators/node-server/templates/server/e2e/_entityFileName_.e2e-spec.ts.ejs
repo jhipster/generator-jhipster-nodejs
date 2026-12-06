@@ -99,7 +99,7 @@ _%>
     }
     );
 
-<%_ // Without pagination, the list reads no sort, like JHipster Spring Boot.
+<%_ // Without pagination, the list reads no sort, like the JHipster reference application.
     const sortsList = pagination !== 'no';
     const sortField = fields.find(field => !field.id && field.fieldSupportsSortBy);
     const notSortableField = sortsList && fields.find(field => !field.id && !field.transient && !field.fieldSupportsSortBy);
@@ -114,7 +114,7 @@ _%>
     });
 <%_ if (notSortableField) { _%>
 
-    it('/GET all <%- entityApiUrl %> sorted on a field marked @NotSortable, like JHipster Spring Boot', async () => {
+    it('/GET all <%- entityApiUrl %> sorted on a field marked @NotSortable, like the JHipster reference application', async () => {
         const response = await request(app.getHttpServer())
             .get('/api/<%- entityApiUrl %>?sort=<%- notSortableField.fieldName %>,asc')
             .expect(400);
@@ -124,7 +124,7 @@ _%>
 <%_ } _%>
 <%_ if (sortExample) { _%>
 
-    it('/GET all <%- entityApiUrl %> sorted on a column of a relationship to one, like JHipster Spring Boot', async () => {
+    it('/GET all <%- entityApiUrl %> sorted on a column of a relationship to one, like the JHipster reference application', async () => {
         await request(app.getHttpServer())
             .get('/api/<%- entityApiUrl %>?sort=<%- sortExample.property %>.<%- sortExample.column %>,desc')
             .expect(200);
@@ -161,7 +161,7 @@ _%>
 
 <%_ } _%>
 <%_ if (pagination === 'no') { _%>
-    it('/GET all <%- entityApiUrl %> reads no sort without pagination, like JHipster Spring Boot', () =>
+    it('/GET all <%- entityApiUrl %> reads no sort without pagination, like the JHipster reference application', () =>
         request(app.getHttpServer()).get('/api/<%- entityApiUrl %>?sort=unknownProperty,asc').expect(200));
 <%_ } else { _%>
     it('/GET all <%- entityApiUrl %> sorted on an unknown property', async () => {
@@ -169,13 +169,13 @@ _%>
             .get('/api/<%- entityApiUrl %>?sort=unknownProperty,asc')
             .expect(400);
 
-        // Like JHipster Spring Boot, the error of the sort, with the alert headers the clients read.
+        // Like the JHipster reference application, the error of the sort, with the alert headers the clients read.
         expect(response.body).toMatchObject({ message: 'error.notsortable', params: '<%- entityAlertName %>' });
         expect(alertHeader(response.headers, '-error')).toBe('error.notsortable');
         expect(alertHeader(response.headers, '-params')).toBe('<%- entityAlertName %>');
     });
 
-    it('/GET all <%- entityApiUrl %> sorted on an audit field, not a property of the entity like JHipster Spring Boot', async () => {
+    it('/GET all <%- entityApiUrl %> sorted on an audit field, not a property of the entity like the JHipster reference application', async () => {
         const response = await request(app.getHttpServer())
             .get('/api/<%- entityApiUrl %>?sort=createdDate,asc')
             .expect(400);
@@ -183,7 +183,7 @@ _%>
         expect(response.body).toMatchObject({ message: 'error.notsortable', params: '<%- entityAlertName %>' });
     });
 
-    it('/GET all <%- entityApiUrl %> with the sort parameter of Spring Data: an empty property left out, a value that is not a direction a property', async () => {
+    it('/GET all <%- entityApiUrl %> with the sort parameter of the JHipster reference application: an empty property left out, a value that is not a direction a property', async () => {
         await request(app.getHttpServer()).get('/api/<%- entityApiUrl %>?sort=,asc').expect(200);
         const { body } = await request(app.getHttpServer()).get('/api/<%- entityApiUrl %>?sort=<%- primaryKey.name %>,sideways').expect(400);
         expect(body).toMatchObject({ message: 'error.notsortable' });
@@ -191,7 +191,7 @@ _%>
 <%_ } _%>
 <%_ if (nodejsCriteria) { _%>
 
-    it('/GET all <%- entityApiUrl %> with criteria values of another type is a validation error, like the binding of JHipster Spring Boot', async () => {
+    it('/GET all <%- entityApiUrl %> with criteria values of another type is a validation error, like the JHipster reference application', async () => {
         const { body } = await request(app.getHttpServer())
             .get('/api/<%- entityApiUrl %>?<%- primaryKey.name %>.specified=maybe&distinct=zzz')
             .expect(400);
@@ -205,7 +205,7 @@ _%>
 <%_ } _%>
 
 <%_ if (pagination === 'no') { _%>
-    it('/GET all <%- entityApiUrl %> without pagination, like JHipster Spring Boot', async () => {
+    it('/GET all <%- entityApiUrl %> without pagination, like the JHipster reference application', async () => {
         const { findAndCount } = serviceMock;
         const options: any[] = [];
         (serviceMock as any).findAndCount = (findOptions: any): any => {
@@ -276,7 +276,7 @@ _%>
     });
 <%_ if (numericId || primaryKey.typeUUID) { _%>
 
-    it('/GET <%- entityApiUrl %> by an invalid id, like the conversion of JHipster Spring Boot', async () => {
+    it('/GET <%- entityApiUrl %> by an invalid id, like the conversion of the JHipster reference application', async () => {
         const { body } = await request(app.getHttpServer())
             .get('/api/<%- entityApiUrl %>/<%- invalidId %>')
             .expect(400);
@@ -300,7 +300,7 @@ _%>
     });
 
     it('/POST create <%- entityApiUrl %> ignores the properties its DTO does not declare', async () => {
-        // Like JHipster Spring Boot, which ignores the unknown properties of a request: the service gets the declared ones.
+        // Like the JHipster reference application, which ignores the unknown properties of a request: the service gets the declared ones.
         const save = vi.spyOn(serviceMock as any, 'save');
         try {
             await request(app.getHttpServer())
@@ -334,7 +334,7 @@ _%>
             .expect(400);
 
         expect(alertHeader(response.headers, '-error')).toBe('error.idexists');
-        // Like JHipster Spring Boot, the title is the text of the status, and the instance the path of the request.
+        // Like the JHipster reference application, the title is the text of the status, and the instance the path of the request.
         expect(response.body).toMatchObject({
             title: 'Bad Request',
             instance: '/api/<%- entityApiUrl %>',
@@ -363,7 +363,7 @@ _%>
 
 <%_ } _%>
 <%_ if (belowMin) { _%>
-    it('/POST create <%- entityApiUrl %> with <%- belowMin.fieldName %> under its min is a field error <%- belowMin.code %>, like JHipster Spring Boot', async () => {
+    it('/POST create <%- entityApiUrl %> with <%- belowMin.fieldName %> under its min is a field error <%- belowMin.code %>, like the JHipster reference application', async () => {
         const { body } = await request(app.getHttpServer())
             .post('/api/<%- entityApiUrl %>')
             .send({ ...validEntity, <%- belowMin.fieldName %>: <%- belowMin.value %> })
@@ -373,7 +373,7 @@ _%>
 
 <%_ } _%>
 <%_ if (typedField) { _%>
-    it('/POST create <%- entityApiUrl %> with a <%- typedField.fieldName %> of another type is a body that is not read, like the JSON deserialization of JHipster Spring Boot', async () => {
+    it('/POST create <%- entityApiUrl %> with a <%- typedField.fieldName %> of another type is a body that is not read, like the JSON deserialization of the JHipster reference application', async () => {
         const error = (await request(app.getHttpServer())
             .post('/api/<%- entityApiUrl %>')
             .send({ ...newEntity, <%- typedField.fieldName %>: <%- JSON.stringify(typedField.nodejsInvalidTypeValue) %> })
@@ -385,7 +385,7 @@ _%>
     });
 
 <%_ } _%>
-    it('/POST create <%- entityApiUrl %> with a list is a body that is not read, like JHipster Spring Boot', async () => {
+    it('/POST create <%- entityApiUrl %> with a list is a body that is not read, like the JHipster reference application', async () => {
         const error = (await request(app.getHttpServer())
             .post('/api/<%- entityApiUrl %>')
             .send([])
@@ -446,7 +446,7 @@ _%>
 <%_ } _%>
 <%_ for (const relationship of relationships) { _%>
   <%_ if (relationship.nodejsMockReference) { _%>
-    it('/POST create <%- entityApiUrl %> without its required <%- relationship.propertyName %> is <%- relationship.id ? 'an error of its association' : 'a validation error' %>, like JHipster Spring Boot', async () => {
+    it('/POST create <%- entityApiUrl %> without its required <%- relationship.propertyName %> is <%- relationship.id ? 'an error of its association' : 'a validation error' %>, like the JHipster reference application', async () => {
         const { <%- relationship.propertyName %>: _<%- relationship.propertyName %>, ...invalidEntity } = newEntity;
 
         const error = (await request(app.getHttpServer())
@@ -465,7 +465,7 @@ _%>
   <%_ } _%>
 <%_ } _%>
 <%_ if (enumField) { _%>
-    it('/POST create <%- entityApiUrl %> with a <%- enumField.fieldName %> out of its enum is a body that is not read, like JHipster Spring Boot', async () => {
+    it('/POST create <%- entityApiUrl %> with a <%- enumField.fieldName %> out of its enum is a body that is not read, like the JHipster reference application', async () => {
         const error = (await request(app.getHttpServer())
             .post('/api/<%- entityApiUrl %>')
             .send({ ...validEntity, <%- enumField.fieldName %>: 'NOT_A_<%- enumField.fieldType.toUpperCase() %>' })
@@ -477,7 +477,7 @@ _%>
 
 <%_ } _%>
 <%_ if (numericField) { _%>
-    it('/POST create <%- entityApiUrl %> with <%- numericField.fieldName %> as a text of a number, the number like the JSON deserialization of JHipster Spring Boot', async () => {
+    it('/POST create <%- entityApiUrl %> with <%- numericField.fieldName %> as a text of a number, the number like the JSON deserialization of the JHipster reference application', async () => {
         const save = vi.spyOn(serviceMock as any, 'save');
         try {
             await request(app.getHttpServer())
@@ -528,7 +528,7 @@ _%>
     }
     );
 <%_ } else { _%>
-    it('/PUT and /PATCH <%- entityApiUrl %> are methods not supported, like JHipster Spring Boot for an entity with nothing to update', async () => {
+    it('/PUT and /PATCH <%- entityApiUrl %> are methods not supported, like the JHipster reference application for an entity with nothing to update', async () => {
         const path = `/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`;
         const response = await request(app.getHttpServer()).put(path).send(entityMock).expect(405);
         expect(response.headers.allow.split(', ').sort()).toEqual(['DELETE', 'GET']);
@@ -542,7 +542,7 @@ _%>
         expect(body).toMatchObject({ message: 'error.http.400', detail: 'Failed to read request' });
     });
 
-    it('/POST create <%- entityApiUrl %> with a body that is not UTF-8 is a body that is not read, like JHipster Spring Boot', async () => {
+    it('/POST create <%- entityApiUrl %> with a body that is not UTF-8 is a body that is not read, like the JHipster reference application', async () => {
         const { body } = await request(app.getHttpServer())
             .post('/api/<%- entityApiUrl %>')
             .type('json')
@@ -554,19 +554,19 @@ _%>
     });
 
 <%_ if (!jpaMetamodelFiltering && implementsEagerLoadApis) { _%>
-    it('/GET all <%- entityApiUrl %> with an eagerload flag that is not a boolean, like the conversion of JHipster Spring Boot', async () => {
+    it('/GET all <%- entityApiUrl %> with an eagerload flag that is not a boolean, like the conversion of the JHipster reference application', async () => {
         await request(app.getHttpServer()).get('/api/<%- entityApiUrl %>?eagerload=true').expect(200);
         const { body } = await request(app.getHttpServer()).get('/api/<%- entityApiUrl %>?eagerload=nope').expect(400);
         expect(body).toMatchObject({ detail: "Failed to convert 'eagerload' with value: 'nope'" });
     });
 
 <%_ } _%>
-    it('/GET <%- entityApiUrl %> to a client accepting no JSON is not acceptable, like JHipster Spring Boot', async () => {
+    it('/GET <%- entityApiUrl %> to a client accepting no JSON is not acceptable, like the JHipster reference application', async () => {
         const { body } = await request(app.getHttpServer()).get('/api/<%- entityApiUrl %>').set('Accept', 'application/xml').expect(406);
         expect(body).toMatchObject({ message: 'error.http.406', detail: 'No acceptable representation' });
     });
 
-    it('/POST create <%- entityApiUrl %> with another content type than JSON is a media type not supported, like JHipster Spring Boot', async () => {
+    it('/POST create <%- entityApiUrl %> with another content type than JSON is a media type not supported, like the JHipster reference application', async () => {
         const json = JSON.stringify(newEntity);
         const response = await request(app.getHttpServer()).post('/api/<%- entityApiUrl %>').type('text/plain').send(json).expect(415);
         expect(response.body).toMatchObject({
@@ -579,14 +579,14 @@ _%>
         await request(app.getHttpServer()).post('/api/<%- entityApiUrl %>').type('application/octet-stream').send(Buffer.from(json)).expect(415);
     });
 
-    it('/POST create <%- entityApiUrl %> without body is a body that is not read, like JHipster Spring Boot', async () => {
+    it('/POST create <%- entityApiUrl %> without body is a body that is not read, like the JHipster reference application', async () => {
         const response = await request(app.getHttpServer()).post('/api/<%- entityApiUrl %>').expect(400);
         expect(response.body).toMatchObject({ message: 'error.http.400', detail: 'Failed to read request' });
         expect(response.body.fieldErrors).toBeUndefined();
     });
 
 <%_ if (updatableEntity) { _%>
-    it('/PATCH partial update <%- entityApiUrl %> reads a merge patch, not another content type, like JHipster Spring Boot', async () => {
+    it('/PATCH partial update <%- entityApiUrl %> reads a merge patch, not another content type, like the JHipster reference application', async () => {
         const patch = JSON.stringify({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %> });
         const path = `/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`;
         await request(app.getHttpServer()).patch(path).type('application/merge-patch+json').send(patch).expect(200);
@@ -740,7 +740,7 @@ _%>
     });
 <%_ if (nodejsReadRoles) { _%>
 
-    describe('with the roles of <%- entityClass %>, like the @PreAuthorize of JHipster Spring Boot', () => {
+    describe('with the roles of <%- entityClass %>, like the JHipster reference application', () => {
         let rolesApp: INestApplication;
 
         /** The application with its RolesGuard, for a user of these roles. */

@@ -40,7 +40,7 @@ describe('Health Controller', () => {
       }),
     );
     const response = { status: vi.fn() };
-    // The health of Spring Boot Actuator, not a problem detail: the health checks read it.
+    // The health of the JHipster reference application, not a problem detail: the health checks read it.
     await expect(controller.health(response as any)).resolves.toEqual({ status: 'DOWN', components: { db: { status: 'DOWN' } } });
     expect(response.status).toHaveBeenCalledWith(503);
   });
@@ -57,7 +57,7 @@ describe('Health Controller', () => {
     expect(controller.liveness()).toEqual({ status: 'UP' });
   });
 
-  it('is ready when the database is up, like the readiness group of JHipster Spring Boot', async () => {
+  it('is ready when the database is up, like the readiness group of the JHipster reference application', async () => {
     check.mockResolvedValue({ status: 'ok', info: { db: { status: 'up' } }, error: {}, details: { db: { status: 'up' } } });
     await expect(controller.readiness({ status: vi.fn() } as any)).resolves.toEqual({ status: 'UP' });
   });

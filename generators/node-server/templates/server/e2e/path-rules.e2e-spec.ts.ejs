@@ -9,8 +9,8 @@ import { configureApp } from '../src/app.config.ts';
 import { RequestAuthenticator } from '../src/auth/request-authenticator.ts';
 
 /**
- * The authorization of the paths, like JHipster Spring Boot: 401 without user and 403 without the authority of the path,
- * whether its route exists or not.
+ * The authorization of the paths, like the JHipster reference application: 401 without user and 403 without the
+ * authority of the path, whether its route exists or not.
  */
 describe('Path rules', () => {
   let app: INestApplication;
@@ -61,7 +61,7 @@ describe('Path rules', () => {
     });
 <%_ if (skipClient) { _%>
 
-    it('answers 401 to a path no rule permits, like Spring Security', async () => {
+    it('answers 401 to a path no rule permits, like the JHipster reference application', async () => {
       await get('/').expect(401);
       await get('/nothing').expect(401);
       await get('/index.html').expect(401);
@@ -76,7 +76,7 @@ describe('Path rules', () => {
     it('answers a public path', () => get('/management/info').expect(200));
 <%_ if (!authenticationTypeSession) { _%>
 
-    it('answers the metadata of the server as a protected resource, like Spring Security', async () => {
+    it('answers the metadata of the server as a protected resource, like the JHipster reference application', async () => {
       const { body } = await get('/.well-known/oauth-protected-resource')
         .expect(200)
         .expect('Content-Type', /^application\/json/);
@@ -106,7 +106,7 @@ describe('Path rules', () => {
       });
     };
 
-    it('refuses a URL Express reads another way than its text, like the firewall of Spring Security', async () => {
+    it('refuses a URL Express reads another way than its text, like the firewall of the JHipster reference application', async () => {
       expect(await statusOf('/management/env')).toBe(200);
       expect(await statusOf('/management\\env#x')).toBe(400);
       expect(await statusOf('/management%2Fenv')).toBe(400);
@@ -127,7 +127,7 @@ describe('Path rules', () => {
       }
     });
 
-    it('answers a request the firewall of Spring Security refuses as one of no user, like JHipster Spring Boot', async () => {
+    it('answers a request the firewall refuses as one of no user, like the JHipster reference application', async () => {
       const expected = <%- authenticationTypeJwt || (authenticationTypeOauth2 && applicationTypeMicroservice) ? 401 : 403 %>;
       for (const target of ['//management/env', '/management/env;x=1', '/management/%25']) {
         expect(await statusOf(target)).toBe(expected);
@@ -153,7 +153,7 @@ describe('Path rules', () => {
 
 <%_ if (!authenticationTypeSession) { _%>
 
-    it('tells a bearer token lacks the authority of the path, like Spring Security', async () => {
+    it('tells a bearer token lacks the authority of the path, like the JHipster reference application', async () => {
       const response = await get('/management/env').set('Authorization', 'Bearer token').expect(403);
       expect(response.headers['www-authenticate']).toBe(
         'Bearer error="insufficient_scope", error_description="The request requires higher privileges than provided by the access token.", error_uri="https://tools.ietf.org/html/rfc6750#section-3.1"',
@@ -164,7 +164,7 @@ describe('Path rules', () => {
 
 <%_ // The authorities of the administrators, unless the entity opens their reads to the users (entityReadAuthority). _%>
 <%_ if (generateBuiltInAuthorityEntity && !authority?.entityReadAuthority?.includes('ROLE_USER')) { _%>
-    it('answers 403 to a route of another role, with the detail of Spring Security', async () => {
+    it('answers 403 to a route of another role, with the detail of the JHipster reference application', async () => {
       const { body } = await get('/api/authorities').expect(403);
       expect(body).toMatchObject({ message: 'error.http.403', detail: 'Access Denied' });
     });
@@ -195,7 +195,7 @@ describe('Path rules', () => {
     });
 <%_ if (skipClient) { _%>
 
-    it('answers 403 to a path no rule permits, like Spring Security', () => get('/nothing').expect(403));
+    it('answers 403 to a path no rule permits, like the JHipster reference application', () => get('/nothing').expect(403));
 <%_ } _%>
   });
 });

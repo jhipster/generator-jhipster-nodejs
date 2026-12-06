@@ -11,14 +11,14 @@ import { IsId } from '../../common/dto/dto-support.ts';
 
 import { ObjectName } from '../../common/errors/problem.exception.ts';
 
-/** The pattern of a login, the one of the clients of JHipster (the LOGIN_REGEX of JHipster Spring Boot). */
+/** The pattern of a login, the one of the clients of JHipster and of the JHipster reference application. */
 export const LOGIN_PATTERN = /^[a-zA-Z0-9!$&*+=?^_`{|}~.-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*$|^[_.@A-Za-z0-9-]+$/;
-/** The length of a password, like the one of the ManagedUserVM of JHipster Spring Boot: bcrypt reads its first 72 bytes only. */
+/** The length of a password, like the JHipster reference application: bcrypt reads its first 72 bytes only. */
 export const PASSWORD_MIN_LENGTH = 4;
 export const PASSWORD_MAX_LENGTH = 72;
 
 /**
- * A user, with the constraints of the AdminUserDTO of JHipster Spring Boot. Its field errors and the ones of a user
+ * A user, with the constraints of the JHipster reference application. Its field errors and the ones of a user
  * registering are of userManagement, the prefix of the translation keys of the fields of a user in the clients.
  */
 @ObjectName('userManagement')
@@ -36,7 +36,7 @@ export class <%- userLoginVmClass %> {
 
   @ApiProperty({ uniqueItems: true, example: 'myuser', description: 'User login' })
   @IsString()
-  // The @NotBlank of the AdminUserDTO of JHipster Spring Boot, the code of its field error.
+  // Not blank, like the JHipster reference application, with NotBlank as the code of its field error.
   @IsNotEmpty({ context: { code: 'NotBlank' } })
   @Length(1, 50)
   @Matches(LOGIN_PATTERN)
@@ -55,7 +55,7 @@ export class <%- userLoginVmClass %> {
   lastName?: string;
 
   @ApiProperty({ example: 'myuser@localhost', description: 'User email' })
-  // A domain without a top level domain too, like user@localhost, as the @Email of JHipster Spring Boot.
+  // A domain without a top level domain too, like user@localhost, as in the JHipster reference application.
   @IsEmail({ require_tld: false })
   @Length(5, 254)
   email!: string;
@@ -71,7 +71,7 @@ export class <%- userLoginVmClass %> {
   @Length(2, 10)
   langKey?: string;
 
-  // The audit fields of the user, like the AdminUserDTO of JHipster Spring Boot.
+  // The audit fields of the user, like the JHipster reference application.
   createdBy?: string;
 
   createdDate?: Date;
@@ -101,7 +101,7 @@ export class <%- userLoginVmClass %> {
   @MaxLength(256)
   imageUrl?: string;
 
-  // The keys the mails send to the user, never in the responses, like the DTOs of JHipster Spring Boot.
+  // The keys the mails send to the user, never in the responses, like the DTOs of the JHipster reference application.
   @Exclude()
   activationKey?: string;
 
@@ -112,12 +112,12 @@ export class <%- userLoginVmClass %> {
   resetDate?: Date;
 }
 
-/** A user registering, with a password, like the ManagedUserVM of JHipster Spring Boot. */
+/** A user registering, with a password, like the JHipster reference application. */
 export class Managed<%- userLoginVmClass %> extends <%- userLoginVmClass %> {
   @Exclude({ toPlainOnly: true })
   @ApiProperty({ example: 'myuser', description: 'User password', minLength: PASSWORD_MIN_LENGTH, maxLength: PASSWORD_MAX_LENGTH })
-  // Like the @Size of JHipster Spring Boot, a missing password is not validated here: the registration answers it an
-  // invalid password problem.
+  // Like the JHipster reference application, a missing password is not validated here: the registration answers it
+  // an invalid password problem.
   @IsOptional()
   @IsString()
   @Length(PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH)
@@ -126,7 +126,7 @@ export class Managed<%- userLoginVmClass %> extends <%- userLoginVmClass %> {
 }
 <%_ if (user) { _%>
 
-/** A user of the public user list, like the UserDTO of JHipster Spring Boot: its id and login only. */
+/** A user of the public user list, like the JHipster reference application: its id and login only. */
 export class PublicUserDTO {
   @ApiProperty({ description: 'User id' })
   id!: <%- user.primaryKey.tsType %>;

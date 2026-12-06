@@ -32,8 +32,8 @@ export class UserOauth2Controller {
   redirect(@Req() req: Request, @Res() res: Response): void {
     // The user of the login (OAuth2Strategy).
     const user = req.user as OidcUser;
-    // Like Spring Security, a new session for the authenticated user (the id of the session before the login is not
-    // kept), with the CSRF token the clients send back as X-XSRF-TOKEN.
+    // Like the JHipster reference application, a new session for the authenticated user (the id of the session before
+    // the login is not kept), with the CSRF token the clients send back as X-XSRF-TOKEN.
     req.session.regenerate((error?: Error) => {
       if (error) {
         this.logger.error(`The session of the login could not be created: ${error.message}`);
@@ -72,8 +72,8 @@ export class UserOauth2Controller {
       const idToken = req.session.user.idToken;
       // The session ended before the response: the next request of the user is not logged in.
       await new Promise<void>(resolve => req.session.destroy(() => resolve()));
-      // Like JHipster Spring Boot, the logout URL of the provider logs out the session of the user there, and redirects
-      // back to the application (the client goes to it).
+      // Like the JHipster reference application, the logout URL of the provider logs out the session of the user there,
+      // and redirects back to the application (the client goes to it).
       const logoutUrl = new URL(this.oauth2Config.logoutUrl);
       if (idToken) {
         logoutUrl.searchParams.set('id_token_hint', idToken);

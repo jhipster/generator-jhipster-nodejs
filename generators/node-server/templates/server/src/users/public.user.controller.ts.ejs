@@ -6,7 +6,7 @@ import { Paginated } from '../common/interceptors/response-headers.interceptor.t
 import { ApiTags, ApiResponse, ApiOperation } from '@nestjs/swagger';
 import { UserService } from './user.service.ts';
 
-// The properties the public user list can be sorted on, like the PublicUserResource of JHipster Spring Boot. Exported: the
+// The properties the public user list can be sorted on, like the JHipster reference application. Exported: the
 // no-useless-assignment rule of ESLint does not see its use in a parameter decorator.
 export const ALLOWED_ORDERED_PROPERTIES = ['<%- user.primaryKey.name %>', 'login', 'firstName', 'lastName', 'email', 'activated', 'langKey'];
 
@@ -18,7 +18,7 @@ export class PublicUserController {
     private readonly userService: UserService,
   ) {}
 
-  /** Like the PublicUserResource of JHipster Spring Boot: the activated users, by their id and login, for authenticated users. */
+  /** Like the JHipster reference application: the activated users, by their id and login, for authenticated users. */
   @Get('/users')
   @ApiOperation({ summary: 'Get the list of the activated users, by their id and login' })
   @ApiResponse({

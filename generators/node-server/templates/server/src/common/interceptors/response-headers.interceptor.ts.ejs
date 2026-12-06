@@ -47,7 +47,7 @@ export class AlertHeadersInterceptor implements NestInterceptor {
 }
 
 /**
- * The alert headers of a change of a record, like the HeaderUtil of JHipster Spring Boot (X-<application>-alert and
+ * The alert headers of a change of a record, like the JHipster reference application (X-<application>-alert and
  * X-<application>-params), which the JHipster clients show, and the location of a created record.
  */
 export const AlertHeaders = (options: AlertHeadersOptions): MethodDecorator =>
@@ -73,7 +73,7 @@ export class PaginationHeadersInterceptor implements NestInterceptor {
 }
 
 /**
- * A list answered by pages, like the PaginationUtil of JHipster Spring Boot: the route gives a Page, answered as its
+ * A list answered by pages, like the JHipster reference application: the route gives a Page, answered as its
  * records with the total count (X-Total-Count) and the links of the other pages (Link).
  */
 export const Paginated = (): MethodDecorator => UseInterceptors(PaginationHeadersInterceptor);

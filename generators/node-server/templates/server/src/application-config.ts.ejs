@@ -2,7 +2,7 @@ import { isFQDN, isIP, isInt, isNotEmpty, isPort<%- (authenticationTypeOauth2 ||
 
 /**
  * The properties of the application the providers read with ConfigService<ApplicationConfig, true>, nested by the dotted
- * names of the application*.yml files, like the JHipsterProperties of JHipster Spring Boot: ConfigService infers the type
+ * names of the application*.yml files, like the JHipster reference application: ConfigService infers the type
  * of a property from its path (configService.get('jhipster.cors.max-age', { infer: true }) is a number).
  */
 export interface ApplicationConfig {
@@ -141,7 +141,7 @@ const positiveInt = (value: unknown): boolean => isInt(Number(value)) && Number(
 <%_ } _%>
 
 /**
- * The rules of the properties, like the validation of the configuration properties of Spring Boot: the application does
+ * The rules of the properties, like the JHipster reference application: the application does
  * not start with an invalid value, the error tells the property and what it expects. The JWT secret is checked when the
  * JWT key is created (jwt.config.ts).
  */

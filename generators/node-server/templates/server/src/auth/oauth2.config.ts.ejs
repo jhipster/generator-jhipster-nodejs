@@ -19,7 +19,7 @@ export class OAuth2Config {
   readonly jwksUri: string;
   /** The issuer of the tokens, the configured one (the browser's), not the one the application reaches from a container. */
   readonly issuer: string;
-  /** The audiences of the access tokens the API accepts as bearer tokens, like JHipster Spring Boot. */
+  /** The audiences of the access tokens the API accepts as bearer tokens, like the JHipster reference application. */
   readonly audience: string[];
   readonly isOktaProvider: boolean;
 
@@ -27,8 +27,9 @@ export class OAuth2Config {
     const issuerUri = configService.get('jhipster.security.oauth2.client.provider.oidc.issuer-uri', { infer: true });
     // The issuer the application reaches from a container (docker compose), the browser keeps the configured one.
     const dockerIssuerUri = process.env.NODE_CLIENT_PROVIDER_OIDC_ISSUER_URI || issuerUri;
-    // Relative, like the {baseUrl}/login/oauth2/code/oidc of JHipster Spring Boot: the strategy resolves it against the
-    // URL of the request (the X-Forwarded-Proto of a proxy included), the URL the browser reaches the application at.
+    // Relative, like the {baseUrl}/login/oauth2/code/oidc of the JHipster reference application: the strategy resolves
+    // it against the URL of the request (the X-Forwarded-Proto of a proxy included), the URL the browser reaches the
+    // application at.
     this.callbackURL = '/login/oauth2/code/oidc';
     this.isOktaProvider = issuerUri.includes('okta');
     this.issuer = issuerUri;

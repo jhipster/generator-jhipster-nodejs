@@ -1,7 +1,7 @@
 <%_ const pkType = primaryKey.tsType;
     const idPipe = (pkType === 'number' && 'ParseLongPipe') || (primaryKey.typeUUID && 'ParseUuidPipe');
     const idParam = `@Param('id'${idPipe ? `, ${idPipe}` : ''}) id: ${pkType}`;
-    // The eagerload flag of the lists, like JHipster Spring Boot.
+    // The eagerload flag of the lists, like the JHipster reference application.
     const eagerLoadFlag = !jpaMetamodelFiltering && implementsEagerLoadApis;
     // The filter of the list of the records without a relationship to one record, for the form of the other entity.
     const oneToOneFilter = nodejsMappedByRelationships.some(relationship => relationship.relationshipOneToOne);
@@ -81,19 +81,21 @@ export class <%- entityClass %>Controller {
     @Pageable({ defaultSort: '<%- primaryKey.name %>,ASC', entity: <%- entityClass %>, entityName: ENTITY_NAME }) pageRequest: PageRequest,
 <%_ } _%>
 <%_ if (eagerLoadFlag) { _%>
-    // Like JHipster Spring Boot, the eagerload flag is a boolean (the relationships are loaded whatever it is).
+    // Like the JHipster reference application, the eagerload flag is a boolean (the relationships are loaded whatever
+    // it is).
     @Query('eagerload', ParseBooleanPipe) _eagerload?: boolean,
 <%_ } _%>
   ): Promise<<%- pagination === 'no' ? `${dtoClass}[]` : `Page<${dtoClass}>${oneToOneFilter ? ` | ${dtoClass}[]` : ''}` %>> {
 <%_ for (const relationship of nodejsMappedByRelationships.filter(relationship => relationship.relationshipOneToOne)) { _%>
-    // The records without <%- relationship.relationshipName %>, for the form of the other entity, like JHipster Spring Boot.
+    // The records without <%- relationship.relationshipName %>, for the form of the other entity, like the JHipster
+    // reference application.
     if (filter === '<%- relationship.relationshipName.toLowerCase() %>-is-null') {
       return this.<%- entityInstance %>Service.findAllWhere<%- relationship.relationshipNameCapitalized %>IsNull();
     }
 <%_ } _%>
 <%_ if (pagination === 'no') { _%>
-    // Like JHipster Spring Boot, an entity without pagination lists all its records, without the pagination headers, and
-    // reads no sort: the clients sort its list.
+    // Like the JHipster reference application, an entity without pagination lists all its records, without the
+    // pagination headers, and reads no sort: the clients sort its list.
     const [results] = await this.<%- entityInstance %>Service.findAndCount({
   <%_ if (nodejsCriteria) { _%>
       where,
@@ -147,21 +149,22 @@ export class <%- entityClass %>Controller {
   async post(@JsonBody() <%- entityInstance %>DTO: <%- dtoClass %>): Promise<<%- dtoClass %>>  {
 <%_ if (primaryKey.autoGenerate) { _%>
     if (<%- entityInstance %>DTO.<%- primaryKey.name %> !== undefined && <%- entityInstance %>DTO.<%- primaryKey.name %> !== null) {
-      // Like JHipster Spring Boot, a new record cannot have an id: it would update an existing one.
+      // Like the JHipster reference application, a new record cannot have an id: it would update an existing one.
       throw new BadRequestAlertException('A new <%- entityInstance %> cannot already have an ID', ENTITY_NAME, 'idexists');
     }
 <%_ } else { _%>
     if (<%- entityInstance %>DTO.<%- primaryKey.name %> === undefined || <%- entityInstance %>DTO.<%- primaryKey.name %> === null) {
       throw new BadRequestAlertException('Invalid id', ENTITY_NAME, 'idnull');
     }
-    // Like JHipster Spring Boot, the client gives the id of a new record: not the one of an existing record, it would update it.
+    // Like the JHipster reference application, the client gives the id of a new record: not the one of an existing
+    // record, it would update it.
     if (await this.<%- entityInstance %>Service.findById(<%- entityInstance %>DTO.<%- primaryKey.name %>)) {
       throw new BadRequestAlertException('A new <%- entityInstance %> cannot already have an ID', ENTITY_NAME, 'idexists');
     }
 <%_ } _%>
 <%_ const derivedIdRelationship = primaryKey.derived ? relationships.find(relationship => relationship.id) : undefined; _%>
 <%_ if (derivedIdRelationship) { _%>
-    // Like JHipster Spring Boot, the record its id comes from is required.
+    // Like the JHipster reference application, the record its id comes from is required.
     if (<%- entityInstance %>DTO.<%- derivedIdRelationship.propertyName %> === undefined || <%- entityInstance %>DTO.<%- derivedIdRelationship.propertyName %> === null) {
       throw new BadRequestAlertException('Invalid association value provided', ENTITY_NAME, 'null');
     }
@@ -170,7 +173,7 @@ export class <%- entityClass %>Controller {
   }
 
 <%_ if (updatableEntity) { _%>
-  // Like JHipster Spring Boot, an entity with something to update: one without has no PUT nor PATCH (405).
+  // Like the JHipster reference application, an entity with something to update: one without has no PUT nor PATCH (405).
   @Put('/:id')
   @AlertHeaders({ action: 'updated', entityName: ENTITY_NAME, param: '<%- primaryKey.name %>' })
   <%_ if (nodejsWriteRoles) { _%>
@@ -185,14 +188,16 @@ export class <%- entityClass %>Controller {
   @ApiResponse({ status: 400, description: 'Invalid id, or the record does not exist.' })
   async putId(<%- idParam %>, @JsonBody() <%- entityInstance %>DTO: <%- dtoClass %>): Promise<<%- dtoClass %>>  {
     await this.validateIdForUpdate(id, <%- entityInstance %>DTO);
-  <%_ // The fields and the stored relationships, the properties of the entity JHipster Spring Boot deserializes from the body.
+  <%_ // The fields and the stored relationships, the properties of the entity the JHipster reference application
+      // deserializes from the body.
       const replacedProperties = [
         ...fields.filter(field => !field.id && !field.transient).map(field => [field.fieldName, 'null']),
         ...persistableRelationships.map(relationship => [relationship.propertyName, relationship.collection ? '[]' : 'null']),
       ];
   _%>
   <%_ if (replacedProperties.length > 0) { _%>
-    // Like JHipster Spring Boot, a PUT replaces the record: a field or a relationship the body does not give is cleared.
+    // Like the JHipster reference application, a PUT replaces the record: a field or a relationship the body does not
+    // give is cleared.
     Object.assign(<%- entityInstance %>DTO, {
     <%_ for (const [property, cleared] of replacedProperties) { _%>
       <%- property %>: <%- entityInstance %>DTO.<%- property %> ?? <%- cleared %>,
@@ -216,9 +221,10 @@ export class <%- entityClass %>Controller {
   @ApiResponse({ status: 400, description: 'Invalid id or values, or the record does not exist.' })
   async patchId(<%- idParam %>, @JsonBody() <%- entityInstance %>DTO: Partial<<%- dtoClass %>>): Promise<<%- dtoClass %>>  {
     const existing = await this.validateIdForUpdate(id, <%- entityInstance %>DTO);
-    // Like JHipster Spring Boot, a JSON merge patch: the given fields replace the ones of the record, a null clears
-    // one, and the record is transformed and validated as the global ValidationPipe does for a PUT. The record as its
-    // JSON gives it, like a body: the values read from the database (a Date of an Instant) as a client sends them.
+    // Like the JHipster reference application, a JSON merge patch: the given fields replace the ones of the record, a
+    // null clears one, and the record is transformed and validated as the global ValidationPipe does for a PUT. The
+    // record as its JSON gives it, like a body: the values read from the database (a Date of an Instant) as a client
+    // sends them.
     const stored: unknown = JSON.parse(JSON.stringify(existing));
     const patched = plainToInstance(<%- dtoClass %>, { ...(stored as object), ...<%- entityInstance %>DTO });
     // Without the properties the DTO does not declare, like the whitelist of the ValidationPipe.
@@ -248,7 +254,7 @@ export class <%- entityClass %>Controller {
 <%_ if (updatableEntity) { _%>
 
   /**
-   * Checks the id of an update like JHipster Spring Boot: the body must have the id of the path,
+   * Checks the id of an update like the JHipster reference application: the body must have the id of the path,
    * and the record must exist, otherwise answers 400.
    */
   private async validateIdForUpdate(id: <%- pkType %>, <%- entityInstance %>DTO: Partial<<%- dtoClass %>> | undefined): Promise<<%- dtoClass %>> {

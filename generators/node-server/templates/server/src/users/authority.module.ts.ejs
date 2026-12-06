@@ -4,7 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthorityController } from './authority.controller.ts';
 import { Authority } from './authority.entity.ts';
 
-/** The authorities of the users, like the AuthorityResource of JHipster Spring Boot: their API and their repository. */
+/** The authorities of the users, like the JHipster reference application: their API and their repository. */
 @Module({
   imports: [TypeOrmModule.forFeature([Authority])],
   controllers: [AuthorityController],

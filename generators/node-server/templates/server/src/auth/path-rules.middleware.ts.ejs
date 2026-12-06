@@ -18,18 +18,18 @@ import { RequestAuthenticator } from './request-authenticator.ts';
 import { RoleType } from './role-type.ts';
 
 /**
- * The authorization of the paths, before the routes, like the one of Spring Security in JHipster Spring Boot: the request
- * authenticated, its user set for the guards, then its path checked by the first rule matching it (PATH_RULES): a public
- * path passes, else a request without user is 401 and a user lacking the authority of the rule 403, whether the route
- * exists or not, so that the responses tell nothing of the routes of the server.
- * A URL Express reads another way than its text is refused first (400), and a request the firewall of Spring Security
- * refuses is answered as one of no user<%- authenticationTypeSession ? ', 403' : '' %>, like JHipster Spring Boot.
+ * The authorization of the paths, before the routes, like the one of the JHipster reference application: the request
+ * authenticated, its user set for the guards, then its path checked by the first rule matching it (PATH_RULES): a
+ * public path passes, else a request without user is 401 and a user lacking the authority of the rule 403, whether the
+ * route exists or not, so that the responses tell nothing of the routes of the server.
+ * A URL Express reads another way than its text is refused first (400), and a request the firewall of the reference
+ * application refuses is answered as one of no user<%- authenticationTypeSession ? ', 403' : '' %>, like it does.
 <%_ if (!authenticationTypeSession) { _%>
  * The responses to a bearer token tell their reason in WWW-Authenticate (RFC 6750), and the metadata of the server as a
  * protected resource (RFC 9728) are answered before the authentication.
 <%_ } _%>
 <%_ if (skipClient) { _%>
- * A path no rule matches is denied, like Spring Security.
+ * A path no rule matches is denied, like the reference application.
 <%_ } else { _%>
  * A path no rule matches goes on to the client (its files, else its index for the routes of the client).
 <%_ } _%>
@@ -56,7 +56,7 @@ export class PathRulesMiddleware implements NestMiddleware {
     const path = requestPath(req.originalUrl);
     const metadata = req.method === 'GET' ? resourceMetadata(req, path) : undefined;
     if (metadata) {
-      // Like the filter of Spring Security, before the authentication.
+      // Like the JHipster reference application, before the authentication.
       res.json(metadata);
       return;
     }

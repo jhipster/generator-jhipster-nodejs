@@ -22,7 +22,7 @@ const typed: Record<string, CriteriaProperty> = {
 };
 
 describe('criteriaWhere', () => {
-  it('converts the operators of the filters of JHipster Spring Boot', () => {
+  it('converts the operators of the filters of the JHipster reference application', () => {
     expect(criteriaWhere({ 'id.equals': '1', 'name.notEquals': 'a' }, criteria)).toEqual({ id: Equal(1), name: Not(Equal('a')) });
     expect(criteriaWhere({ 'name.contains': 'a' }, criteria)).toEqual({ name: ILike('%a%') });
     expect(criteriaWhere({ 'name.doesNotContain': 'a' }, criteria)).toEqual({ name: Not(ILike('%a%')) });
@@ -58,7 +58,7 @@ describe('criteriaWhere', () => {
     });
   });
 
-  it('refuses a value of another type with the validation error of the binding of Spring', () => {
+  it('refuses a value of another type with the validation error of the JHipster reference application', () => {
     const mismatches = (query: Record<string, string>): string[] => {
       try {
         criteriaWhere(query, typed);
@@ -118,7 +118,7 @@ describe('criteriaOf', () => {
     });
   });
 
-  it('names the criteria of the entity in the errors of its values, like the criteria class of JHipster Spring Boot', () => {
+  it('names the criteria of the entity in the errors of its values, like the JHipster reference application', () => {
     expect(() => criteriaWhere({ 'id.equals': 'a' }, criteriaOf(metadata))).toThrow(
       expect.objectContaining({
         problem: expect.objectContaining({

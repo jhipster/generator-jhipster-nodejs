@@ -23,7 +23,7 @@ describe('httpsOptions', () => {
     });
   };
 
-  it('gives no HTTPS options without server.ssl.enabled, like Spring Boot', () => {
+  it('gives no HTTPS options without server.ssl.enabled, like the JHipster reference application', () => {
     config['server.ssl.enabled'] = false;
     expect(httpsOptions()).toBeUndefined();
   });
