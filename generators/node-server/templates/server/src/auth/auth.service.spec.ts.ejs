@@ -1,0 +1,81 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpException, HttpStatus } from '@nestjs/common';
+
+import { AuthService } from './auth.service.ts';
+
+describe('AuthService', () => {
+  const user = { id: 1, login: 'user', email: 'user@localhost', password: 'hash of right', activated: true };
+  const passwordService = {
+    encode: (password: string) => Promise.resolve(`hash of ${password}`),
+    matches: (password: string, hash: string) => Promise.resolve(hash === `hash of ${password}`),
+  };
+  let userService: { findByFields: ReturnType<typeof vi.fn>; findById: ReturnType<typeof vi.fn> };
+  let authService: AuthService;
+
+  const failureOf = (promise: Promise<unknown>): Promise<HttpException> =>
+    promise.then(
+      () => expect.fail('authenticated'),
+      (error: unknown) => error as HttpException,
+    );
+
+  beforeEach(() => {
+    userService = { findByFields: vi.fn(), findById: vi.fn() };
+    // The services the login does not use stay empty.
+    const dependencies: unknown[] = [
+<%_ if (authenticationTypeJwt) { _%>
+      {},
+      {},
+<%_ } _%>
+      passwordService,
+<%_ if (generateBuiltInAuthorityEntity) { _%>
+      {},
+<%_ } _%>
+      userService,
+    ];
+    authService = new AuthService(...(dependencies as ConstructorParameters<typeof AuthService>));
+  });
+
+  it('answers 500 when the user cannot be looked up, the database unavailable, without its cause in the message', async () => {
+    const cause = new Error('connect ECONNREFUSED 127.0.0.1:5432');
+    userService.findByFields.mockRejectedValue(cause);
+
+    const failure = await failureOf(authService.authenticate('user', 'right'));
+
+    expect(failure).toBeInstanceOf(HttpException);
+    expect(failure.getStatus()).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
+    expect(failure.message).toBe('Authentication is unavailable');
+    expect(failure.cause).toBe(cause);
+  });
+
+  it('answers 500 when the user with its authorities cannot be read', async () => {
+    const cause = new Error('Connection terminated unexpectedly');
+    userService.findByFields.mockResolvedValueOnce(user).mockRejectedValue(cause);
+    userService.findById.mockRejectedValue(cause);
+
+    const failure = await failureOf(authService.authenticate('user', 'right'));
+
+    expect(failure.getStatus()).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
+    expect(failure.message).toBe('Authentication is unavailable');
+  });
+
+  it('answers 401 to an unknown login, a wrong password and a user not activated, the same', async () => {
+    userService.findByFields.mockResolvedValueOnce(undefined);
+    const unknown = await failureOf(authService.authenticate('nobody', 'right'));
+    userService.findByFields.mockResolvedValueOnce(user);
+    const wrongPassword = await failureOf(authService.authenticate('user', 'wrong'));
+    userService.findByFields.mockResolvedValueOnce({ ...user, activated: false });
+    const notActivated = await failureOf(authService.authenticate('user', 'right'));
+
+    for (const failure of [unknown, wrongPassword, notActivated]) {
+      expect(failure.getStatus()).toBe(HttpStatus.UNAUTHORIZED);
+      expect(failure.message).toBe('Invalid credentials');
+    }
+  });
+
+  it('gives the activated user of a login and its password', async () => {
+    userService.findByFields.mockResolvedValue(user);
+    userService.findById.mockResolvedValue(user);
+
+    await expect(authService.authenticate('USER', 'right')).resolves.toBe(user);
+  });
+});

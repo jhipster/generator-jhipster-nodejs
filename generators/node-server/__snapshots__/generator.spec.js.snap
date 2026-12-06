@@ -575,6 +575,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/common/errors/json-body.interceptor.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/errors/problem-details.filter.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/errors/problem-details.filter.ts": {
     "stateCleared": "modified",
   },
@@ -862,6 +865,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/auth/auth.module.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/auth.service.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/auth.service.ts": {
     "stateCleared": "modified",
   },
@@ -998,6 +1004,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/common/errors/json-body.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/problem-details.filter.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/problem-details.filter.ts": {
@@ -1492,6 +1501,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/src/common/errors/json-body.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/problem-details.filter.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/problem-details.filter.ts": {
@@ -2224,6 +2236,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/auth/auth.module.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/auth.service.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/auth.service.ts": {
     "stateCleared": "modified",
   },
@@ -2360,6 +2375,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/common/errors/json-body.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/problem-details.filter.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/problem-details.filter.ts": {

@@ -11,7 +11,7 @@ export const serverFiles = {
       path: SERVER_NODEJS_DIR,
       // The users administration API, not generated with OAuth2 (users come from the identity provider).
       condition: ctx => ctx.generateUserManagement,
-      templates: ['src/users/user.controller.ts', 'src/users/login-path.pipe.ts', 'e2e/user.e2e-spec.ts'],
+      templates: ['src/users/user.controller.ts', 'src/users/login-path.pipe.ts', 'e2e/user.e2e-spec.ts', 'src/auth/auth.service.spec.ts'],
     },
     {
       path: SERVER_NODEJS_DIR,
@@ -129,6 +129,7 @@ export const serverFiles = {
         'src/common/errors/problem.exception.spec.ts',
         'src/common/errors/body-validation.pipe.spec.ts',
         'src/common/errors/problem-details.filter.ts',
+        'src/common/errors/problem-details.filter.spec.ts',
         'src/common/errors/route-methods.ts',
         'src/common/errors/data-integrity.ts',
         'src/common/errors/data-integrity.spec.ts',

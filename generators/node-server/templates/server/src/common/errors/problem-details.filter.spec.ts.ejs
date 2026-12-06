@@ -1,0 +1,79 @@
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { ArgumentsHost, BadRequestException, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
+
+import { HeaderUtil } from '../header-util.ts';
+
+import { UNEXPECTED_DETAIL } from './error-constants.ts';
+import { ProblemDetailsFilter } from './problem-details.filter.ts';
+
+describe('ProblemDetailsFilter', () => {
+  const filter = new ProblemDetailsFilter({} as HeaderUtil, {} as HttpAdapterHost);
+  let error: MockInstance<Logger['error']>;
+  let status: number | undefined;
+  let body: Record<string, unknown> | undefined;
+
+  const answer = (thrown: unknown): void => {
+    const response = {
+      headersSent: false,
+      status(code: number) {
+        status = code;
+        return this;
+      },
+      type() {
+        return this;
+      },
+      json(json: Record<string, unknown>) {
+        body = json;
+        return this;
+      },
+      setHeader() {
+        return this;
+      },
+    };
+    const host = {
+      switchToHttp: () => ({ getRequest: () => ({ method: 'POST', originalUrl: '/api/things' }), getResponse: () => response }),
+    } as unknown as ArgumentsHost;
+    filter.catch(thrown, host);
+  };
+
+  beforeEach(() => {
+    status = undefined;
+    body = undefined;
+    error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('logs an unexpected error at the error level with its stack, and answers 500 without its message', () => {
+    answer(new Error('connect ECONNREFUSED 10.0.0.5:5432'));
+
+    expect(status).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
+    expect(body).toMatchObject({ title: 'Internal Server Error', message: 'error.http.500', detail: UNEXPECTED_DETAIL });
+    expect(JSON.stringify(body)).not.toContain('ECONNREFUSED');
+    expect(error).toHaveBeenCalledOnce();
+    expect(error.mock.calls[0][0]).toBe('POST /api/things 500');
+    expect(error.mock.calls[0][1]).toMatch(/^Error: connect ECONNREFUSED 10\.0\.0\.5:5432\n\s+at /);
+  });
+
+  it('logs a server error the application answers with its stack and the one of its cause, which the client does not get', () => {
+    const cause = new Error('Connection terminated unexpectedly');
+    answer(new HttpException('Authentication is unavailable', HttpStatus.INTERNAL_SERVER_ERROR, { cause }));
+
+    expect(status).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
+    expect(body).toMatchObject({ title: 'Internal Server Error', message: 'error.http.500', detail: 'Authentication is unavailable' });
+    expect(JSON.stringify(body)).not.toContain('Connection terminated');
+    expect(error).toHaveBeenCalledOnce();
+    expect(error.mock.calls[0][1]).toMatch(/^HttpException: Authentication is unavailable\n[\s\S]*\nCaused by: Error: Connection terminated unexpectedly\n\s+at /);
+  });
+
+  it('does not log a client error at the error level', () => {
+    answer(new BadRequestException('Invalid sort property: nope'));
+
+    expect(status).toBe(HttpStatus.BAD_REQUEST);
+    expect(body).toMatchObject({ message: 'error.http.400', detail: 'Invalid sort property: nope' });
+    expect(error).not.toHaveBeenCalled();
+  });
+});
