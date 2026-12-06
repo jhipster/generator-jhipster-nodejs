@@ -117,20 +117,25 @@ creates the tables of the users and of the authorities, then each entity has the
 relationships, the one adding its foreign keys and its join tables (`<changelogDate>-AddedEntityConstraints<Entity>.ts`,
 its timestamp plus 3000000000000), run after the tables of every entity, like the constraints changelogs of Liquibase.
 The files of the migrations are named by the date of their changelog, so their imports in `src/orm.config.ts`, sorted by
-path, are in the order of the changelogs. A database the application ran them
-on already is not changed by a regeneration of a migration.
+path, are in the order of the changelogs. A migration is written once: a regeneration keeps the file you have as it is,
+so a database the application ran it on already keeps its schema, and a change of your own to it is kept. A missing one
+is written again when the generation has its data, the creation of an entity no changelog followed; the one of an
+update, of a removal or of a creation a change followed is not, the generation warning of it: restore it, the
+application failing to start without it.
 
 Like the incremental changelogs of Liquibase, a regeneration keeps the migrations of an entity and generates the ones of
 its changes since, run after the others (their timestamp plus <%- nodejsMigrationTimestampOffset %>):
 `<changelogDate>-UpdatedEntity<Entity>.ts` adds the columns of the added fields and drops the ones of the removed fields,
 then `<changelogDate>-UpdatedEntityConstraints<Entity>.ts` adds and drops the join columns, their foreign keys and the join
 tables of the relationships, and `<changelogDate>-RemovedEntity<Entity>.ts` drops the join tables and the table of a removed
-entity, after the updates of the entities whose relationships referenced it. The changes are the changelogs JHipster
+entity, after the updates of the entities whose relationships referenced it. An entity created again after its removal
+has its table created after the migration dropping it, among the migrations of the changes, and the foreign keys and the
+join tables referencing it after its table. The changes are the changelogs JHipster
 records in the `objects` of `.yo-rc.json`, one for each change of the database schema of an entity: keep them with the
 migrations, the migrations of the application are the ones of its changelogs. A field changed (its type, its
-validations) and a table renamed are not migrated, a dropped column or table keeps none of its values, and a required
-field added to a table having rows needs a migration of your own giving them a value
-(`npm run typeorm:migration:generate`).
+validations) and a table renamed are not migrated, the generation warning of them, a dropped column or table keeps none
+of its values, the generation removing an entity warning of the tables its migration drops, and a required field added
+to a table having rows needs a migration of your own giving them a value (`npm run typeorm:migration:generate`).
 
 The application runs the migrations [src/orm.config.ts](src/orm.config.ts) lists: import the class of a migration of
 your own and add it to `migrations`, so the application runs it at startup, like the ones JHipster adds. The

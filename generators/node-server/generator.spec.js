@@ -9,6 +9,9 @@ import { compareModulePaths } from './support/index.js';
 const SUB_GENERATOR = 'node-server';
 const SUB_GENERATOR_NAMESPACE = `jhipster-nodejs:${SUB_GENERATOR}`;
 
+/** The warnings of the last generation. */
+const warnings = () => result.env.adapter.log.warn.mock.calls.map(call => call.arguments.join(' '));
+
 describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
   describe('run', () => {
     beforeAll(async function () {
@@ -1462,12 +1465,13 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       '20200101000200-AddedEntityPurchase.ts': 'AddedEntityPurchase1577836920000',
       '20200101000200-AddedEntityConstraintsPurchase.ts': 'AddedEntityConstraintsPurchase4577836920000',
     };
-    // The entities of the regeneration: a field added and two removed, relationships added and removed, a new entity.
+    // The entities of the regeneration: a field added, one changed and two removed, relationships added and removed, a new
+    // entity.
     const entities = [
       {
         ...previousEntities[0],
         fields: [
-          { fieldName: 'original', fieldType: 'String' },
+          { fieldName: 'original', fieldType: 'Integer' },
           { fieldName: 'status', fieldType: 'String', fieldValidateRules: ['maxlength'], fieldValidateRulesMaxlength: 20 },
         ],
       },
@@ -1594,6 +1598,46 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       expect(update.nodejsMigrations).toEqual([updatedMigration('UpdatedEntityCustomer').replace(/^.*\/(.*)\.ts$/, '$1')]);
     });
 
+    it('should warn of a change the migrations do not migrate, a field changed', () => {
+      expect(
+        warnings().filter(warning => warning.includes('The migrations of the entity Customer do not migrate the field original')),
+      ).toHaveLength(1);
+    });
+
+    describe('regenerated again with migrations missing', () => {
+      let updatedFileName;
+      let productMigration;
+
+      beforeAll(async function () {
+        updatedFileName = basename(updatedMigration('UpdatedEntityCustomer'), '.ts');
+        productMigration = result.fs.read(join(result.cwd, migrationsDir, '20200103000000-AddedEntityProduct.ts'));
+        // The regeneration runs on the files of the generation, in memory: the migrations deleted from them.
+        for (const fileName of [updatedFileName, '20200101000100-AddedEntityCustomer', '20200103000000-AddedEntityProduct']) {
+          result.fs.delete(join(result.cwd, migrationsDir, `${fileName}.ts`));
+        }
+        await result
+          .create(SUB_GENERATOR_NAMESPACE)
+          .withOptions({ ignoreNeedlesError: true })
+          .withJHipsterGenerators()
+          .withConfiguredBlueprint()
+          .run();
+      });
+
+      it('should write again the migration of the creation of an entity no changelog followed, from the entity', () => {
+        expect(result.fs.read(join(result.cwd, migrationsDir, '20200103000000-AddedEntityProduct.ts'))).toBe(productMigration);
+      });
+
+      it('should not write again the migrations of an update, nor of a creation an update followed, and warn of them', () => {
+        for (const fileName of [updatedFileName, '20200101000100-AddedEntityCustomer']) {
+          expect(result.fs.exists(join(result.cwd, migrationsDir, `${fileName}.ts`))).toBe(false);
+          expect(
+            warnings().filter(warning => warning.startsWith(`The migration server/src/migrations/${fileName}.ts of the changelog `)),
+          ).toHaveLength(1);
+        }
+        expect(warnings().filter(warning => warning.startsWith('The migration '))).toHaveLength(2);
+      });
+    });
+
     describe('from the configuration of the project only, without its migrations', () => {
       beforeAll(async function () {
         await helpers
@@ -1680,11 +1724,87 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       expect(timestampOf(migrationFile('RemovedEntityProduct'))).toBeGreaterThan(timestampOf(file));
     });
 
+    it('should warn that the migration of the removal deletes the data of the entity', () => {
+      expect(warnings()).toContain('The migration of the removal of the entity Product drops its table product, deleting their data.');
+    });
+
     it('should keep running the migrations of the removed entity, which created its table, and the one dropping it', () => {
       const ormConfig = result.fs.read(join(result.cwd, 'server/src/orm.config.ts'));
       expect(ormConfig).toContain("import { AddedEntityProduct1578009600000 } from './migrations/20200103000000-AddedEntityProduct.ts';");
       const fileName = basename(migrationFile('RemovedEntityProduct'), '.ts');
       expect(ormConfig).toContain(`import { ${classOf(migrationFile('RemovedEntityProduct'))} } from './migrations/${fileName}.ts';`);
+    });
+
+    describe('regenerated with the entity created again', () => {
+      // Created again, with a new entity and a relationship of Purchase referencing it, the update of Purchase recorded first.
+      const review = {
+        name: 'Review',
+        // A date before the removal of Product, its table run before the one of Product.
+        changelogDate: '20200101000300',
+        fields: [{ fieldName: 'stars', fieldType: 'Integer' }],
+        relationships: [
+          { relationshipName: 'product', otherEntityName: 'product', relationshipType: 'many-to-one', relationshipSide: 'left' },
+        ],
+      };
+      const recreatedEntities = [
+        { ...purchase, relationships: [purchase.relationships[1]] },
+        { ...product, changelogDate: undefined },
+        review,
+      ];
+
+      /** The migrations the application registers, the ones kept included, in the order TypeORM runs them, by their class. */
+      const runOrder = () =>
+        [
+          ...result.fs
+            .read(join(result.cwd, 'server/src/orm.config.ts'))
+            .matchAll(/^import \{ (\w+) \} from '\.\/migrations\/(\d{14}-\w+)\.ts';$/gm),
+        ]
+          .map(([, className, fileName]) => ({ className, fileName }))
+          .sort((a, b) => Number(a.className.slice(-13)) - Number(b.className.slice(-13)))
+          .map(({ fileName }) => fileName);
+      /** The last migration of a kind and an entity, by the date of its changelog. */
+      const lastMigrationFile = name =>
+        runOrder()
+          .filter(file => file.endsWith(`-${name}`))
+          .sort()
+          .at(-1);
+      const contentOf = fileName => result.fs.read(join(result.cwd, migrationsDir, `${fileName}.ts`));
+
+      beforeAll(async function () {
+        const yoRc = result.fs.readJSON(join(result.cwd, '.yo-rc.json'));
+        result.fs.writeJSON(join(result.cwd, '.yo-rc.json'), {
+          ...yoRc,
+          'generator-jhipster': { ...yoRc['generator-jhipster'], entities: recreatedEntities.map(entity => entity.name) },
+        });
+        await result
+          .create(SUB_GENERATOR_NAMESPACE)
+          .withFiles(Object.fromEntries(recreatedEntities.map(entity => [`.jhipster/${entity.name}.json`, JSON.stringify(entity)])))
+          .withOptions({ ignoreNeedlesError: true })
+          .withJHipsterGenerators()
+          .withConfiguredBlueprint()
+          .run();
+      });
+
+      it('should create its table again after the migration dropping it', () => {
+        const recreated = lastMigrationFile('AddedEntityProduct');
+        expect(recreated).not.toBe('20200103000000-AddedEntityProduct');
+        expect(contentOf(recreated)).toContain("await createTable(\n      queryRunner,\n      'product',");
+        const order = runOrder();
+        expect(order.indexOf(recreated)).toBeGreaterThan(order.indexOf(lastMigrationFile('RemovedEntityProduct')));
+      });
+
+      it('should run the foreign keys referencing it after its table, the ones of a new entity and of an update', () => {
+        const order = runOrder();
+        const recreated = order.indexOf(lastMigrationFile('AddedEntityProduct'));
+        const reviewConstraints = lastMigrationFile('AddedEntityConstraintsReview');
+        const purchaseConstraints = lastMigrationFile('UpdatedEntityConstraintsPurchase');
+        expect(contentOf(reviewConstraints)).toContain("referencedTableName: 'product'");
+        expect(contentOf(purchaseConstraints)).toContain("referencedTableName: 'product'");
+        expect(order.indexOf(reviewConstraints)).toBeGreaterThan(recreated);
+        expect(order.indexOf(purchaseConstraints)).toBeGreaterThan(recreated);
+        // The table of the new entity keeps the timing of a creation, at its date.
+        expect(order.indexOf(lastMigrationFile('AddedEntityReview'))).toBeLessThan(recreated);
+      });
     });
   });
 
@@ -1699,13 +1819,10 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         { relationshipName: 'customer', otherEntityName: 'customer', relationshipType: 'many-to-one', relationshipSide: 'left' },
       ],
     };
-
     beforeAll(async function () {
       await helpers
         .run(SUB_GENERATOR_NAMESPACE)
         .withJHipsterConfig({ skipClient: true }, [customer, order])
-        // A migration named by its timestamp, like up to 0.0.2 of the blueprint.
-        .withFiles({ [join(migrationsDir, '1577836860000-AddedEntityCustomer.ts')]: 'export class AddedEntityCustomer1577836860000 {}\n' })
         // The entity files on the disk, like a project generated before JHipster recorded its changelogs.
         .commitFiles()
         .withOptions({ ignoreNeedlesError: true })
@@ -1724,12 +1841,6 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         '20200101000200-AddedEntityOrder',
         '20200101000200-AddedEntityConstraintsOrder',
       ]);
-      const ormConfig = result.fs.read(join(result.cwd, 'server/src/orm.config.ts'));
-      expect(ormConfig).toContain("import { AddedEntityCustomer1577836860000 } from './migrations/20200101000100-AddedEntityCustomer.ts';");
-    });
-
-    it('should remove the file of a migration generated again named by its timestamp, like up to 0.0.2 of the blueprint', () => {
-      result.assertNoFile(join(migrationsDir, '1577836860000-AddedEntityCustomer.ts'));
     });
 
     it('should write the imports of orm.config.ts sorted by path, like the eslint transform of JHipster', () => {
@@ -1742,10 +1853,15 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     });
 
     describe('regenerated without a change', () => {
-      let previous;
+      // A migration changed by the developer, which the regeneration keeps.
+      const edited = '// Edited.\n';
+      let customerMigration;
 
       beforeAll(async function () {
-        previous = result.fs.read(join(result.cwd, migrationsDir, '20200101000200-AddedEntityConstraintsOrder.ts'));
+        // The regeneration runs on the files of the generation, in memory: a migration edited, one deleted.
+        result.fs.write(join(result.cwd, migrationsDir, '20200101000200-AddedEntityConstraintsOrder.ts'), edited);
+        customerMigration = result.fs.read(join(result.cwd, migrationsDir, '20200101000100-AddedEntityCustomer.ts'));
+        result.fs.delete(join(result.cwd, migrationsDir, '20200101000100-AddedEntityCustomer.ts'));
         await result
           .create(SUB_GENERATOR_NAMESPACE)
           .withOptions({ ignoreNeedlesError: true })
@@ -1754,15 +1870,20 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
           .run();
       });
 
-      it('should generate the migrations of the creations again, the same, and register them', () => {
-        // The ones named by the date of their changelog (the one named by its timestamp removed by the former generation).
-        expect(Object.keys(result.getSnapshot(`**/${migrationsDir}/20200101*-AddedEntity*.ts`))).toHaveLength(3);
-        expect(result.fs.read(join(result.cwd, migrationsDir, '20200101000200-AddedEntityConstraintsOrder.ts'))).toBe(previous);
-        expect(Object.keys(result.getSnapshot(`**/${migrationsDir}/*-UpdatedEntity*.ts`))).toEqual([]);
+      it('should not write the migrations of the changelogs again, which record them, and register them', () => {
+        expect(result.fs.read(join(result.cwd, migrationsDir, '20200101000200-AddedEntityConstraintsOrder.ts'))).toBe(edited);
         const ormConfig = result.fs.read(join(result.cwd, 'server/src/orm.config.ts'));
         expect(ormConfig).toContain(
           "import { AddedEntityConstraintsOrder4577836920000 } from './migrations/20200101000200-AddedEntityConstraintsOrder.ts';",
         );
+        expect(ormConfig).toContain(
+          "import { AddedEntityCustomer1577836860000 } from './migrations/20200101000100-AddedEntityCustomer.ts';",
+        );
+      });
+
+      it('should write again a missing migration of the creation of an entity no changelog followed', () => {
+        expect(result.fs.read(join(result.cwd, migrationsDir, '20200101000100-AddedEntityCustomer.ts'))).toBe(customerMigration);
+        expect(warnings().filter(warning => warning.startsWith('The migration '))).toEqual([]);
       });
     });
   });
