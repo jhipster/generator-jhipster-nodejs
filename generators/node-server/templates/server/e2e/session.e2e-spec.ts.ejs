@@ -135,7 +135,7 @@ describe('Session authentication', () => {
     expect(matches).toHaveBeenCalledWith(password, expect.any(String));
   });
 
-  it('logs out a user deactivated or removed at its next request, based on the JHipster reference application reads the user again', async () => {
+  it('logs out a user deactivated or removed at its next request, as the JHipster reference application reads the user again', async () => {
     await login({ username: 'session-user', password });
     await agent.get('/api/account').expect(200);
     const user = (await service.findByFields({ where: { login: 'session-user' } }))!;

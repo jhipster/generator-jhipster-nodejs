@@ -114,7 +114,7 @@ _%>
 <%_ const optionalField = fields.find(field => !field.id && !field.transient && !field.fieldValidationRequired && field.fieldName in created.values); _%>
 <%_ if (optionalField) { _%>
 
-  it('should clear the <%- optionalField.fieldName %> a PUT does not give, based on the JHipster reference application replacing the record', async () => {
+  it('should clear the <%- optionalField.fieldName %> a PUT does not give, as the JHipster reference application replaces the record', async () => {
     const server = app.getHttpServer();
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
     const { <%- optionalField.fieldName %>: _<%- optionalField.fieldName %>, ...withoutField } = stored;
