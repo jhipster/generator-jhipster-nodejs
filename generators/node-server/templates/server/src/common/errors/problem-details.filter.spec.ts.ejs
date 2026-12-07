@@ -86,7 +86,7 @@ describe('ProblemDetailsFilter', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it('answers a value its column refuses as an unexpected error, logged: the validation of the request refuses it', () => {
+  it('answers a text too long for its column as an unexpected error, logged: the validation of the request refuses it', () => {
     answer(Object.assign(new Error('value too long for type character varying(255)'), { code: '22001' }));
 
     expect(status).toBe(HttpStatus.INTERNAL_SERVER_ERROR);

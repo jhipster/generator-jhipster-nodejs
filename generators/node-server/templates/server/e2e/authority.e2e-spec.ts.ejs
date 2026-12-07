@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INestApplication } from '@nestjs/common';
+import { <%- databaseTypeSql ? 'Body, Controller, ' : '' %>INestApplication<%- databaseTypeSql ? ', Post' : '' %> } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from '<%- authenticationTypeSession ? './csrf-request.ts' : 'supertest' %>';
 <%_ if (databaseTypeSql) { _%>
@@ -11,15 +11,32 @@ import { AppModule } from '../src/app.module.ts';
 import { RequestAuthenticator } from '../src/auth/request-authenticator.ts';
 import { RolesGuard } from '../src/auth/guards/roles.guard.ts';
 <%_ if (databaseTypeSql) { _%>
+import { Authority } from '../src/users/authority.entity.ts';
 import { <%- user.persistClass %> } from '../src/users/user.entity.ts';
 <%_ } _%>
 
+<%_ if (databaseTypeSql) { _%>
+/** Stores a body as it is, without its validation: what the database refuses is answered by the filter of the errors. */
+@Controller('api/e2e/authorities')
+class UnvalidatedAuthorityController {
+  constructor(private readonly dataSource: DataSource) {}
+
+  @Post()
+  async store(@Body() body: Record<string, unknown>): Promise<void> {
+    await this.dataSource.getRepository(Authority).insert(body);
+  }
+}
+
+<%_ } _%>
 describe('Authority Controller', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
+<%_ if (databaseTypeSql) { _%>
+      controllers: [UnvalidatedAuthorityController],
+<%_ } _%>
     })
       .overrideProvider(RequestAuthenticator)
       // An administrator.
@@ -69,6 +86,19 @@ describe('Authority Controller', () => {
 
     await users.remove(user);
     await request(app.getHttpServer()).delete('/api/authorities/ROLE_E2E_USED').expect(204);
+  });
+
+  it('should answer a required value the database refuses, its validation missed, as a validation error of its field', async () => {
+    const problem = (await request(app.getHttpServer()).post('/api/e2e/authorities').send({}).expect(400)).body;
+    expect(problem).toMatchObject({
+      message: 'error.validation',
+      fieldErrors: [{ objectName: 'authority', field: 'name', message: expect.any(String), code: 'NotNull' }],
+    });
+  });
+
+  it('should answer a duplicate the database refuses, its check missed, as a conflict', async () => {
+    const problem = (await request(app.getHttpServer()).post('/api/e2e/authorities').send({ name: 'ROLE_ADMIN' }).expect(409)).body;
+    expect(problem).toMatchObject({ title: 'Conflict', message: 'error.dataIntegrityViolation' });
   });
 <%_ } _%>
 });

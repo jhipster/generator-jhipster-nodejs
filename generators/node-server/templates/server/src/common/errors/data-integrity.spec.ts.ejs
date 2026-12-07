@@ -6,8 +6,8 @@ import { integrityViolationException, integrityViolationOf } from './data-integr
 import { ProblemException } from './problem.exception.ts';
 
 /** A query error of TypeORM, with the error of its driver. */
-const queryFailed = (driverError: Record<string, unknown>): QueryFailedError =>
-  new QueryFailedError('query', [], Object.assign(new Error('driver error'), driverError));
+const queryFailed = (driverError: Record<string, unknown>, query = 'query'): QueryFailedError =>
+  new QueryFailedError(query, [], Object.assign(new Error('driver error'), driverError));
 
 /** The entities of a database with a book table, its title column the one of the title property. */
 const dataSource = {
@@ -23,6 +23,12 @@ describe('integrityViolationOf', () => {
     expect(integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_PRIMARYKEY' }))).toEqual({ kind: 'unique' });
     expect(integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_FOREIGNKEY' }))).toEqual({ kind: 'foreignKey' });
     expect(integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_CHECK' }))).toEqual({ kind: 'other' });
+    // A foreign key of the RESTRICT action fails as a trigger does, a trigger of the application as a constraint not told.
+    expect(
+      integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_TRIGGER', message: 'FOREIGN KEY constraint failed' })),
+    ).toEqual({ kind: 'foreignKey' });
+    expect(integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_TRIGGER', message: 'not allowed' }))).toEqual({ kind: 'other' });
+    expect(integrityViolationOf(queryFailed({ code: '23001' }))).toEqual({ kind: 'referenced' });
     expect(integrityViolationOf(queryFailed({ code: '23505' }))).toEqual({ kind: 'unique' });
     expect(integrityViolationOf(queryFailed({ code: '23503' }))).toEqual({ kind: 'foreignKey' });
     expect(integrityViolationOf(queryFailed({ code: '23514' }))).toEqual({ kind: 'other' });
@@ -37,10 +43,32 @@ describe('integrityViolationOf', () => {
     expect(
       integrityViolationOf(queryFailed({ code: 'EREQUEST', number: 547, message: 'The INSERT statement conflicted with the FOREIGN KEY constraint "FK_1".' })),
     ).toEqual({ kind: 'reference' });
+    // A message of SQL Server in another language: a foreign key of a side not told, a check apart.
+    expect(integrityViolationOf(queryFailed({ code: 'EREQUEST', number: 547, message: 'Die DELETE-Anweisung steht in Konflikt' }))).toEqual({
+      kind: 'foreignKey',
+    });
+    expect(
+      integrityViolationOf(queryFailed({ code: 'EREQUEST', number: 547, message: 'The INSERT statement conflicted with the CHECK constraint "CK_1".' })),
+    ).toEqual({ kind: 'other' });
     expect(integrityViolationOf(queryFailed({ errorNum: 1 }))).toEqual({ kind: 'unique' });
     expect(integrityViolationOf(queryFailed({ errorNum: 2291 }))).toEqual({ kind: 'reference' });
     expect(integrityViolationOf(queryFailed({ errorNum: 2292 }))).toEqual({ kind: 'referenced' });
     expect(integrityViolationOf(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }))).toEqual({ kind: 'unique' });
+  });
+
+  it('reads a value of the request the database does not store, out of the range of its column or not of its type', () => {
+    for (const driverError of [
+      { code: '22003' },
+      { code: '22007' },
+      { code: '22008' },
+      { code: '22P02' },
+      { code: 'ER_WARN_DATA_OUT_OF_RANGE', errno: 1264 },
+      { code: 'ER_TRUNCATED_WRONG_VALUE', errno: 1292 },
+      { code: 'EREQUEST', number: 8115 },
+      { errorNum: 1438 },
+    ]) {
+      expect(integrityViolationOf(queryFailed(driverError))).toEqual({ kind: 'other' });
+    }
   });
 
   it('reads the table and the column of a required value left empty', () => {
@@ -49,11 +77,11 @@ describe('integrityViolationOf', () => {
     expect(
       integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_NOTNULL', message: 'NOT NULL constraint failed: book.title' })),
     ).toEqual(violation);
-    expect(integrityViolationOf(queryFailed({ code: 'ER_BAD_NULL_ERROR', errno: 1048, message: "Column 'title' cannot be null" }))).toEqual({
-      kind: 'notNull',
-      table: undefined,
-      column: 'title',
-    });
+    // MySQL and MariaDB tell the column alone: the table is the one of the statement.
+    const mysql = { code: 'ER_BAD_NULL_ERROR', errno: 1048, message: "Column 'title' cannot be null" };
+    expect(integrityViolationOf(queryFailed(mysql, 'INSERT INTO `book`(`id`, `title`) VALUES (DEFAULT, ?)'))).toEqual(violation);
+    expect(integrityViolationOf(queryFailed(mysql, 'UPDATE `app`.`book` SET `title` = ? WHERE `id` IN (?)'))).toEqual(violation);
+    expect(integrityViolationOf(queryFailed(mysql, 'CALL store_book(?)'))).toEqual({ kind: 'notNull', table: undefined, column: 'title' });
     expect(
       integrityViolationOf(
         queryFailed({ code: 'EREQUEST', number: 515, message: "Cannot insert the value NULL into column 'title', table 'app.dbo.book'; column does not allow nulls." }),
@@ -65,9 +93,10 @@ describe('integrityViolationOf', () => {
       column: 'TITLE',
     });
     expect(integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_NOTNULL', message: 'constraint failed' }))).toEqual({ kind: 'notNull' });
+    expect(integrityViolationOf(queryFailed({ code: 'toString' }))).toBeUndefined();
   });
 
-  it('leaves the other errors of the database to an unexpected error, a value its column refuses too', () => {
+  it('leaves the other errors of the database to an unexpected error, a text too long for its column too', () => {
     expect(integrityViolationOf(queryFailed({ code: 'SQLITE_BUSY' }))).toBeUndefined();
     expect(integrityViolationOf(queryFailed({ code: '42P01' }))).toBeUndefined();
     expect(integrityViolationOf(queryFailed({ code: '22001' }))).toBeUndefined();

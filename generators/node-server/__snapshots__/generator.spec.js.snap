@@ -300,6 +300,7 @@ export class BookDTO {
 
             @IsOptional()
     @Matches("^(?:^\\\\d{3}-[0-9]{6}$)$")
+    @MaxLength(255)
             @ApiProperty({ description: "isbn field", required: false })
         isbn?: string;
 
@@ -326,6 +327,7 @@ export class BookDTO {
         cover!: string;
 
             @IsNotEmpty()
+    @MaxLength(255)
             @ApiProperty({ description: "coverContentType field" })
         coverContentType!: string;
 
