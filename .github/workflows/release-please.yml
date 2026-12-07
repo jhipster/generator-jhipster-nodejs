@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+  # Publishes the version of main to npm again, when the publication of its release failed.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -55,7 +57,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     needs: release-please
-    if: ${{ needs.release-please.outputs.releases_created == 'true' }}
+    if: ${{ needs.release-please.outputs.releases_created == 'true' || github.event_name == 'workflow_dispatch' }}
     permissions:
       contents: read
       id-token: write # Required for npm provenance
@@ -68,4 +70,8 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - name: Publish with provenance
-        run: npm publish --provenance --access public
+        # npm refuses a prerelease without a tag: 5.0.0-beta.0 is published as beta, a release as latest.
+        run: |
+          TAG=$(node -p "const { version } = require('./package.json'); version.includes('-') ? (/-([A-Za-z]+)/.exec(version)?.[1] ?? 'next') : 'latest'")
+          echo "Publishing with the tag $TAG"
+          npm publish --provenance --access public --tag "$TAG"
