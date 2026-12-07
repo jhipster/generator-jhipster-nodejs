@@ -7,7 +7,7 @@ export type OidcUser = <%- userLoginVmClass %> & { idToken?: string };
 export const CLAIMS_NAMESPACE = 'https://www.jhipster.tech/';
 
 /**
- * The authorities of an OIDC user, from the claims of its token, as JHipster's Spring Boot application reads them:
+ * The authorities of an OIDC user, from the claims of its token, as the JHipster reference application reads them:
  * the "groups" claim, else "roles", else the namespaced "roles", keeping the ROLE_ ones.
  */
 export function extractAuthoritiesFromClaims(claims: Record<string, unknown>): string[] {
@@ -16,9 +16,9 @@ export function extractAuthoritiesFromClaims(claims: Record<string, unknown>): s
 }
 
 /**
- * The user of the claims of an OIDC token (the ID token over the access token at the login, the access token of a bearer
- * request), like the OIDC user of JHipster Spring Boot: the login of preferred_username (else sub) and the mail in lower
- * case, the names, the language and the authorities.
+ * The user of the claims of an OIDC token (the ID token over the access token at the login, the access token of a
+ * bearer request), based on the OIDC user of the JHipster reference application: the login of preferred_username (else sub)
+ * and the mail in lower case, the names, the language and the authorities.
  */
 export function oidcUserOfClaims(claims: Record<string, unknown>): <%- userLoginVmClass %> {
   const login = String(claims.preferred_username ?? claims.sub).toLowerCase();

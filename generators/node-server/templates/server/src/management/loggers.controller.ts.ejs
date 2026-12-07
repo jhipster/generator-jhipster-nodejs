@@ -11,8 +11,9 @@ export interface Loggers {
 }
 
 /**
- * The loggers endpoint of Spring Boot Actuator, the logs page of the JHipster clients reads and changes: the level of
- * each logger, changed while the application runs. For the administrators, like the management endpoints of JHipster.
+ * The loggers endpoint of the JHipster reference application, the logs page of the JHipster clients reads and changes:
+ * the level of each logger, changed while the application runs. For the administrators, like the management endpoints
+ * of JHipster.
  */
 @ApiExcludeController()
 @Controller('management/loggers')
@@ -36,7 +37,7 @@ export class LoggersController {
   @HttpCode(204)
   setLevel(@Param('name') name: string, @JsonBody() { configuredLevel }: { configuredLevel?: string | null }): void {
     if (configuredLevel !== null && configuredLevel !== undefined && !isLevel(configuredLevel)) {
-      // The detail of the Actuator of JHipster Spring Boot, which does not tell the levels.
+      // The detail of the JHipster reference application, which does not tell the levels.
       throw new BadRequestException('Parameter mapping failure');
     }
     loggerLevels.setLevel(name, configuredLevel ? (configuredLevel.toUpperCase() as Level) : null);

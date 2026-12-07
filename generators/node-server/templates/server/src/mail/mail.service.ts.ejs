@@ -17,7 +17,7 @@ const LANGUAGE_TAG = /^[a-zA-Z0-9-]+$/;
 
 const i18nFolder = path.join(import.meta.dirname, '../i18n');
 
-/** The messages of a .properties file, like the ones of the MessageSource of Spring. */
+/** The messages of a .properties file, based on the ones of the JHipster reference application. */
 export function parseProperties(content: string): Record<string, string> {
   const messages: Record<string, string> = {};
   for (const line of content.split(/\r?\n/)) {
@@ -53,9 +53,9 @@ const definedValues = <T extends object>(values: T): Partial<T> =>
  * gives the same settings back, and replaced, the previous one closed, when it gives new ones.
 <%_ if (generateUserManagement) { _%>
  *
- * The account mails, like the MailService of JHipster Spring Boot: the activation mail of a registered user, the creation
- * mail of a user created by an administrator and the password reset mail, in the language of the user (its langKey). Like
- * the @Async methods of Spring, an account mail is sent without failing the request: a mail that could not be sent is
+ * The account mails, based on the JHipster reference application: the activation mail of a registered user, the creation
+ * mail of a user created by an administrator and the password reset mail, in the language of the user (its langKey).
+ * Like the reference application, an account mail is sent without failing the request: a mail that could not be sent is
  * logged, with its reason.
 <%_ } _%>
  */
@@ -149,7 +149,7 @@ export class MailService {
   }
 
   /**
-   * The mail of a template of templates/mail, like the sendEmailFromTemplate of JHipster Spring Boot: rendered with the
+   * The mail of a template of templates/mail, based on the JHipster reference application: rendered with the
    * user, the base URL of the client and the messages of the language of the user (the message helper of the templates).
    */
   async sendEmailFromTemplate(user: <%- user.dtoClass %>, template: string, titleKey: string): Promise<void> {

@@ -2,7 +2,7 @@ import type { ValueTransformer } from 'typeorm';
 
 /**
  * The transformers of the columns whose values the database drivers do not give as the API exchanges them, the values
- * of the JSON of JHipster Spring Boot.
+ * of the JSON of the JHipster reference application.
  */
 
 /** A bigint or a decimal, which the PostgreSQL and MySQL drivers give as a string: a number, like the clients read it. */
@@ -60,7 +60,7 @@ export function formatDuration(nanos: bigint): string {
   return `${text}S`;
 }
 
-/** A duration, an ISO-8601 text in the API and its nanoseconds in a bigint column, like JHipster Spring Boot. */
+/** A duration, an ISO-8601 text in the API and its nanoseconds in a bigint column, based on the JHipster reference application. */
 export const durationTransformer: ValueTransformer = {
   to: (value: string | null | undefined) => (value === null || value === undefined ? value : parseDuration(value).toString()),
   from: (value: string | number | bigint | null) => (value === null || value === undefined ? value : formatDuration(BigInt(value))),

@@ -20,8 +20,9 @@ eureka:
       defaultZone: http://admin:${jhipster.registry.password}@localhost:8761/eureka/
 
 <%_ } _%>
-# The level of the loggers, like Spring Boot: ROOT for the loggers without a level of their own, a logger by the
-# context of its Nest logger (like AuthService: DEBUG). The logs page of the client changes them while it runs.
+# The level of the loggers, based on the JHipster reference application: ROOT for the loggers without a level of their own,
+# a logger by the context of its Nest logger (like AuthService: DEBUG). The logs page of the client changes them while
+# it runs.
 logging:
   level:
     ROOT: WARN
@@ -41,7 +42,7 @@ database:
 <%_ if (databaseTypeSql) { _%>
   type: better-sqlite3
   name: ':memory:'
-  # The schema of the migrations, like the Liquibase changelogs of the tests of JHipster Spring Boot.
+  # The schema of the migrations, based on the tests of the JHipster reference application.
   synchronize: false
 <%_ } else { _%>
   type: mongodb

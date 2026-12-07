@@ -37,12 +37,12 @@ describe('Authority Controller', () => {
     await app?.close();
   });
 
-  it('/GET the authorities the user management assigns, like JHipster Spring Boot', async () => {
+  it('/GET the authorities the user management assigns, based on the JHipster reference application', async () => {
     const authorities = (await request(app.getHttpServer()).get('/api/authorities').expect(200)).body;
     expect(authorities).toEqual(expect.arrayContaining([{ name: 'ROLE_ADMIN' }, { name: 'ROLE_USER' }]));
   });
 
-  it('/POST, /GET and /DELETE an authority, like JHipster Spring Boot', async () => {
+  it('/POST, /GET and /DELETE an authority, based on the JHipster reference application', async () => {
     const created = await request(app.getHttpServer()).post('/api/authorities').send({ name: 'ROLE_E2E' }).expect(201);
     expect(created.body).toEqual({ name: 'ROLE_E2E' });
     expect(created.headers.location).toBe('/api/authorities/ROLE_E2E');
@@ -56,7 +56,7 @@ describe('Authority Controller', () => {
   });
 <%_ if (databaseTypeSql) { _%>
 
-  it('should keep an authority a user has, the foreign key answered like JHipster Spring Boot', async () => {
+  it('should keep an authority a user has, the foreign key answered based on the JHipster reference application', async () => {
     await request(app.getHttpServer()).post('/api/authorities').send({ name: 'ROLE_E2E_USED' }).expect(201);
     const users = app.get(DataSource).getRepository(<%- user.persistClass %>);
     const user = await users.save(

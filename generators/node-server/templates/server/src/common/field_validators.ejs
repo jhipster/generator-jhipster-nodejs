@@ -66,7 +66,7 @@
     }
     validators.push(...field.nodejsTypeValidators);
     if (field.fieldIsEnum) {
-    // Like the JSON deserialization of JHipster Spring Boot, a value out of the enum is a bad request (400), not a database error.
+    // Based on the JHipster reference application, a value out of the enum is a bad request (400), not a database error.
       validators.push(`@IsEnum(${field.fieldType})`);
     }
     if (validators.length > 0) {

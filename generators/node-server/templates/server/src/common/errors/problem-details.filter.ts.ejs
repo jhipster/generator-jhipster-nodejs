@@ -12,12 +12,13 @@ import { BadRequestAlertException, ProblemException } from './problem.exception.
 import { routeMethods } from './route-methods.ts';
 
 /**
- * Answers the errors as the problem details (RFC 9457, application/problem+json) of JHipster Spring Boot, which the
- * JHipster clients read: the type of the problem, the translation key of the error (message), the path of the request
- * (path, and instance, the member of the RFC) and the errors of the fields. The title is the text of the status, the
- * validation and the account apart, like the one of JHipster Spring Boot. An unexpected error is logged, and answered
- * without its message; a violation of the integrity of the database is a bad request. A path whose routes are of
- * other methods answers 405 with the Allow header (RFC 9110), and its OPTIONS the methods alone, like JHipster Spring Boot.
+ * Answers the errors as the problem details (RFC 9457, application/problem+json) of the JHipster reference application,
+ * which the JHipster clients read: the type of the problem, the translation key of the error (message), the path of the
+ * request (path, and instance, the member of the RFC) and the errors of the fields. The title is the text of the
+ * status, the validation and the account apart, like the one of the reference application. An unexpected error is
+ * logged, and answered without its message; a violation of the integrity of the database is a bad request. A path whose
+ * routes are of other methods answers 405 with the Allow header (RFC 9110), and its OPTIONS the methods alone, like the
+ * reference application.
  */
 @Catch()
 @Injectable()
@@ -56,7 +57,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return;
     }
     if (exception instanceof BadRequestAlertException) {
-      // Like the ExceptionTranslator of JHipster Spring Boot, the alert headers the JHipster clients read first.
+      // Based on the JHipster reference application, the alert headers the JHipster clients read first.
       this.headerUtil.addFailureAlertHeaders(response, exception.entityName, exception.errorKey);
     }
     response
@@ -66,7 +67,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         type: DEFAULT_TYPE,
         title: STATUS_CODES[status],
         status,
-        // An error not anticipated, like JHipster Spring Boot in production: its message stays in the log.
+        // An error not anticipated, based on the JHipster reference application in production: its message stays in the
+        // log.
         detail: exception instanceof HttpException ? detailOf(exception, request) : UNEXPECTED_DETAIL,
         instance: path,
         message: `error.http.${status}`,
@@ -78,14 +80,15 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
 /**
  * The message of an HttpException of Nest: the string it was created with, or the message of its response body. A path
- * without route answers its status text, like JHipster Spring Boot, instead of the message of the router.
+ * without route answers its status text, based on the JHipster reference application, instead of the message of the router.
  */
 const detailOf = (exception: HttpException, request: Request): string | undefined => {
   if (exception instanceof ProblemException) {
     return exception.problem.detail;
   }
   if (exception.cause instanceof SyntaxError) {
-    // Malformed JSON, which the body parser of Express refuses: like JHipster Spring Boot, without the message of the parser.
+    // Malformed JSON, which the body parser of Express refuses: based on the JHipster reference application, without the
+    // message of the parser.
     return 'Failed to read request';
   }
   if (isWithoutRoute(exception, request)) {

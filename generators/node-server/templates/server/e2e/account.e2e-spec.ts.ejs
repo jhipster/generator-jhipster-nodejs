@@ -81,7 +81,7 @@ describe('Account', () => {
 
 <%_ } _%>
     it('/GET authenticate', async () => {
-        // Like JHipster Spring Boot, nothing in the answer.
+        // Based on the JHipster reference application, nothing in the answer.
         await request(app.getHttpServer())
             .get('/api/authenticate')
             .expect(204);
@@ -106,7 +106,7 @@ describe('Account', () => {
             lastName: 'updateLastName',
             ...testUserAuthenticated,
         };
-        // Like JHipster Spring Boot, nothing in the answer.
+        // Based on the JHipster reference application, nothing in the answer.
         const { text } = await request(app.getHttpServer())
             .post('/api/account')
             .send(savedTestUser)
@@ -145,7 +145,7 @@ describe('Account', () => {
         });
     });
 
-    it('/POST account update settings keeps the mail in lower case, like JHipster Spring Boot', async () => {
+    it('/POST account update settings keeps the mail in lower case, based on the JHipster reference application', async () => {
         await request(app.getHttpServer())
             .post('/api/account')
             .send({ ...testUserAuthenticated, email: 'UserLogged@LocalHost.it' })
@@ -168,7 +168,7 @@ describe('Account', () => {
         await service.delete(otherUser);
     });
 
-    it('/POST change password with a too short new password is an invalid password problem, like JHipster Spring Boot', async () => {
+    it('/POST change password with a too short new password is an invalid password problem, based on the JHipster reference application', async () => {
         const problem = (
             await request(app.getHttpServer())
                 .post('/api/account/change-password')
@@ -176,7 +176,7 @@ describe('Account', () => {
                 .expect(400)
         ).body;
 
-        // Without detail, like JHipster Spring Boot: the one of a wrong current password only.
+        // Without detail, based on the JHipster reference application: the one of a wrong current password only.
         expect(problem).toMatchObject({ type: 'https://www.jhipster.tech/problem/invalid-password', message: 'error.http.400' });
         expect(problem.detail).toBeUndefined();
         const { body: empty } = await request(app.getHttpServer()).post('/api/account/change-password').send({}).expect(400);
@@ -184,7 +184,7 @@ describe('Account', () => {
         expect(empty.fieldErrors).toBeUndefined();
     });
 
-    it('/POST change password with a new password of more than 72 bytes is an invalid password problem, like JHipster Spring Boot', async () => {
+    it('/POST change password with a new password of more than 72 bytes is an invalid password problem, based on the JHipster reference application', async () => {
         // 37 characters of two bytes each.
         for (const newPassword of ['p'.repeat(73), 'é'.repeat(37)]) {
             const { body } = await request(app.getHttpServer())
@@ -243,7 +243,7 @@ describe('Account', () => {
 
         const { resetKey, createdBy, lastModifiedBy } = (await service.findByFields({ where: { login: testUserAuthenticated.login } }))!;
         expect(resetKey).toBeTruthy();
-        // Like JHipster Spring Boot, system modifies the user, its creator kept.
+        // Based on the JHipster reference application, system modifies the user, its creator kept.
         expect({ createdBy, lastModifiedBy }).toEqual({ createdBy: testUserAuthenticated.login, lastModifiedBy: 'system' });
         expect(sendPasswordResetMail).toHaveBeenCalledWith(expect.objectContaining({ login: testUserAuthenticated.login, resetKey }));
 
@@ -278,7 +278,7 @@ describe('Account', () => {
         expect(problem).toMatchObject({ title: 'Account resource request invalid', status: 400 });
     });
 
-    it('/POST reset password finish with a too short or too long password is an invalid password problem, like JHipster Spring Boot', async () => {
+    it('/POST reset password finish with a too short or too long password is an invalid password problem, based on the JHipster reference application', async () => {
         for (const newPassword of ['a', 'p'.repeat(73)]) {
             const { body: invalid } = await request(app.getHttpServer())
                 .post('/api/account/reset-password/finish')

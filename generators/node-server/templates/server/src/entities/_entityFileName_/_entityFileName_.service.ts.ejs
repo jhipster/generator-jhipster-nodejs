@@ -19,8 +19,8 @@ import { referenceById } from '../../common/reference-by-id.ts';
 _%>
 <%_ if (relationships.length > 0) { _%>
 /**
- * The entity to store: like JHipster Spring Boot, the relationships do not cascade, the related records are
- * referenced by their id and the inverse sides are not written.
+ * The entity to store: based on the JHipster reference application, the relationships do not cascade, the related records
+ * are referenced by their id and the inverse sides are not written.
  */
 const toStored = (entity: <%- entityClass %>): <%- entityClass %> => {
   <%_ for (const relationship of relationships) { _%>
@@ -52,7 +52,8 @@ export class <%- entityClass %>Service {
 
       async findById(id: <%- pkType %>): Promise<<%- dtoClass %> | undefined> {
 <%_ if (databaseTypeMongodb) { _%>
-        // An id that is not an ObjectId is the one of no document, like an unknown id of JHipster Spring Boot.
+        // An id that is not an ObjectId is the one of no document, like an unknown id of the JHipster reference
+        // application.
         if (!ObjectId.isValid(id)) {
           return undefined;
         }
@@ -85,7 +86,7 @@ export class <%- entityClass %>Service {
       }
 
 <%_ for (const relationship of nodejsMappedByRelationships.filter(relationship => relationship.relationshipOneToOne)) { _%>
-      /** The records without <%- relationship.relationshipName %>, like the findAllWhere<%- relationship.relationshipNameCapitalized %>IsNull of JHipster Spring Boot. */
+      /** The records without <%- relationship.relationshipName %>, based on the JHipster reference application. */
       async findAllWhere<%- relationship.relationshipNameCapitalized %>IsNull(): Promise<<%- dtoClass %>[]> {
         const results = await this.<%- entityInstance %>Repository.find({ relations: { <%- relationship.propertyName %>: true } });
         return results.filter(<%- entityInstance %> => !<%- entityInstance %>.<%- relationship.propertyName %>).map(<%- entityInstance %> => <%- entityClass %>Mapper.fromEntityToDTO(<%- entityInstance %>));
@@ -126,7 +127,8 @@ export class <%- entityClass %>Service {
 <%_ } _%>
 <%_ if (databaseTypeSql && nodejsJoinTableProperties) { _%>
         await this.<%- entityInstance %>Repository.manager.transaction(async manager => {
-          // Like Hibernate, the rows of the join tables this entity owns go with it, the ones of the other side stay.
+          // Based on the JHipster reference application, the rows of the join tables this entity owns go with it, the ones
+          // of the other side stay.
           for (const property of [<%- nodejsJoinTableProperties %>]) {
             const relation = manager.createQueryBuilder().relation(<%- entityClass %>, property).of(id);
             await relation.remove(await relation.loadMany());

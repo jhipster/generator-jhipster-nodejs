@@ -18,7 +18,7 @@ export function setupSwagger(app: INestApplication): void {
     .addBearerAuth()
 <%_ } _%>
     .build();
-  // Served by ApiDocsController at /v3/api-docs, the path of springdoc, for the administrators.
+  // Served by ApiDocsController at /v3/api-docs, the path of the JHipster reference application, for the administrators.
   app.get(ApiDocsService).document = SwaggerModule.createDocument(app, options);
   logger.log('Added the API documentation on /v3/api-docs');
 

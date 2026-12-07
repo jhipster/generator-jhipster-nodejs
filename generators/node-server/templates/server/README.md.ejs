@@ -99,10 +99,10 @@ Like every property, an environment variable overrides them: `DATABASE_HOST`, `D
 
 ### Configuration from environment variables
 
-Like in a Spring Boot application, an environment variable overrides a property of the `src/config/application*.yml`
-files: its name is the property in upper case, with the dots as underscores and the dashes removed (or as
-underscores). For example, `JHIPSTER_MAIL_BASEURL` sets `jhipster.mail.base-url`. Secrets, like the JWT secret, can
-be kept out of the configuration files this way in production.
+Based on the JHipster reference application, an environment variable overrides a property of the
+`src/config/application*.yml` files: its name is the property in upper case, with the dots as underscores and the dashes
+removed (or as underscores). For example, `JHIPSTER_MAIL_BASEURL` sets `jhipster.mail.base-url`. Secrets, like the JWT
+secret, can be kept out of the configuration files this way in production.
 
 ### Migration data and schema
 
@@ -111,7 +111,7 @@ there are under [src/migrations/](src/migrations/) the scripts to create the dat
 The application runs the ones not run yet at startup, in the order of the timestamp of their name.
 <%_ if (databaseTypeSql) { _%>
 
-Like the Liquibase changelogs of JHipster Spring Boot, JHipster generates the migrations of the schema: `CreateTables`
+Based on the JHipster reference application, JHipster generates the migrations of the schema: `CreateTables`
 creates the tables of the users and of the authorities, then each entity has the migration adding its table
 (`<changelogDate>-AddedEntity<Entity>.json`, its name ending with the timestamp of its `changelogDate`) and, when it has
 relationships, the one adding its foreign keys and its join tables (`<changelogDate>-AddedEntityConstraints<Entity>.json`,
@@ -223,14 +223,14 @@ An optional `.env` file, ignored by git, holds local settings, like secrets: the
 
 ### Profiles
 
-Like `spring.profiles.active` in a Spring Boot application, **BACKEND_ENV** is a comma separated list of profiles, for
+Based on the profiles of the JHipster reference application, **BACKEND_ENV** is a comma separated list of profiles, for
 example `prod,api-docs`. Each profile loads its `application-{profile}.yml` file of the [config folder](src/config), when
 there is one, in the order of the list (the last one wins), and the profiles of its group (`profiles.group` of
 [application.yml](src/config/application.yml)): `dev` activates `secret-samples` and `api-docs`, `test` activates
 `secret-samples`. The standard profiles are:
 
 - `dev`, `prod` and `test`: the database and the settings of each environment;
-- `api-docs`: the OpenAPI document of the API at `/v3/api-docs`, for the administrators like JHipster Spring Boot<%- skipClient ? '' : ', read by the API page of the client' %>;
+- `api-docs`: the OpenAPI document of the API at `/v3/api-docs`, for the administrators based on the JHipster reference application<%- skipClient ? '' : ', read by the API page of the client' %>;
 - `secret-samples`: samples of the secrets (<%- ({ oauth2: authenticationUsesCsrf && generateAuthenticationApi ? 'the session secret and the OAuth2 client' : 'the OAuth2 client', session: 'the session secret' })[authenticationType] ?? 'the JWT secret' %><%- databaseTypeSql ? ', the username and the password of the database' : '' %>) for development and CI, in
   [application-secret-samples.yml](src/config/application-secret-samples.yml). In production, set them with environment
   variables instead, like `<%- ({ oauth2: 'JHIPSTER_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_CLIENTSECRET', session: 'JHIPSTER_SECURITY_SESSION_SECRET' })[authenticationType] ?? 'JHIPSTER_SECURITY_AUTHENTICATION_JWT_BASE64SECRET' %>`;

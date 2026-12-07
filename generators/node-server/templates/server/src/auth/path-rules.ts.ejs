@@ -4,7 +4,7 @@ export type PathAccess = 'permitAll' | 'authenticated' | 'admin';
 export interface PathRule {
   /** The methods of the rule, all of them when not given. */
   methods?: string[];
-  /** The path pattern of Spring Security. */
+  /** The path pattern, based on the ones of the JHipster reference application. */
   pattern: string;
   access: PathAccess;
 }
@@ -13,9 +13,9 @@ export interface PathRule {
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * The paths of a path pattern of Spring (PathPattern), case insensitive like the routes of Express: `**` as the last
- * segment any number of segments, none included, `*` any characters of a segment. A trailing slash is allowed, as Express
- * routes a path with one to the route without it.
+ * The paths of a path pattern based on the ones of the JHipster reference application, case insensitive like the routes of
+ * Express: `**` as the last segment any number of segments, none included, `*` any characters of a segment. A trailing
+ * slash is allowed, as Express routes a path with one to the route without it.
  */
 export function pathPatternRegExp(pattern: string): RegExp {
   const segments = pattern.split('/').slice(1);
@@ -27,7 +27,7 @@ export function pathPatternRegExp(pattern: string): RegExp {
 }
 
 /**
- * The access rules of the paths, like the SecurityConfiguration of JHipster Spring Boot: in their order, the first one
+ * The access rules of the paths, based on the JHipster reference application: in their order, the first one
  * matching a request decides. A route a guard protects has its rule here too, the guard checking it again.
  */
 export const PATH_RULES: PathRule[] = [
@@ -55,12 +55,12 @@ export function isRejectedUrl(url: string): boolean {
   return /[\\#]/.test(url) || /["<>^`{|}]/.test(path) || /%(?:2f|00)/i.test(path);
 }
 
-/** The methods the firewall of Spring Security lets pass (StrictHttpFirewall): TRACE and the others are refused. */
+/** The methods the firewall of the JHipster reference application lets pass: TRACE and the others are refused. */
 const FIREWALL_METHODS = ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'PUT'];
 
 /**
- * A request the firewall of Spring Security refuses (StrictHttpFirewall), which JHipster Spring Boot answers as a request
- * of no user: another method, a path that is not normalized (a double slash), with a semicolon or an encoded percent.
+ * A request the firewall of the JHipster reference application refuses, which it answers as a request of no user:
+ * another method, a path that is not normalized (a double slash), with a semicolon or an encoded percent.
  */
 export function isFirewallRejected(method: string, url: string): boolean {
   const path = requestPath(url);

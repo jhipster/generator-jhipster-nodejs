@@ -25,7 +25,7 @@ export class <%- user.persistClass %> extends AbstractAuditingEntity {
   firstName?: string;
   @Column({ nullable: true })
   lastName?: string;
-  // Unique, like the ux_user_email constraint of JHipster Spring Boot.
+  // Unique, based on the ux_user_email constraint of the JHipster reference application.
   @Column({ unique: true })
   email!: string;
   @Column({ default: false })
@@ -50,7 +50,7 @@ export class <%- user.persistClass %> extends AbstractAuditingEntity {
   password!: string;
   @Column({ nullable: true })
   imageUrl?: string;
-  // Never in a response, like the @JsonIgnore keys of JHipster Spring Boot: a user related to an entity is serialized
+  // Never in a response, based on the JHipster reference application: a user related to an entity is serialized
   // with this class (the password-reset key would let anyone set its password).
   @Column({ nullable: true })
   @Exclude()

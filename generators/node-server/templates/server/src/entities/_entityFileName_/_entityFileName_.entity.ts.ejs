@@ -1,7 +1,7 @@
-<%_ // A String id of the JDL (autoGenerate), whose UUID the entity generates like the @GeneratedValue of JHipster Spring Boot:
+<%_ // A String id of the JDL (autoGenerate), whose UUID the entity generates based on the JHipster reference application:
     // the databases generate numbers and uuids only.
     const generatedStringId = databaseTypeSql && primaryKey.typeString && primaryKey.autoGenerate;
-    // An id the database stores as given: a String, or one the client gives, like the @Id without @GeneratedValue of JHipster Spring Boot.
+    // An id the database stores as given: a String, or one the client gives, based on the JHipster reference application.
     const givenId = primaryKey.typeString || !primaryKey.autoGenerate;
 _%>
 <%_ if (generatedStringId) { _%>
@@ -74,7 +74,7 @@ export class <%- persistClass %> {
   @ObjectIdColumn({ name: '_<%- primaryKey.name %>' })
 <%_ } else if (databaseTypeSql && givenId) { _%>
   <%_ if (primaryKey.typeString) { _%>
-  // A varchar, like the String id of the Liquibase changelog of JHipster Spring Boot.
+  // A varchar, based on the String id of the Liquibase changelog of the JHipster reference application.
   <%_ } _%>
   @PrimaryColumn()
 <%_ } else if (databaseTypeSql) { _%>
@@ -86,7 +86,7 @@ export class <%- persistClass %> {
   <%- primaryKey.name %>?: <%- primaryKey.tsType %>;
 <%_ if (generatedStringId) { _%>
 
-  /** A UUID for a new record, like the @GeneratedValue of the String id of JHipster Spring Boot. */
+  /** A UUID for a new record, based on the String id of the JHipster reference application. */
   @BeforeInsert()
   generate<%- primaryKey.nameCapitalized %>(): void {
     this.<%- primaryKey.name %> ??= randomUUID();

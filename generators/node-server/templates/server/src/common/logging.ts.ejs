@@ -1,14 +1,17 @@
 import { ConsoleLogger, LogLevel } from '@nestjs/common';
 
-/** The levels of Spring Boot, from the most to the least restrictive, as the loggers endpoint gives them. */
+/**
+ * The levels of the JHipster reference application, from the most to the least restrictive, as the loggers endpoint
+ * gives them.
+ */
 export const LEVELS = ['OFF', 'ERROR', 'WARN', 'INFO', 'DEBUG', 'TRACE'] as const;
 
 export type Level = (typeof LEVELS)[number];
 
-/** The root logger, the level of the loggers without a level of their own, like the ROOT of Spring Boot. */
+/** The root logger, the level of the loggers without a level of their own, based on the JHipster reference application. */
 export const ROOT = 'ROOT';
 
-/** The level of Spring Boot a log level of Nest needs to be printed. */
+/** The level of the JHipster reference application a log level of Nest needs to be printed. */
 const NEST_LEVELS: Record<LogLevel, Level> = {
   fatal: 'ERROR',
   error: 'ERROR',
@@ -28,7 +31,7 @@ export function isLevel(level: unknown): level is Level {
 }
 
 /**
- * The levels of the loggers, like the logging system of Spring Boot: a logger is the context of a Nest logger, like
+ * The levels of the loggers, based on the JHipster reference application: a logger is the context of a Nest logger, like
  * `AuthService`, with the level of its own (`logging.level.AuthService`), else the one of its parent (`a.b` for
  * `a.b.c`), else the one of the ROOT logger. The loggers endpoint reads and changes them while the application runs.
  */
@@ -66,7 +69,7 @@ export class LoggerLevels {
     return { configuredLevel: this.configured.get(name) ?? null, effectiveLevel: this.effectiveLevel(name) };
   }
 
-  /** Every known logger by name, the ROOT logger first then by name, like the loggers endpoint of Spring Boot. */
+  /** Every known logger by name, the ROOT logger first then by name, based on the JHipster reference application. */
   getLevels(): Record<string, LoggerLevel> {
     const names = [...new Set([...this.known, ...this.configured.keys()])].sort((a, b) =>
       a === ROOT ? -1 : b === ROOT ? 1 : a.localeCompare(b),

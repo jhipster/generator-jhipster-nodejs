@@ -46,7 +46,7 @@ describe('App', () => {
         .expect(200)
         .expect(infoService));
 
-    it('/GET the headers of the responses, like JHipster Spring Boot', async () => {
+    it('/GET the headers of the responses, based on the JHipster reference application', async () => {
         const response = await request(app.getHttpServer())
             .get('/management/info')
             .expect(200)
@@ -73,7 +73,7 @@ describe('App', () => {
         .expect(200)
         .expect('Cache-Control', 'no-cache, no-store, max-age=0, must-revalidate'));
 
-    it('/GET an unknown path of the API is unauthorized without authentication, like JHipster Spring Boot, not the client', () => request(app.getHttpServer())
+    it('/GET an unknown path of the API is unauthorized without authentication, based on the JHipster reference application, not the client', () => request(app.getHttpServer())
         .get('/api/unknown-resource')
         .expect(401));
 
@@ -88,11 +88,11 @@ describe('App', () => {
     });
 
 <%_ if (generateUserManagement) { _%>
-    it('/GET the authorities without authentication is unauthorized, like JHipster Spring Boot', () => request(app.getHttpServer())
+    it('/GET the authorities without authentication is unauthorized, based on the JHipster reference application', () => request(app.getHttpServer())
         .get('/api/authorities')
         .expect(401));
 
-    it('/GET public users without authentication is unauthorized, like JHipster Spring Boot', () => request(app.getHttpServer())
+    it('/GET public users without authentication is unauthorized, based on the JHipster reference application', () => request(app.getHttpServer())
         .get('/api/users')
         .expect(401));
 <%_ } _%>
@@ -103,25 +103,25 @@ describe('App', () => {
         .send(testUserLogin)
         .expect(200));
 
-    it<%- databaseTypeMongodb ? '.skip' : '' %>('/POST authenticate with the mail of the user, like JHipster Spring Boot', () => request(app.getHttpServer())
+    it<%- databaseTypeMongodb ? '.skip' : '' %>('/POST authenticate with the mail of the user, based on the JHipster reference application', () => request(app.getHttpServer())
         .post('/api/authenticate')
         .send({ ...testUserLogin, username: 'Admin@Localhost' })
         .expect(200));
 
-    it('/POST authenticate with a wrong password or an unknown login is the same 401, like JHipster Spring Boot', async () => {
+    it('/POST authenticate with a wrong password or an unknown login is the same 401, based on the JHipster reference application', async () => {
         for (const credentials of [{ ...testUserLogin, password: 'wrongPassword' }, { username: 'unknownlogin', password: 'unknownPassword' }]) {
             const { body } = await request(app.getHttpServer()).post('/api/authenticate').send(credentials).expect(401);
             expect(body).toMatchObject({ message: 'error.http.401', detail: 'Invalid credentials' });
         }
     });
 
-    it('/POST authenticate without credentials is a validation error, NotNull like the LoginVM of JHipster Spring Boot', async () => {
+    it('/POST authenticate without credentials is a validation error, NotNull based on the JHipster reference application', async () => {
         const { body } = await request(app.getHttpServer()).post('/api/authenticate').send({}).expect(400);
         expect(body).toMatchObject({ message: 'error.validation' });
         expect(body.fieldErrors.map(({ field, code }: { field: string; code: string }) => `${field} ${code}`).sort()).toEqual(['password NotNull', 'username NotNull']);
     });
 
-    it('/POST authenticate with a blank login or a too short password is a validation error, like the LoginVM of JHipster Spring Boot', async () => {
+    it('/POST authenticate with a blank login or a too short password is a validation error, based on the JHipster reference application', async () => {
         const { body } = await request(app.getHttpServer()).post('/api/authenticate').send({ username: '', password: 'abc' }).expect(400);
         expect(body).toMatchObject({ message: 'error.validation' });
         expect(body.fieldErrors.map(({ field, code }: { field: string; code: string }) => `${field} ${code}`).sort()).toEqual(['password Size', 'username Size']);
@@ -138,7 +138,7 @@ describe('App', () => {
 <%_ } _%>
 <%_ if (authenticationType === 'jwt') { _%>
 
-    it('/GET a public path with an invalid jwt is unauthorized, like the bearer token filter of Spring Security', () => request(app.getHttpServer())
+    it('/GET a public path with an invalid jwt is unauthorized, based on the JHipster reference application', () => request(app.getHttpServer())
         .get('/management/info')
         .set('Authorization', 'Bearer invalid')
         .expect(401)
@@ -146,7 +146,7 @@ describe('App', () => {
 <%_ } _%>
 <%_ if (authenticationType === 'jwt' && !generateUserManagement) { _%>
     describe('with a token of the gateway', () => {
-        // Signed like a JHipster Spring Boot gateway: HS512 with the base64 decoded secret, login as subject, authorities in auth.
+        // Signed like a JHipster gateway: HS512 with the base64 decoded secret, login as subject, authorities in auth.
         const gatewayJwtService = (): JwtService =>
             new JwtService({ secret: jwtSecretKey(app.get<ConfigService<ApplicationConfig, true>>(ConfigService)), signOptions: { algorithm: JWT_ALGORITHM } });
 
@@ -160,7 +160,8 @@ describe('App', () => {
                 .expect(res => expect(res.body).toMatchObject({ login: 'gateway-user', authorities: ['ROLE_USER', 'ROLE_ADMIN'] }));
         });
   <%_ } else { _%>
-        // A microservice has no account API, like JHipster Spring Boot: a route of an administrator instead.
+        // A microservice has no account API, based on the JHipster reference application: a route of an administrator
+        // instead.
         it('/GET a route of an administrator is for the authorities of the token', async () => {
             const admin = gatewayJwtService().sign({ sub: 'gateway-user', auth: 'ROLE_USER ROLE_ADMIN', userId: 1 });
             await request(app.getHttpServer()).get('/management/env').set('Authorization', `Bearer ${admin}`).expect(200);
@@ -193,7 +194,7 @@ describe('App', () => {
         });
     });
 <%_ } else if (authenticationType === 'oauth2') { _%>
-    it('/POST logout without authentication is unauthorized, like JHipster Spring Boot', () => request(app.getHttpServer())
+    it('/POST logout without authentication is unauthorized, based on the JHipster reference application', () => request(app.getHttpServer())
         .post('/api/logout')
         .send({})
         .expect(401));
@@ -201,7 +202,7 @@ describe('App', () => {
   <%_ if (generateAuthenticationApi) { _%>
     it('/GET account not logged', () => request(app.getHttpServer())
         .get('/api/account')
-        // Like JHipster Spring Boot, the clients take a 401 for not logged.
+        // Based on the JHipster reference application, the clients take a 401 for not logged.
         .expect(401));
   <%_ } _%>
 <%_ } _%>

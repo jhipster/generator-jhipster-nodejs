@@ -14,17 +14,20 @@ import { Public } from './decorators/public.decorator.ts';
 import { describeSession, RememberMeService } from './remember-me.service.ts';
 import { SessionStore } from './session.store.ts';
 
-/** The form of the session login, the one the JHipster clients post, like the formLogin of JHipster Spring Boot. */
+/** The form of the session login, the one the JHipster clients post, based on the JHipster reference application. */
 interface LoginForm {
   username?: string;
   password?: string;
   'remember-me'?: string;
 }
 
-/** The values of the remember-me parameter that ask for it, like the ones of the RememberMeServices of Spring Security. */
+/** The values of the remember-me parameter that ask for it, based on the JHipster reference application. */
 const REMEMBER_ME_VALUES = ['true', 'on', 'yes', '1'];
 
-/** An open session or a remember-me login of the user, as the sessions page of the clients shows it, like the PersistentToken of JHipster Spring Boot. */
+/**
+ * An open session or a remember-me login of the user, as the sessions page of the clients shows it, based on the JHipster
+ * reference application.
+ */
 interface SessionDTO {
   series: string;
   tokenDate: string;
@@ -49,7 +52,7 @@ export class UserSessionController {
 <%_ } _%>
   @HttpCode(200)
   @ApiConsumes('application/x-www-form-urlencoded')
-  // Like the formLogin of Spring Security, the parameters of a form only: another body, like JSON, logs nobody in.
+  // Based on the JHipster reference application, the parameters of a form only: another body, like JSON, logs nobody in.
   @FormBody()
   @UseGuards(LoginCsrfGuard)
   @ApiOperation({ summary: 'Log in, in a new session' })
@@ -61,13 +64,13 @@ export class UserSessionController {
       throw new UnauthorizedException();
     }
     const user = sessionUser(await this.authService.authenticate(form.username, form.password));
-    // Like Spring Security, a new session for the authenticated user (the id of the session before the login is not
-    // kept), with the CSRF token the clients send back as X-XSRF-TOKEN.
+    // Based on the JHipster reference application, a new session for the authenticated user (the id of the session before
+    // the login is not kept), with the CSRF token the clients send back as X-XSRF-TOKEN.
     await new Promise<void>((resolve, reject) => req.session.regenerate((error?: Error) => (error ? reject(error) : resolve())));
     const session = req.session;
     session.user = user;
     session.csrfToken = randomUUID();
-    // Like the remember-me of JHipster Spring Boot, a cookie of its own logs the user in after the session ended.
+    // Based on the JHipster reference application, a remember-me cookie of its own logs the user in after the session ended.
     const remembered = REMEMBER_ME_VALUES.includes(String(form['remember-me']).toLowerCase());
     describeSession(req, remembered ? await this.rememberMeService.remember(req, res, user.login) : undefined);
     setCsrfCookie(req, res, session.csrfToken);
@@ -89,8 +92,8 @@ export class UserSessionController {
   @ApiResponse({ status: 200, description: 'The open sessions and the remember-me logins of the user' })
   async getCurrentSessions(@Req() req: Request): Promise<SessionDTO[]> {
     const { login } = req.session.user!;
-    // The remember-me logins, like the persistent tokens of JHipster Spring Boot, then the open sessions of no remember-me
-    // login: a session of one is the same line, by its series.
+    // The remember-me logins, based on the persistent tokens of the JHipster reference application, then the open sessions
+    // of no remember-me login: a session of one is the same line, by its series.
     const logins = (await this.rememberMeService.tokensOf(login)).map(({ series, tokenDate, ipAddress, userAgent }) => ({
       series,
       tokenDate: tokenDate.toISOString().slice(0, 10),

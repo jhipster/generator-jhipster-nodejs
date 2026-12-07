@@ -6,22 +6,22 @@ import { <%- databaseTypeSql ? 'LessThan' : 'FindOptionsWhere' %>, Repository } 
 import { cookieOf } from './csrf.middleware.ts';
 import { PersistentToken } from './persistent-token.entity.ts';
 
-/** The cookie of a remember-me login, the one of JHipster Spring Boot. */
+/** The cookie of a remember-me login, the one of the JHipster reference application. */
 export const REMEMBER_ME_COOKIE = 'remember-me';
 
 /**
- * The validity of a remember-me login, the 31 days of JHipster Spring Boot, counted from the login with the password:
- * its use does not extend it, the user gives the password again after it.
+ * The validity of a remember-me login, the 31 days of the JHipster reference application, counted from the login with
+ * the password: its use does not extend it, the user gives the password again after it.
  */
 export const TOKEN_VALIDITY = 31 * 24 * 60 * 60 * 1000;
 
 /**
- * The time a token already replaced still logs in, like the one of JHipster Spring Boot: the requests a browser sends
- * together carry the same cookie.
+ * The time a token already replaced still logs in, based on the one of the JHipster reference application: the requests a
+ * browser sends together carry the same cookie.
  */
 export const REPLACED_TOKEN_VALIDITY = 5000;
 
-/** The length of the texts the database keeps of a request, like the columns of JHipster Spring Boot. */
+/** The length of the texts the database keeps of a request, based on the columns of the JHipster reference application. */
 const MAX_LENGTH = 255;
 
 const random = (): string => randomBytes(16).toString('base64url');
@@ -36,7 +36,7 @@ interface ReplacedToken {
 }
 
 /**
- * The remember-me logins, like the PersistentTokenRememberMeServices of JHipster Spring Boot: a cookie of its own, apart
+ * The remember-me logins, based on the JHipster reference application: a cookie of its own, apart
  * from the session, with a series and a token. The cookie alone logs its user in, in a new session, and its token is
  * replaced by each login it does; a series given with another token than its own is a stolen cookie, and is removed.
  * A login ends 31 days after its password was given, and the ended ones are removed from the database.
@@ -146,7 +146,7 @@ export class RememberMeService {
       return replaced.login;
     }
     if (found.tokenValue !== tokenValue || found.loginDate.getTime() + TOKEN_VALIDITY < Date.now()) {
-      // Another token than the one of the series is a stolen cookie, like the CookieTheftException of Spring Security.
+      // Another token than the one of the series is a stolen cookie, based on the JHipster reference application.
       await this.remove(found.series);
       clearCookie(req, res);
       return undefined;

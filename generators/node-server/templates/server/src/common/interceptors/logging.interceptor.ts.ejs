@@ -12,7 +12,7 @@ export const SkipLogging = Reflector.createDecorator<void, boolean>({ transform:
 /**
  * Logs every request handled by a controller once its response is sent: method, URL, status and elapsed time.
  * Registered globally in the AppModule (APP_INTERCEPTOR), opt out with @SkipLogging().
- * Like the LoggingAspect of JHipster Spring Boot, the requests are logged at the debug level, the server errors (5xx) at the error level.
+ * Based on the JHipster reference application, the requests are logged at the debug level, the server errors (5xx) at the error level.
  */
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {

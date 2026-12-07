@@ -22,13 +22,14 @@ import { LevelsConsoleLogger, loggerLevels } from './common/logging.ts';
 <%_ if (!skipClient) { _%>
 import * as fs from 'fs';
 <%_ } _%>
-// The levels of the loggers (logging.level.* of the configuration), like Spring Boot, the loggers endpoint changes them.
+// The levels of the loggers (logging.level.* of the configuration), based on the JHipster reference application, the
+// loggers endpoint changes them.
 loggerLevels.configure(config);
 const appLogger = new LevelsConsoleLogger();
 Logger.overrideLogger(appLogger);
 const logger: Logger = new Logger('Main');
 const port = Number(process.env.NODE_SERVER_PORT || config.get('server.port'));
-// Every address without one, like Spring Boot.
+// Every address without one, based on the JHipster reference application.
 const address = config.getString('server.address') || undefined;
 <%_ if (serviceDiscoveryEureka) { _%>
 const useJHipsterRegistry = config.get('eureka.client.enabled');
@@ -63,13 +64,13 @@ async function bootstrap(): Promise<void> {
     logger.log(`No client it has been found`);
   }
 <%_ } _%>
-  // The API documentation of the api-docs profile, like JHipster Spring Boot.
+  // The API documentation of the api-docs profile, based on the JHipster reference application.
   if (isProfileActive('api-docs')) {
     setupSwagger(app);
   }
 
   await (address ? app.listen(port, address) : app.listen(port));
-  // The port the server listens on, the one the system chose for the port 0, like Spring Boot.
+  // The port the server listens on, the one the system chose for the port 0, based on the JHipster reference application.
   const listeningPort = (app.getHttpServer().address() as AddressInfo).port;
   logger.log(`Application listening on ${tlsOptions ? 'https' : 'http'} ${address ? `address ${address}, ` : ''}port ${listeningPort}`);
 <%_ if (serviceDiscoveryEureka) { _%>
@@ -92,9 +93,9 @@ async function loadCloudConfig(): Promise<void> {
       context: process.env,
       endpoint,
       name: String(config.get('cloud.config.name')),
-      // The active profiles, like Spring Cloud Config.
+      // The active profiles, based on the JHipster reference application.
       profiles: activeProfiles,
-      // The label (git branch, tag or commit) of the configuration, like spring.cloud.config.label.
+      // The label (git branch, tag or commit) of the configuration, based on the JHipster reference application.
       label: config.getString('cloud.config.label'),
       // auth: {
       //   user: config.get('jhipster.registry.username') || 'admin',

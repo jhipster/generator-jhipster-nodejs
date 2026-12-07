@@ -8,9 +8,9 @@ import type { ApplicationConfig } from '../application-config.ts';
 import { activeProfiles } from '../config.ts';
 
 /**
- * The registration of the application in Consul, like Spring Cloud Consul: the service of cloud.consul.discovery with
- * the HTTP health check of the application, registered once it listens and deregistered when it stops, so a gateway
- * routes to it while it answers only.
+ * The registration of the application in Consul, based on the JHipster reference application: the service of
+ * cloud.consul.discovery with the HTTP health check of the application, registered once it listens and deregistered
+ * when it stops, so a gateway routes to it while it answers only.
  */
 @Injectable()
 export class ConsulService implements BeforeApplicationShutdown {

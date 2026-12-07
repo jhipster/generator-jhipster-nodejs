@@ -14,7 +14,7 @@ export interface Health {
 }
 
 /**
- * The health of the application in the format of Spring Boot Actuator: UP when every component (the database) is up,
+ * The health of the application in the format of the JHipster reference application: UP when every component (the database) is up,
  * DOWN with the status 503 otherwise. Public and not logged, the container and service discovery health checks call it
  * every few seconds.
  */
@@ -34,7 +34,8 @@ export class HealthController {
       return toHealth(await this.healthCheckService.check([() => this.typeOrmHealthIndicator.pingCheck('db')]));
     } catch (error) {
       if (error instanceof ServiceUnavailableException) {
-        // The health of Spring Boot Actuator with the status 503, not a problem detail: the health checks read it.
+        // The health in the format of the JHipster reference application with the status 503, not a problem detail: the health
+        // checks read it.
         response.status(HttpStatus.SERVICE_UNAVAILABLE);
         return toHealth(error.getResponse() as HealthCheckResult);
       }
@@ -43,7 +44,7 @@ export class HealthController {
   }
 
   /**
-   * The liveness probe, like the liveness group of Spring Boot Actuator (livenessState): UP while the application answers.
+   * The liveness probe, based on the liveness group of the JHipster reference application: UP while the application answers.
    */
   @ApiExcludeEndpoint()
   @Get('/health/liveness')
@@ -54,7 +55,7 @@ export class HealthController {
 
 <%_ if (databaseTypeSql) { _%>
   /**
-   * The readiness probe, like the readiness group of JHipster Spring Boot (readinessState,db): UP once the application
+   * The readiness probe, based on the readiness group of the JHipster reference application: UP once the application
    * accepts requests and reaches its database, DOWN with the status 503 otherwise. A JHipster gateway waits for it before
    * routing to a microservice.
    */
@@ -67,7 +68,7 @@ export class HealthController {
   }
 <%_ } else { _%>
   /**
-   * The readiness probe, like the readiness group of Spring Boot Actuator (readinessState): UP once the application
+   * The readiness probe, based on the readiness group of the JHipster reference application: UP once the application
    * accepts requests. A JHipster gateway waits for it before routing to a microservice.
    */
   @ApiExcludeEndpoint()

@@ -36,7 +36,7 @@ describe('PageRequest', () => {
     expect(pageRequest.asOrder()).toMatchObject({ foo: 'DESC' });
   });
 
-  it('caps the size like Spring Data, and ignores a negative page or a size below 1', () => {
+  it('caps the size based on the JHipster reference application, and ignores a negative page or a size below 1', () => {
     expect(new PageRequest(0, 100000).size).toBe(2000);
     const pageRequest = new PageRequest(-1, 0);
     expect(pageRequest.page).toBe(0);
@@ -58,7 +58,7 @@ describe('PageRequest', () => {
     expect(new PageRequest(0, 20, 'name,asc', ['id', 'name']).asOrder()).toEqual({ name: 'ASC' });
   });
 
-  it('rejects a property of a named entity with the error of the sort, like JHipster Spring Boot', () => {
+  it('rejects a property of a named entity with the error of the sort, based on the JHipster reference application', () => {
     expect(() => new PageRequest(0, 20, 'password,asc', ['id', 'name'], 'author')).toThrow(
       expect.objectContaining({ errorKey: 'notsortable', entityName: 'author' }),
     );

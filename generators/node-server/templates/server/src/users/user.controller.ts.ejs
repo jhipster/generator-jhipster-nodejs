@@ -42,7 +42,7 @@ export class UserController {
   })
   @Paginated()
   async getAllUsers(
-    // Like JHipster Spring Boot, a column of the user but the ones marked @NotSortable (its password and its keys).
+    // Based on the JHipster reference application, a column of the user but the ones marked @NotSortable (its password and its keys).
     @Pageable({ defaultSort: '<%- user.primaryKey.name %>,ASC', entity: <%- user.persistClass %>, entityName: 'userManagement' }) pageRequest: PageRequest,
   ): Promise<Page<<%- user.dtoClass %>>> {
       const [results, count] = await this.userService.findAndCount({
@@ -54,7 +54,7 @@ export class UserController {
   }
 
   @Post('/')
-  // Like JHipster Spring Boot, the location of the created user, by its login.
+  // Based on the JHipster reference application, the location of the created user, by its login.
   @AlertHeaders({ action: 'created', param: 'login', location: login => `/api/admin/users/${encodeURIComponent(login)}` })
   @Roles([RoleType.ADMIN])
   @ApiOperation({ summary: 'Create user' })
@@ -67,10 +67,10 @@ export class UserController {
   @ApiResponse({ status: 400, description: 'The user already has an id, or its login or mail is already used.' })
   async createUser(@AuthUser() auditor: <%- userLoginVmClass %>, @JsonBody() userDTO: <%- user.dtoClass %>): Promise<<%- user.dtoClass %>> {
       if (userDTO.<%- user.primaryKey.name %> !== undefined && userDTO.<%- user.primaryKey.name %> !== null) {
-          // Like JHipster Spring Boot, a new user cannot have an id: it would update an existing one.
+          // Based on the JHipster reference application, a new user cannot have an id: it would update an existing one.
           throw new BadRequestAlertException('A new user cannot already have an ID', 'userManagement', 'idexists');
       }
-      // Like JHipster Spring Boot, the login and the mail in lower case, each one of a single user.
+      // Based on the JHipster reference application, the login and the mail in lower case, each one of a single user.
       const login = userDTO.login.toLowerCase();
       const email = userDTO.email.toLowerCase();
       if (await this.userService.findByFields({ where: { login } })) {
@@ -79,8 +79,8 @@ export class UserController {
       if (await this.userService.findByFields({ where: { email } })) {
           throw new EmailAlreadyUsedException();
       }
-      // The fields of the UserService.createUser of JHipster Spring Boot only (not the password, the keys or the audit of
-      // the body): the user is activated, with a random password and a reset key, the creation mail linking to the page that
+      // Only the fields the JHipster reference application takes for a new user (not the password, the keys or the audit
+      // of the body): the user is activated, with a random password and a reset key, the creation mail linking to the page that
       // sets the password.
       const created = await this.userService.<%- generateUserManagement ? 'saveWithPassword' : 'save' %>(
         {
@@ -124,7 +124,7 @@ export class UserController {
     if (loginValue.toLowerCase() !== userDTO.login.toLowerCase()) {
       throw new BadRequestAlertException('Invalid login', 'userManagement', 'idinvalid');
     }
-    // Like JHipster Spring Boot, the user of the id of the body, whose login and mail are not the ones of another user.
+    // Based on the JHipster reference application, the user of the id of the body, whose login and mail are not the ones of another user.
     const id = userDTO.<%- user.primaryKey.name %>;
     const isAnotherUser = (other?: <%- user.dtoClass %>): boolean => other !== undefined && other !== null && String(other.<%- user.primaryKey.name %>) !== String(id);
     const login = userDTO.login.toLowerCase();
@@ -139,7 +139,7 @@ export class UserController {
     if (!existing) {
       throw new NotFoundException();
     }
-    // The fields of the UserService.updateUser of JHipster Spring Boot only: the password, the keys and the audit stay.
+    // Only the fields the JHipster reference application updates: the password, the keys and the audit stay.
     const updated = await this.userService.update(
       {
         ...existing,
@@ -184,7 +184,7 @@ export class UserController {
       description: 'The record has been successfully deleted.',
   })
   async deleteUser(@Param('login', LoginPathPipe) loginValue: string): Promise<void> {
-      // Like JHipster Spring Boot, the same answer for a login without a user.
+      // Based on the JHipster reference application, the same answer for a login without a user.
       const userToDelete = await this.userService.find({ where: { login: loginValue } });
       if (userToDelete) {
         await this.userService.delete(userToDelete);

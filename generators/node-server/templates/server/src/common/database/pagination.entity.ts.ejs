@@ -14,13 +14,13 @@ export class Sort {
     if (sort) {
       const [property, given] = sort.split(',');
       this.property = property.trim();
-      // Like Spring Data, the direction is case insensitive and ascending by default.
+      // Based on the JHipster reference application, the direction is case insensitive and ascending by default.
       this.direction = direction ?? (given?.trim().toUpperCase() === 'DESC' ? 'DESC' : 'ASC');
     }
   }
 
   /**
-   * The sorts of a sort parameter, like the PageableHandlerMethodArgumentResolver of Spring Data: its properties
+   * The sorts of a sort parameter, based on the JHipster reference application: its properties
    * separated by commas, the last value the direction when it is one (else a property too, ascending), the empty ones left
    * out.
    */
@@ -44,7 +44,7 @@ export type Order = { [property: string]: Order | 'ASC' | 'DESC' };
 export type PaginationQueryType = string | ParsedQs | (string | ParsedQs)[];
 
 export class PageRequest {
-  /** The maximum size of a page, the default of Spring Data. */
+  /** The maximum size of a page, the default of the JHipster reference application. */
   static readonly MAX_SIZE = 2000;
 
   @JsonProperty()
@@ -74,7 +74,7 @@ export class PageRequest {
       typeof sortProperties === 'function' ? sortProperties : (property: string): boolean => sortProperties?.includes(property) ?? true;
     const invalid = sorts.find(each => !isSortable(each.property));
     if (invalid && entityName) {
-      // Like the SortValidator of JHipster Spring Boot, the error the clients translate.
+      // Based on the JHipster reference application, the error the clients translate.
       throw new BadRequestAlertException(`A ${entityName} cannot be sorted by ${invalid.property}`, entityName, 'notsortable');
     }
     if (invalid) {

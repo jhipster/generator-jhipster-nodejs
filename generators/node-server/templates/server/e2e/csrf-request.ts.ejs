@@ -8,7 +8,7 @@ const UNSAFE_METHODS = new Set<PropertyKey>(['post', 'put', 'patch', 'delete']);
 
 /**
  * The request of supertest, its unsafe requests sending the CSRF token of a client without a logged session (the XSRF-TOKEN
- * cookie and the X-XSRF-TOKEN header), like the csrf() of the MockMvc tests of JHipster Spring Boot: the tests of the other
+ * cookie and the X-XSRF-TOKEN header), based on the tests of the JHipster reference application: the tests of the other
  * resources pass the CSRF protection, which session.e2e-spec.ts tests.
  */
 export default function request(app: Parameters<typeof supertest>[0]): ReturnType<typeof supertest> {

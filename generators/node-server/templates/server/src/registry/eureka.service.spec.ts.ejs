@@ -46,7 +46,7 @@ const register = (client: EurekaClient): void => {
 };
 
 describe('EurekaService', () => {
-  it('retries a failed registration at each heartbeat, like the Eureka client of Spring Cloud', () => {
+  it('retries a failed registration at each heartbeat, based on the JHipster reference application', () => {
     const { client, startHeartbeats, startRegistryFetches } = fakeClient({ registered: false, error: new Error('server down') });
     register(client);
     // The first heartbeat the server answers (404 for an unknown instance) registers the instance.

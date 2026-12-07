@@ -65,12 +65,12 @@ describe('User', () => {
             .expect(201);
         const createdUser: <%- user.dtoClass %> = response.body;
 
-        // Like JHipster Spring Boot, the login in lower case, and the location of the user by its login.
+        // Based on the JHipster reference application, the login in lower case, and the location of the user by its login.
         expect(createdUser.login).toEqual(testUserRequestObject.login.toLowerCase());
         expect(response.headers.location).toBe(`/api/admin/users/${encodeURIComponent(createdUser.login)}`);
-        // The alert of the user management, like the UserResource of JHipster Spring Boot.
+        // The alert of the user management, based on the JHipster reference application.
         expect(response.headers[`x-<%- nodejsClientAppName.toLowerCase() %>-alert`]).toBe(<%- enableTranslation ? "'userManagement.created'" : '`A user is created with identifier ${createdUser.login}`' %>);
-        // Like JHipster Spring Boot, an activated user with a random password, and a reset key sent by mail.
+        // Based on the JHipster reference application, an activated user with a random password, and a reset key sent by mail.
         const savedUser = (await service.findByFields({ where: { login: createdUser.login } }))!;
         expect(savedUser.activated).toBe(true);
         expect(savedUser.resetKey).toBeTruthy();
@@ -79,7 +79,7 @@ describe('User', () => {
         await service.delete(createdUser);
     });
 
-    it('/POST create user leaves out an unknown authority, like JHipster Spring Boot', async () => {
+    it('/POST create user leaves out an unknown authority, based on the JHipster reference application', async () => {
         const createdUser: <%- user.dtoClass %> = (
             await request(app.getHttpServer())
                 .post('/api/admin/users')
@@ -92,7 +92,7 @@ describe('User', () => {
         await service.delete(createdUser);
     });
 
-    it('/POST create user with an id is a bad request, like JHipster Spring Boot', async () => {
+    it('/POST create user with an id is a bad request, based on the JHipster reference application', async () => {
         const problem = (
             await request(app.getHttpServer())
                 .post('/api/admin/users')
@@ -151,7 +151,7 @@ describe('User', () => {
         await service.delete(savedUser);
     });
 
-    it('/GET public users gives the activated users by their id and login only, like JHipster Spring Boot', async () => {
+    it('/GET public users gives the activated users by their id and login only, based on the JHipster reference application', async () => {
         const activated = await service.save({ ...testUserDTO, login: 'publicactive', email: 'publicactive@localhost.it', activated: true });
         const inactive = await service.save({ ...testUserDTO, login: 'publicinactive', email: 'publicinactive@localhost.it', activated: false });
 
@@ -174,7 +174,7 @@ describe('User', () => {
             .expect(400)
             .expect('Content-Type', /application\/problem\+json/);
 
-        // The problem detail of JHipster Spring Boot, with the errors of the fields.
+        // The problem detail of the JHipster reference application, with the errors of the fields.
         expect(response.body).toMatchObject({
             type: 'https://www.jhipster.tech/problem/constraint-violation',
             status: 400,
@@ -185,7 +185,7 @@ describe('User', () => {
         });
     });
 
-    it('/POST create user without a login is a field error NotBlank, like the AdminUserDTO of JHipster Spring Boot', async () => {
+    it('/POST create user without a login is a field error NotBlank, based on the JHipster reference application', async () => {
         const { login: _login, ...withoutLogin } = testUserRequestObject;
         const { body } = await request(app.getHttpServer()).post('/api/admin/users').send(withoutLogin).expect(400);
         expect(body.fieldErrors).toEqual([{ objectName: 'userManagement', field: 'login', message: expect.any(String), code: 'NotBlank' }]);
@@ -216,7 +216,7 @@ describe('User', () => {
 <%_ if (databaseType === 'mongodb') { _%>
         expect(updatedUser.firstName).toEqual(savedUser.firstName);
 <%_ } else { _%>
-        // Like JHipster Spring Boot, the login in lower case, modified by the administrator of the request.
+        // Based on the JHipster reference application, the login in lower case, modified by the administrator of the request.
         expect(updatedUser).toEqual(
             JSON.parse(JSON.stringify(withoutKeys({ ...savedUser, login: savedUser.login.toLowerCase(), lastModifiedBy: 'admin' }))),
         );
@@ -240,7 +240,7 @@ describe('User', () => {
 <%_ if (databaseType === 'mongodb') { _%>
         expect(updatedUser.firstName).toEqual(savedUser.firstName);
 <%_ } else { _%>
-        // Like JHipster Spring Boot, the login in lower case, modified by the administrator of the request.
+        // Based on the JHipster reference application, the login in lower case, modified by the administrator of the request.
         expect(updatedUser).toEqual(
             JSON.parse(JSON.stringify(withoutKeys({ ...savedUser, login: savedUser.login.toLowerCase(), lastModifiedBy: 'admin' }))),
         );
@@ -265,7 +265,7 @@ describe('User', () => {
         await service.delete(updatedUser);
     });
 
-    it('/PUT update user with the email or the login of another user is an already used problem, like JHipster Spring Boot', async () => {
+    it('/PUT update user with the email or the login of another user is an already used problem, based on the JHipster reference application', async () => {
         const savedUser = await service.save({ ...testUserDTO, login: 'updatedconflict', email: 'updatedconflict@localhost.it' });
         const otherUser = await service.save({ ...testUserDTO, login: 'otherconflict', email: 'otherconflict@localhost.it' });
 
@@ -310,7 +310,7 @@ describe('User', () => {
         expect(response.body).toMatchObject({ message: 'error.http.405', title: 'Method Not Allowed' });
     });
 
-    it('/GET, /PUT and /DELETE user with a login out of the pattern in the path is a validation error, like JHipster Spring Boot', async () => {
+    it('/GET, /PUT and /DELETE user with a login out of the pattern in the path is a validation error, based on the JHipster reference application', async () => {
         const path = '/api/admin/users/not%20a%20login';
         const responses = [
             await request(app.getHttpServer()).get(path).expect(400),
@@ -327,7 +327,7 @@ describe('User', () => {
         }
     });
 
-    it('/PUT update an unknown user is not found, like JHipster Spring Boot', () =>
+    it('/PUT update an unknown user is not found, based on the JHipster reference application', () =>
         request(app.getHttpServer())
             .put('/api/admin/users/unknownuser')
             .send({ ...testUserRequestObject, login: 'unknownuser', email: 'unknownuser@localhost.it', id: <%- databaseTypeMongodb ? "'000000000000000000000042'" : '42' %> })
@@ -365,7 +365,7 @@ describe('User', () => {
         await service.delete(savedUser);
     });
 
-    it('/GET an unknown user is not found, like JHipster Spring Boot', () =>
+    it('/GET an unknown user is not found, based on the JHipster reference application', () =>
         request(app.getHttpServer()).get('/api/admin/users/unknownuser').expect(404));
 
     it('/DELETE user', async () => {
@@ -381,7 +381,7 @@ describe('User', () => {
         expect(userUndefined).toBeUndefined();
     });
 
-    it('/DELETE an unknown user answers 204 too, like JHipster Spring Boot', async () => {
+    it('/DELETE an unknown user answers 204 too, based on the JHipster reference application', async () => {
         await request(app.getHttpServer()).delete('/api/admin/users/unknownUser').expect(204);
     });
 

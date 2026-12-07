@@ -70,7 +70,10 @@ export class UserService {
         return [users.map(user => UserMapper.fromEntityToDTO(user)), count];
     }
 
-    /** The users of the public user list, like JHipster Spring Boot: the activated ones, by their id and login only. */
+    /**
+     * The users of the public user list, based on the JHipster reference application: the activated ones, by their id and
+     * login only.
+     */
     async findPublicUsers(options: FindManyOptions<<%- user.persistClass %>>): Promise<[PublicUserDTO[], number]> {
         const [users, count] = await this.userRepository.findAndCount({
           ...options,
@@ -82,7 +85,10 @@ export class UserService {
         return [users.map(user => ({ id: user.<%- user.primaryKey.name %>!, login: user.login })), count];
     }
 
-    /** The names of a list of authorities that exist, like JHipster Spring Boot: an unknown one is left out. */
+    /**
+     * The names of a list of authorities that exist, based on the JHipster reference application: an unknown one is left
+     * out.
+     */
     async knownAuthorities(names?: string[]): Promise<string[] | undefined> {
         if (!names) {
             return names;

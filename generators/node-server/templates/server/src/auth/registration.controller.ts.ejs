@@ -11,8 +11,8 @@ import { RateLimited } from './rate-limit.ts';
 import { RegistrationService } from './registration.service.ts';
 
 /**
- * The registration and the activation of an account by its user, like the AccountResource of JHipster Spring Boot. Not
- * written with skipUserRegistration.
+ * The registration and the activation of an account by its user, based on the JHipster reference application. Not written
+ * with skipUserRegistration.
  */
 @Controller('api')
 @Public()
@@ -33,7 +33,7 @@ export class RegistrationController {
     description: 'Registered user',
   })
   async registerAccount(@JsonBody() userDTO: Managed<%- userLoginVmClass %>): Promise<void> {
-    // Like JHipster Spring Boot, nothing in the answer.
+    // Based on the JHipster reference application, nothing in the answer.
     const user = await this.registrationService.registerUser(userDTO);
     void this.mailService.sendActivationEmail(user);
   }
@@ -47,7 +47,7 @@ export class RegistrationController {
   @ApiResponse({ status: 400, description: 'No user was found for this activation key' })
   async activateAccount(@Query('key') key: string): Promise<void> {
     if (key === undefined) {
-      // Like the required request parameter of JHipster Spring Boot.
+      // Based on a required request parameter of the JHipster reference application.
       throw new BadRequestException("Required request parameter 'key' for method parameter type String is not present");
     }
     const user = await this.registrationService.activateRegistration(key);

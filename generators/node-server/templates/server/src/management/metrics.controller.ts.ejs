@@ -9,7 +9,7 @@ import { SkipLogging } from '../common/interceptors/logging.interceptor.ts';
 import { MetricsService, NodeMetrics } from '../common/metrics.ts';
 import { Public, Roles, RoleType } from '../auth/index.ts';
 
-/** A thread of a thread dump, like the one of Spring Boot Actuator. */
+/** A thread of a thread dump, based on the one of the JHipster reference application. */
 export interface ThreadInfo {
   threadName: string;
   threadId: number;
@@ -17,8 +17,8 @@ export interface ThreadInfo {
 }
 
 /**
- * The metrics endpoints, like the ones of JHipster Spring Boot: jhimetrics for the metrics page of the client and
- * threaddump (administrators only), prometheus for a Prometheus server (public, disabled by the prod
+ * The metrics endpoints, based on the ones of the JHipster reference application: jhimetrics for the metrics page of the
+ * client and threaddump (administrators only), prometheus for a Prometheus server (public, disabled by the prod
  * profile with management.prometheus.metrics.export.enabled).
  */
 @ApiExcludeController()

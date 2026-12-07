@@ -44,7 +44,7 @@ import { MailModule } from './mail/mail.module.ts';
   _%>
     ServeStaticModule.forRoot({
         rootPath: config.getClientPath(),
-        // The index.html of the client for the paths of its routes only, like the SpaWebFilter of JHipster Spring Boot: an
+        // The index.html of the client for the paths of its routes only, based on the JHipster reference application: an
         // unknown path of the API, or a missing file (a path with a period), is not found.
         exclude: /^\/(?:<%- spaExcludedPrefixes.map(prefix => prefix.replace('/', '\\/')).join('|') %>)|\./,
       }),

@@ -10,11 +10,11 @@ import { <%- user.persistClass %> } from '../users/user.entity.ts';
 import { UserService } from '../users/user.service.ts';
 import { isPasswordLengthInvalid, SYSTEM_AUDITOR } from './auth.service.ts';
 
-/** The days a registered user has to activate its account, like JHipster Spring Boot. */
+/** The days a registered user has to activate its account, based on the JHipster reference application. */
 const ACTIVATION_DAYS = 3;
 
 /**
- * The registration of the users by themselves, like the UserService of JHipster Spring Boot: a registered user is not
+ * The registration of the users by themselves, based on the JHipster reference application: a registered user is not
  * activated until it opens the link of its activation mail. Not written with skipUserRegistration.
  */
 @Injectable()
@@ -24,9 +24,9 @@ export class RegistrationService {
   constructor(private readonly userService: UserService) {}
 
   /**
-   * Like JHipster Spring Boot, registers a user not activated, with the fields of the registration only, its login and
-   * mail in lower case, and an activation key (sent by mail): the not activated user of the same login or mail, if any,
-   * is removed first.
+   * Based on the JHipster reference application, registers a user not activated, with the fields of the registration only,
+   * its login and mail in lower case, and an activation key (sent by mail): the not activated user of the same login or
+   * mail, if any, is removed first.
    */
   async registerUser(newUser: <%- user.dtoClass %>): Promise<<%- user.dtoClass %>> {
     if (isPasswordLengthInvalid(newUser.password)) {
@@ -58,7 +58,7 @@ export class RegistrationService {
     return await this.userService.saveWithPassword(user, newUser.password, SYSTEM_AUDITOR);
   }
 
-  /** Like JHipster Spring Boot, activates the user of an activation key, undefined for an unknown key. */
+  /** Based on the JHipster reference application, activates the user of an activation key, undefined for an unknown key. */
   async activateRegistration(key: string): Promise<<%- user.dtoClass %> | undefined> {
     const userFind = key ? await this.userService.findByFields({ where: { activationKey: key } }) : undefined;
     if (!userFind) {
@@ -71,8 +71,8 @@ export class RegistrationService {
   }
 
   /**
-   * Like JHipster Spring Boot, removes every day, at 01:00, the users registered more than 3 days ago and still not
-   * activated: their login and mail are free again.
+   * Based on the JHipster reference application, removes every day, at 01:00, the users registered more than 3 days ago and
+   * still not activated: their login and mail are free again.
    */
   @Cron('0 0 1 * * *')
   async removeNotActivatedUsers(): Promise<void> {

@@ -41,7 +41,7 @@ describe('CORS', () => {
             }
         });
 
-        it('answers a preflight request 200 without headers, like the CorsFilter of Spring', async () => {
+        it('answers a preflight request 200 without headers, based on the JHipster reference application', async () => {
             const response = await request(app.getHttpServer())
                 .options('/api/account')
                 .set('Origin', 'http://localhost:9000')
@@ -85,7 +85,7 @@ describe('CORS', () => {
                 .expect('Access-Control-Allow-Headers', 'authorization,content-type')
                 .expect('Access-Control-Max-Age', '1800'));
 
-        it('gives no Access-Control-* header to another origin, like the CorsFilter of Spring', async () => {
+        it('gives no Access-Control-* header to another origin, based on the JHipster reference application', async () => {
             const response = await request(app.getHttpServer()).get('/management/health').set('Origin', 'http://other.example.com').expect(200);
             expect(Object.keys(response.headers).filter(name => name.startsWith('access-control-'))).toEqual([]);
             const preflight = await request(app.getHttpServer())
@@ -97,7 +97,7 @@ describe('CORS', () => {
             expect(Object.keys(preflight.headers).filter(name => name.startsWith('access-control-'))).toEqual([]);
         });
 
-        it('answers a preflight request out of the paths of the API without headers, like the CorsFilter of Spring', async () => {
+        it('answers a preflight request out of the paths of the API without headers, based on the JHipster reference application', async () => {
             const response = await request(app.getHttpServer())
                 .options('/nothing')
                 .set('Origin', 'http://localhost:9000')
@@ -131,7 +131,7 @@ describe('CORS', () => {
                 .expect('Access-Control-Allow-Origin', 'http://localhost:9000')
                 .expect('Access-Control-Allow-Methods', 'GET,POST'));
 
-        it('refuses a preflight request of a method not allowed, like the CorsConfiguration of Spring', async () => {
+        it('refuses a preflight request of a method not allowed, based on the JHipster reference application', async () => {
             const response = await request(app.getHttpServer())
                 .options('/api/account')
                 .set('Origin', 'http://localhost:9000')
@@ -141,7 +141,7 @@ describe('CORS', () => {
             expect(Object.keys(response.headers).filter(name => name.startsWith('access-control-'))).toEqual([]);
         });
 
-        it('refuses a preflight request of headers none of them allowed, like the CorsConfiguration of Spring', async () => {
+        it('refuses a preflight request of headers none of them allowed, based on the JHipster reference application', async () => {
             await request(app.getHttpServer())
                 .options('/api/account')
                 .set('Origin', 'http://localhost:9000')
@@ -154,7 +154,7 @@ describe('CORS', () => {
     describe('without allowed methods', () => {
         beforeEach(() => createApp({ 'jhipster.cors.allowed-origins': 'http://localhost:9000' }));
 
-        it('allows GET and HEAD only, the default methods of Spring', async () => {
+        it('allows GET and HEAD only, the default methods of the JHipster reference application', async () => {
             const preflight = (method: string): request.Test =>
                 request(app.getHttpServer()).options('/api/account').set('Origin', 'http://localhost:9000').set('Access-Control-Request-Method', method);
             await preflight('GET').expect(200).expect('Access-Control-Allow-Methods', 'GET,HEAD');
@@ -165,7 +165,7 @@ describe('CORS', () => {
     describe('with * as allowed origins, without credentials', () => {
         beforeEach(() => createApp({ 'jhipster.cors.allowed-origins': '*', 'jhipster.cors.allow-credentials': false }));
 
-        it('allows any origin, like the CorsConfiguration of Spring', async () => {
+        it('allows any origin, based on the JHipster reference application', async () => {
             const response = await request(app.getHttpServer())
                 .get('/management/health')
                 .set('Origin', 'http://any.example.com')
@@ -175,7 +175,7 @@ describe('CORS', () => {
         });
     });
 
-    it('refuses * as allowed origins with credentials, which browsers refuse, like the CorsConfiguration of Spring', async () => {
+    it('refuses * as allowed origins with credentials, which browsers refuse, based on the JHipster reference application', async () => {
         await expect(createApp({ 'jhipster.cors.allowed-origins': '*', 'jhipster.cors.allow-credentials': true })).rejects.toThrow(
             /allowed-origin-patterns/,
         );

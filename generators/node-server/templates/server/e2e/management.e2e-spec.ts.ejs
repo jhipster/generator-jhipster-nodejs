@@ -61,7 +61,7 @@ describe('Management', () => {
             expect(body).toEqual({ configuredLevel: null, effectiveLevel: loggerLevels.getLevel('ROOT').effectiveLevel });
         });
 
-        it('/GET an unknown logger is not found, like Spring Boot Actuator', () =>
+        it('/GET an unknown logger is not found, based on the JHipster reference application', () =>
             request(app.getHttpServer()).get('/management/loggers/unknown.logger').expect(404));
 
         it('/POST loggers with an unknown level is a bad request', () =>
@@ -77,7 +77,7 @@ describe('Management', () => {
             expect(body.endpoints['/management/info'].GET.count).toBe(1);
         });
 
-        it('/GET env gives the sources of the configuration, their values hidden like Spring Boot', async () => {
+        it('/GET env gives the sources of the configuration, their values hidden based on the JHipster reference application', async () => {
             const { body } = await request(app.getHttpServer()).get('/management/env').expect(200);
 
             expect(body.activeProfiles).toContain('test');
@@ -91,7 +91,7 @@ describe('Management', () => {
             expect(applicationYml.properties['management.endpoint.env.show-values']).toBe('******');
         });
 
-        it('/GET env of a property gives its source and its value, hidden like Spring Boot, else not found', async () => {
+        it('/GET env of a property gives its source and its value, hidden based on the JHipster reference application, else not found', async () => {
             const { body } = await request(app.getHttpServer()).get('/management/env/management.endpoint.env.show-values').expect(200);
 
             expect(body.property).toEqual({ source: "Config resource 'config/application.yml'", value: '******' });
@@ -100,16 +100,16 @@ describe('Management', () => {
             await request(app.getHttpServer()).get('/management/env/not.a.property').expect(404);
         });
 
-        it('/GET threaddump gives the thread of the event loop, like the endpoint of Spring Boot Actuator', async () => {
+        it('/GET threaddump gives the thread of the event loop, based on the endpoint of the JHipster reference application', async () => {
             const { body } = await request(app.getHttpServer()).get('/management/threaddump').expect(200);
 
             expect(body.threads).toEqual([expect.objectContaining({ threadName: 'main', threadState: 'RUNNABLE' })]);
         });
 
-        it('/GET the metrics of another path than jhimetrics is not found, like JHipster Spring Boot', () =>
+        it('/GET the metrics of another path than jhimetrics is not found, based on the JHipster reference application', () =>
             request(app.getHttpServer()).get('/management/metrics').expect(404));
 
-        it('/GET configprops gives the properties of the application by prefix, their values hidden like Spring Boot', async () => {
+        it('/GET configprops gives the properties of the application by prefix, their values hidden based on the JHipster reference application', async () => {
             const { body } = await request(app.getHttpServer()).get('/management/configprops').expect(200);
 
             expect(body.prefixes.jhipster.mail.from).toBe('******');
@@ -132,7 +132,7 @@ describe('Management', () => {
             await request(app.getHttpServer()).get('/management/threaddump').expect(403);
         });
 
-        it('/GET v3/api-docs is forbidden, like JHipster Spring Boot', async () => {
+        it('/GET v3/api-docs is forbidden, based on the JHipster reference application', async () => {
             setupSwagger(app);
             await request(app.getHttpServer()).get('/v3/api-docs').expect(403);
         });
@@ -161,7 +161,7 @@ describe('Management', () => {
         });
     });
 
-    describe('Prometheus disabled, like the prod profile of JHipster Spring Boot', () => {
+    describe('Prometheus disabled, based on the prod profile of the JHipster reference application', () => {
         beforeEach(async () => {
             config.addAll({ 'management.prometheus.metrics.export.enabled': false });
             app = await createApp(true);

@@ -30,7 +30,7 @@ const require = createRequire(import.meta.url);
 <%_ if (prodDatabaseTypePostgresql) { _%>
 
 /**
- * The pg driver keeping the instants in UTC, like the hibernate.jdbc.time_zone of JHipster Spring Boot: a timestamp
+ * The pg driver keeping the instants in UTC, based on the JHipster reference application: a timestamp
  * (without time zone) is sent and read as UTC, not as the local time of the server.
  */
 function pgDriver(): unknown {
@@ -112,7 +112,7 @@ function ormConfig(read: ConfigReader = key => config.get(key)): TypeOrmModuleOp
     password: text(read('database.password')),
     database,
 <%_ if (prodDatabaseTypeMysql || prodDatabaseTypeMariadb) { _%>
-    // The instants in UTC, like the hibernate.jdbc.time_zone of JHipster Spring Boot (better-sqlite3 ignores it).
+    // The instants in UTC, based on the JHipster reference application (better-sqlite3 ignores it).
     timezone: 'Z',
 <%_ } _%>
     logging: read('database.logging') === true,
@@ -139,8 +139,8 @@ function ormConfig(read: ConfigReader = key => config.get(key)): TypeOrmModuleOp
 <%_ } _%>
       // jhipster-needle-add-migration-to-ormconfig-migrations - JHipster will add code here, do not remove
     ],
-    // The entities of the modules (TypeOrmModule.forFeature), the built-in ones and the ones of the JDL, like the entities
-    // Spring Boot scans: a new entity is the one of its module.
+    // The entities of the modules (TypeOrmModule.forFeature), the built-in ones and the ones of the JDL, based on the entities
+    // the JHipster reference application scans: a new entity is the one of its module.
     autoLoadEntities: true,
     // A bounded start: TypeORM tries to connect (and to run the migrations) 5 times, 3 seconds apart (10 times by default), then the start fails
     // and the process exits, for the container orchestrator (docker compose, Kubernetes) to restart it.
