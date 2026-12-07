@@ -154,6 +154,20 @@ _%>
     await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
   });
 <%_ } _%>
+<%_ const uniqueField = databaseTypeSql && primaryKey.autoGenerate && fields.find(field => !field.id && !field.transient && field.fieldValidationUnique && field.fieldName in created.values); _%>
+<%_ if (uniqueField) { _%>
+
+  it('should refuse the <%- uniqueField.fieldName %> another record has, a conflict with that record', async () => {
+    const server = app.getHttpServer();
+    const values = <%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>;
+    const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(values).expect(201);
+
+    const { body: problem } = await request(server).post('/api/<%- entityApiUrl %>').send(values).expect(409);
+    expect(problem).toMatchObject({ title: 'Conflict', message: 'error.dataIntegrityViolation', detail: 'Data integrity violation' });
+
+    await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
+  });
+<%_ } _%>
 <%_ if (databaseTypeSql && primaryKey.typeString && primaryKey.autoGenerate) { _%>
 
   it('should give a new record a UUID as its String <%- primaryKey.name %>, based on the JHipster reference application', async () => {
@@ -220,9 +234,8 @@ _%>
   <%_ } _%>
 
   <%_ if (collection && otherValues) { _%>
-    // Based on the JHipster reference application, the foreign key of the join table keeps a related record in use, a data
-    // integrity violation.
-    const { body: problem } = await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${related.<%- otherId %>}`).expect(400);
+    // The foreign key of the join table keeps a related record in use: a conflict with the record referencing it.
+    const { body: problem } = await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${related.<%- otherId %>}`).expect(409);
     expect(problem).toMatchObject({ message: 'error.dataIntegrityViolation', detail: 'Data integrity violation' });
     await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${related.<%- otherId %>}`).expect(200);
 

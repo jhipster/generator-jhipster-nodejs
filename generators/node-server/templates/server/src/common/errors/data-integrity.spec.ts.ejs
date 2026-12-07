@@ -1,32 +1,128 @@
 import { describe, expect, it } from 'vitest';
-import { QueryFailedError } from 'typeorm';
+import { HttpStatus } from '@nestjs/common';
+import { type DataSource, QueryFailedError } from 'typeorm';
 
-import { isDataIntegrityViolation } from './data-integrity.ts';
+import { integrityViolationException, integrityViolationOf } from './data-integrity.ts';
+import { ProblemException } from './problem.exception.ts';
 
 /** A query error of TypeORM, with the error of its driver. */
 const queryFailed = (driverError: Record<string, unknown>): QueryFailedError =>
   new QueryFailedError('query', [], Object.assign(new Error('driver error'), driverError));
 
-describe('isDataIntegrityViolation', () => {
-  it('reads the violations of the drivers of the databases', () => {
-    expect(isDataIntegrityViolation(queryFailed({ code: 'SQLITE_CONSTRAINT_FOREIGNKEY' }))).toBe(true);
-    expect(isDataIntegrityViolation(queryFailed({ code: 'SQLITE_CONSTRAINT_UNIQUE' }))).toBe(true);
-    expect(isDataIntegrityViolation(queryFailed({ code: '23503' }))).toBe(true);
-    expect(isDataIntegrityViolation(queryFailed({ code: '22001' }))).toBe(true);
-    expect(isDataIntegrityViolation(queryFailed({ code: '22021' }))).toBe(true);
-    expect(isDataIntegrityViolation(queryFailed({ code: 'ER_DUP_ENTRY', errno: 1062 }))).toBe(true);
-    expect(isDataIntegrityViolation(queryFailed({ code: 'ER_ROW_IS_REFERENCED_2', errno: 1451 }))).toBe(true);
-    expect(isDataIntegrityViolation(queryFailed({ code: 'EREQUEST', number: 547 }))).toBe(true);
-    expect(isDataIntegrityViolation(queryFailed({ errorNum: 2292 }))).toBe(true);
-    expect(isDataIntegrityViolation(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }))).toBe(true);
+/** The entities of a database with a book table, its title column the one of the title property. */
+const dataSource = {
+  entityMetadatas: [
+    { name: 'Book', tableName: 'book', columns: [{ databaseName: 'title', propertyName: 'title' }] },
+    { name: 'Author', tableName: 'author', columns: [{ databaseName: 'name', propertyName: 'name' }] },
+  ],
+} as unknown as DataSource;
+
+describe('integrityViolationOf', () => {
+  it('reads the kind of the violations of the drivers of the databases', () => {
+    expect(integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_UNIQUE' }))).toEqual({ kind: 'unique' });
+    expect(integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_PRIMARYKEY' }))).toEqual({ kind: 'unique' });
+    expect(integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_FOREIGNKEY' }))).toEqual({ kind: 'foreignKey' });
+    expect(integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_CHECK' }))).toEqual({ kind: 'other' });
+    expect(integrityViolationOf(queryFailed({ code: '23505' }))).toEqual({ kind: 'unique' });
+    expect(integrityViolationOf(queryFailed({ code: '23503' }))).toEqual({ kind: 'foreignKey' });
+    expect(integrityViolationOf(queryFailed({ code: '23514' }))).toEqual({ kind: 'other' });
+    expect(integrityViolationOf(queryFailed({ code: '22021' }))).toEqual({ kind: 'other' });
+    expect(integrityViolationOf(queryFailed({ code: 'ER_DUP_ENTRY', errno: 1062 }))).toEqual({ kind: 'unique' });
+    expect(integrityViolationOf(queryFailed({ code: 'ER_ROW_IS_REFERENCED_2', errno: 1451 }))).toEqual({ kind: 'referenced' });
+    expect(integrityViolationOf(queryFailed({ code: 'ER_NO_REFERENCED_ROW_2', errno: 1452 }))).toEqual({ kind: 'reference' });
+    expect(integrityViolationOf(queryFailed({ code: 'EREQUEST', number: 2627 }))).toEqual({ kind: 'unique' });
+    expect(
+      integrityViolationOf(queryFailed({ code: 'EREQUEST', number: 547, message: 'The DELETE statement conflicted with the REFERENCE constraint "FK_1".' })),
+    ).toEqual({ kind: 'referenced' });
+    expect(
+      integrityViolationOf(queryFailed({ code: 'EREQUEST', number: 547, message: 'The INSERT statement conflicted with the FOREIGN KEY constraint "FK_1".' })),
+    ).toEqual({ kind: 'reference' });
+    expect(integrityViolationOf(queryFailed({ errorNum: 1 }))).toEqual({ kind: 'unique' });
+    expect(integrityViolationOf(queryFailed({ errorNum: 2291 }))).toEqual({ kind: 'reference' });
+    expect(integrityViolationOf(queryFailed({ errorNum: 2292 }))).toEqual({ kind: 'referenced' });
+    expect(integrityViolationOf(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }))).toEqual({ kind: 'unique' });
   });
 
-  it('leaves the other errors of the database to an unexpected error', () => {
-    expect(isDataIntegrityViolation(queryFailed({ code: 'SQLITE_BUSY' }))).toBe(false);
-    expect(isDataIntegrityViolation(queryFailed({ code: '42P01' }))).toBe(false);
-    expect(isDataIntegrityViolation(queryFailed({ code: 'ER_PARSE_ERROR', errno: 1064 }))).toBe(false);
-    expect(isDataIntegrityViolation(queryFailed({ code: 'EREQUEST', number: 208 }))).toBe(false);
-    expect(isDataIntegrityViolation(new Error('unexpected'))).toBe(false);
-    expect(isDataIntegrityViolation(undefined)).toBe(false);
+  it('reads the table and the column of a required value left empty', () => {
+    const violation = { kind: 'notNull', table: 'book', column: 'title' };
+    expect(integrityViolationOf(queryFailed({ code: '23502', table: 'book', column: 'title' }))).toEqual(violation);
+    expect(
+      integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_NOTNULL', message: 'NOT NULL constraint failed: book.title' })),
+    ).toEqual(violation);
+    expect(integrityViolationOf(queryFailed({ code: 'ER_BAD_NULL_ERROR', errno: 1048, message: "Column 'title' cannot be null" }))).toEqual({
+      kind: 'notNull',
+      table: undefined,
+      column: 'title',
+    });
+    expect(
+      integrityViolationOf(
+        queryFailed({ code: 'EREQUEST', number: 515, message: "Cannot insert the value NULL into column 'title', table 'app.dbo.book'; column does not allow nulls." }),
+      ),
+    ).toEqual(violation);
+    expect(integrityViolationOf(queryFailed({ errorNum: 1400, message: 'ORA-01400: cannot insert NULL into ("APP"."BOOK"."TITLE")' }))).toEqual({
+      kind: 'notNull',
+      table: 'BOOK',
+      column: 'TITLE',
+    });
+    expect(integrityViolationOf(queryFailed({ code: 'SQLITE_CONSTRAINT_NOTNULL', message: 'constraint failed' }))).toEqual({ kind: 'notNull' });
+  });
+
+  it('leaves the other errors of the database to an unexpected error, a value its column refuses too', () => {
+    expect(integrityViolationOf(queryFailed({ code: 'SQLITE_BUSY' }))).toBeUndefined();
+    expect(integrityViolationOf(queryFailed({ code: '42P01' }))).toBeUndefined();
+    expect(integrityViolationOf(queryFailed({ code: '22001' }))).toBeUndefined();
+    expect(integrityViolationOf(queryFailed({ code: 'ER_PARSE_ERROR', errno: 1064 }))).toBeUndefined();
+    expect(integrityViolationOf(queryFailed({ code: 'ER_DATA_TOO_LONG', errno: 1406 }))).toBeUndefined();
+    expect(integrityViolationOf(queryFailed({ code: 'EREQUEST', number: 208 }))).toBeUndefined();
+    expect(integrityViolationOf(queryFailed({ code: 'EREQUEST', number: 2628 }))).toBeUndefined();
+    expect(integrityViolationOf(queryFailed({ errorNum: 12899 }))).toBeUndefined();
+    expect(integrityViolationOf(new Error('unexpected'))).toBeUndefined();
+    expect(integrityViolationOf(undefined)).toBeUndefined();
+  });
+});
+
+describe('integrityViolationException', () => {
+  const statusOf = (kind: 'unique' | 'referenced' | 'reference' | 'foreignKey' | 'other', method = 'POST'): number | undefined =>
+    integrityViolationException({ kind }, { method })?.getStatus();
+
+  it('answers a value another record has, and the delete of a record another one references, as a conflict', () => {
+    expect(statusOf('unique')).toBe(HttpStatus.CONFLICT);
+    expect(statusOf('unique', 'PUT')).toBe(HttpStatus.CONFLICT);
+    expect(statusOf('referenced', 'DELETE')).toBe(HttpStatus.CONFLICT);
+    expect(statusOf('foreignKey', 'DELETE')).toBe(HttpStatus.CONFLICT);
+  });
+
+  it('answers a reference to a record the database does not have, and a violation of a kind not told, as a bad request', () => {
+    expect(statusOf('reference')).toBe(HttpStatus.BAD_REQUEST);
+    expect(statusOf('foreignKey')).toBe(HttpStatus.BAD_REQUEST);
+    expect(statusOf('foreignKey', 'PATCH')).toBe(HttpStatus.BAD_REQUEST);
+    expect(statusOf('other')).toBe(HttpStatus.BAD_REQUEST);
+    expect((integrityViolationException({ kind: 'other' }, { method: 'POST' }) as ProblemException).problem).toEqual({
+      message: 'error.dataIntegrityViolation',
+      detail: 'Data integrity violation',
+    });
+  });
+
+  it('answers a required value the request left empty as a validation error of its field', () => {
+    const exception = integrityViolationException({ kind: 'notNull', table: 'BOOK', column: 'TITLE' }, { method: 'POST', body: {} }, dataSource);
+
+    expect(exception?.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    expect((exception as ProblemException).problem).toMatchObject({
+      message: 'error.validation',
+      fieldErrors: [{ objectName: 'book', field: 'title', message: 'title should not be empty', code: 'NotNull' }],
+    });
+    expect(
+      integrityViolationException({ kind: 'notNull', column: 'title' }, { method: 'PATCH', body: { title: null } }, dataSource)?.getStatus(),
+    ).toBe(HttpStatus.BAD_REQUEST);
+  });
+
+  it('leaves a required value the application left empty to an unexpected error', () => {
+    const violation = { kind: 'notNull' as const, table: 'book', column: 'title' };
+    // A value the request gives, a column of no entity, a column not told, and no entities to read.
+    expect(integrityViolationException(violation, { method: 'POST', body: { title: 'A title' } }, dataSource)).toBeUndefined();
+    expect(integrityViolationException({ ...violation, column: 'created_by' }, { method: 'POST', body: {} }, dataSource)).toBeUndefined();
+    expect(integrityViolationException({ kind: 'notNull' }, { method: 'POST', body: {} }, dataSource)).toBeUndefined();
+    expect(integrityViolationException(violation, { method: 'POST', body: {} })).toBeUndefined();
+    expect(integrityViolationException(violation, { method: 'DELETE' }, dataSource)).toBeUndefined();
   });
 });
