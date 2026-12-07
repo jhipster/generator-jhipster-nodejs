@@ -234,19 +234,31 @@ export const createForeignKeys = async (queryRunner: QueryRunner, tableName: str
   }
 };
 
-/** Replaces the foreign keys of columns of a table, for a change of their onDelete or their onUpdate. */
+/** Drops the foreign keys of columns of a table the database has, known by their column, like TypeORM names them. */
+export const dropForeignKeys = async (queryRunner: QueryRunner, tableName: string, columnNames: string[]): Promise<void> => {
+  const table = await queryRunner.getTable(tableName);
+  const dropped = (table?.foreignKeys ?? []).filter(
+    foreignKey => foreignKey.columnNames.length === 1 && columnNames.includes(foreignKey.columnNames[0]),
+  );
+  if (table && dropped.length > 0) {
+    await queryRunner.dropForeignKeys(table, dropped);
+  }
+};
+
+/**
+ * Replaces the foreign keys of columns of a table, for a change of their onDelete or their onUpdate: for the migrations a
+ * former version of the application has as TypeScript, which a database may have run.
+ */
 export const replaceForeignKeys = async (
   queryRunner: QueryRunner,
   tableName: string,
   foreignKeys: MigrationForeignKey[],
 ): Promise<void> => {
-  const table = await existingTable(queryRunner, tableName);
-  const replaced = table.foreignKeys.filter(existing =>
-    foreignKeys.some(foreignKey => existing.columnNames.length === 1 && existing.columnNames[0] === foreignKey.columnName),
+  await dropForeignKeys(
+    queryRunner,
+    tableName,
+    foreignKeys.map(foreignKey => foreignKey.columnName),
   );
-  if (replaced.length > 0) {
-    await queryRunner.dropForeignKeys(table, replaced);
-  }
   await createForeignKeys(queryRunner, tableName, foreignKeys);
 };
 

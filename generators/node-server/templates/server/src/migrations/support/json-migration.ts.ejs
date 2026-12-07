@@ -1,0 +1,274 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+
+import type { ColumnType, MigrationInterface, QueryRunner } from 'typeorm';
+
+import {
+  type MigrationColumn,
+  type MigrationForeignKey,
+  type MigrationJoinColumn,
+  addColumns,
+  createForeignKeys,
+  createJoinTable,
+  createTable,
+  dropColumns,
+  dropForeignKeys,
+} from './schema.ts';
+
+/**
+ * The version of the format of the JSON migrations: a migration is written once, by the generation recording the changelog
+ * of its entity, so the application reads every version written, a newer one refused.
+ */
+export const JSON_MIGRATION_VERSION = 1;
+
+/**
+ * A column of a JSON migration, named like the column of a Liquibase changelog: its type a JavaScript type by its name
+ * (String, Number, Boolean, Date), else one of the database, like the @Column decorator; nullable unless its constraints
+ * say otherwise.
+ */
+export interface JsonMigrationColumn {
+  name: string;
+  type: string;
+  length?: number;
+  precision?: number;
+  scale?: number;
+  enum?: string[];
+  /** A number the database generates. */
+  autoIncrement?: boolean;
+  /** A uuid TypeORM generates. */
+  generated?: 'uuid';
+  constraints?: { primaryKey?: boolean; nullable?: boolean; unique?: boolean };
+}
+
+/** A column of a join table of a JSON migration, with its foreign key. */
+export interface JsonMigrationJoinColumn {
+  name: string;
+  type: string;
+  referencedTableName: string;
+  referencedColumnNames: string;
+  onDelete?: string;
+  onUpdate?: string;
+}
+
+/**
+ * A change of a JSON migration, named like the change of a Liquibase changelog it does, but createJoinTable, the join table
+ * of a many-to-many relationship as TypeORM creates it. A foreign key is known by its column (baseColumnNames), its name
+ * being the one TypeORM gives it.
+ */
+export type JsonMigrationChange =
+  | { createTable: { tableName: string; columns: JsonMigrationColumn[]; relationUniques?: string[] } }
+  | { addColumn: { tableName: string; columns: JsonMigrationColumn[]; relationUniques?: string[] } }
+  | { dropColumn: { tableName: string; columns: { name: string }[] } }
+  | {
+      addForeignKeyConstraint: {
+        baseTableName: string;
+        baseColumnNames: string;
+        referencedTableName: string;
+        referencedColumnNames: string;
+        onDelete?: string;
+        onUpdate?: string;
+      };
+    }
+  | { dropForeignKeyConstraint: { baseTableName: string; baseColumnNames: string } }
+  | { createJoinTable: { tableName: string; joinColumn: JsonMigrationJoinColumn; inverseJoinColumn: JsonMigrationJoinColumn } }
+  | { dropTable: { tableName: string } };
+
+/**
+ * A migration of the schema as data, src/migrations/<changelogDate>-<kind><Entity>.json, like a changeSet of Liquibase: the
+ * migration of a changelog of an entity, which JHipster writes once. The code running its changes is generated again with
+ * the application, so a migration does not depend on the code of the version of the application that wrote it. Its JSON
+ * Schema is json-migration.schema.json.
+ */
+export interface JsonMigration {
+  $schema?: string;
+  version: number;
+  /** The name of the migration, ending with the timestamp TypeORM runs it at. */
+  name: string;
+  comment?: string;
+  /** The checksum of its content (jsonMigrationChecksum). */
+  checksum: string;
+  changes: JsonMigrationChange[];
+  rollback: JsonMigrationChange[];
+}
+
+/**
+ * A value with the keys of its objects sorted, at every depth: the checksum of a migration does not depend on their order,
+ * which a formatter or an editor of the JSON may change.
+ */
+const sortedKeys = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(sortedKeys)
+    : typeof value === 'object' && value !== null
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map(key => [key, sortedKeys((value as Record<string, unknown>)[key])]),
+        )
+      : value;
+
+/**
+ * The checksum of the content of a JSON migration, all of it but its $schema and its checksum, whatever the order of its
+ * keys, like the generation computes it.
+ */
+export const jsonMigrationChecksum = (content: Omit<JsonMigration, '$schema' | 'checksum'>): string =>
+  `sha256:${createHash('sha256').update(JSON.stringify(sortedKeys(content))).digest('hex')}`;
+
+/** The JavaScript types of the columns, by their name. */
+const javascriptTypes: Record<string, ColumnType> = { String, Number, Boolean, Date };
+
+/** The type of a column of a JSON migration: a JavaScript type by its name, else the one of the database. */
+const columnType = (type: string): ColumnType => javascriptTypes[type] ?? (type as ColumnType);
+
+/** The column of schema.ts of a column of a JSON migration. */
+const migrationColumn = ({ constraints = {}, autoIncrement, generated, type, ...column }: JsonMigrationColumn): MigrationColumn => ({
+  ...column,
+  type: columnType(type),
+  primary: constraints.primaryKey ?? false,
+  nullable: !constraints.primaryKey && (constraints.nullable ?? true),
+  unique: constraints.unique ?? false,
+  ...(autoIncrement ? { generated: 'increment' as const } : generated ? { generated } : {}),
+});
+
+/** The join column of schema.ts of a column of a join table of a JSON migration. */
+const migrationJoinColumn = ({ referencedColumnNames, type, ...column }: JsonMigrationJoinColumn): MigrationJoinColumn => ({
+  ...column,
+  type: columnType(type),
+  referencedColumnName: referencedColumnNames,
+});
+
+/** The changes of a JSON migration, by their name. */
+const CHANGES = ['createTable', 'addColumn', 'dropColumn', 'addForeignKeyConstraint', 'dropForeignKeyConstraint', 'createJoinTable', 'dropTable'];
+
+/**
+ * What a JSON migration is not of its format by, if anything: checked when it is read, so that the application refuses it
+ * at its start, not when a database runs it.
+ */
+const formatError = ({ version, name, changes, rollback }: Record<string, unknown>): string | undefined => {
+  if (typeof version !== 'number') {
+    return 'its version is not a number';
+  }
+  if (typeof name !== 'string' || !/^[A-Za-z_$][\w$]*\d{13}$/.test(name)) {
+    return 'its name is not the name of a class ending with the 13 digits of its timestamp';
+  }
+  for (const [property, list] of Object.entries({ changes, rollback })) {
+    if (!Array.isArray(list)) {
+      return `its ${property} are not a list`;
+    }
+    for (const [index, change] of list.entries()) {
+      const keys: string[] = typeof change === 'object' && change !== null ? Object.keys(change as object) : [];
+      if (keys.length !== 1 || !CHANGES.includes(keys[0])) {
+        return `the change ${index + 1} of its ${property} is not one of ${CHANGES.join(', ')}`;
+      }
+      if (typeof (change as Record<string, unknown>)[keys[0]] !== 'object' || (change as Record<string, unknown>)[keys[0]] === null) {
+        return `the ${keys[0]} ${index + 1} of its ${property} is not an object`;
+      }
+    }
+  }
+  return undefined;
+};
+
+/** Runs a change of a JSON migration. */
+const runChange = async (queryRunner: QueryRunner, change: JsonMigrationChange): Promise<void> => {
+  if ('createTable' in change) {
+    const { tableName, columns, relationUniques } = change.createTable;
+    await createTable(queryRunner, tableName, columns.map(migrationColumn), { relationUniques });
+  } else if ('addColumn' in change) {
+    const { tableName, columns, relationUniques } = change.addColumn;
+    await addColumns(queryRunner, tableName, columns.map(migrationColumn), { relationUniques });
+  } else if ('dropColumn' in change) {
+    const { tableName, columns } = change.dropColumn;
+    await dropColumns(
+      queryRunner,
+      tableName,
+      columns.map(column => column.name),
+    );
+  } else if ('addForeignKeyConstraint' in change) {
+    const { baseTableName, baseColumnNames, referencedTableName, referencedColumnNames, onDelete, onUpdate } =
+      change.addForeignKeyConstraint;
+    const foreignKey: MigrationForeignKey = {
+      columnName: baseColumnNames,
+      referencedTableName,
+      referencedColumnName: referencedColumnNames,
+      onDelete,
+      onUpdate,
+    };
+    await createForeignKeys(queryRunner, baseTableName, [foreignKey]);
+  } else if ('dropForeignKeyConstraint' in change) {
+    const { baseTableName, baseColumnNames } = change.dropForeignKeyConstraint;
+    await dropForeignKeys(queryRunner, baseTableName, [baseColumnNames]);
+  } else if ('createJoinTable' in change) {
+    const { tableName, joinColumn, inverseJoinColumn } = change.createJoinTable;
+    await createJoinTable(queryRunner, tableName, migrationJoinColumn(joinColumn), migrationJoinColumn(inverseJoinColumn));
+  } else if ('dropTable' in change) {
+    await queryRunner.dropTable(change.dropTable.tableName, true);
+  } else {
+    throw new Error(`The change ${Object.keys(change).join(', ')} of a JSON migration is unknown`);
+  }
+};
+
+/** Runs the changes of a JSON migration, in their order. */
+export const runChanges = async (queryRunner: QueryRunner, changes: JsonMigrationChange[]): Promise<void> => {
+  for (const change of changes) {
+    await runChange(queryRunner, change);
+  }
+};
+
+/** The class of a migration of TypeORM. */
+export type MigrationClass = new () => MigrationInterface;
+
+/**
+ * The migration of TypeORM of the JSON of a migration: refused when it is not of the format, when its format is newer
+ * than the application reads, or when its content is no longer the one of its checksum, changed since it was written, like Liquibase refuses a changeSet
+ * changed since it ran. Its name is the one of the JSON, ending with its timestamp; its up runs its changes, its down the
+ * ones of its rollback.
+ */
+export const parseJsonMigration = (json: string, fileName: string): MigrationClass => {
+  const parsed: unknown = JSON.parse(json);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error(`The migration ${fileName} is not a JSON migration: it is not an object`);
+  }
+  const error = formatError(parsed as Record<string, unknown>);
+  if (error) {
+    throw new Error(`The migration ${fileName} is not a JSON migration: ${error}`);
+  }
+  const { $schema: _schema, checksum, ...content } = parsed as JsonMigration;
+  if (content.version > JSON_MIGRATION_VERSION) {
+    throw new Error(`The migration ${fileName} has the version ${content.version} of the format, newer than the application reads`);
+  }
+  const computed = jsonMigrationChecksum(content);
+  if (checksum !== computed) {
+    throw new Error(
+      `The migration ${fileName} was changed since it was written, its checksum ${checksum} is not the one of its content, ${computed}: a migration a database ran is never changed, a new migration changes the schema instead. To keep the change, set its checksum to ${computed}.`,
+    );
+  }
+  const { name, changes, rollback } = content;
+  // A class named like the migration, as TypeORM names a migration by its class.
+  const { [name]: migrationClass } = {
+    [name]: class implements MigrationInterface {
+      name = name;
+
+      async up(queryRunner: QueryRunner): Promise<void> {
+        await runChanges(queryRunner, changes);
+      }
+
+      async down(queryRunner: QueryRunner): Promise<void> {
+        await runChanges(queryRunner, rollback);
+      }
+    },
+  };
+  return migrationClass;
+};
+
+/** The migration of TypeORM of a JSON migration of src/migrations, by the name of its file (parseJsonMigration). */
+export const jsonMigration = (fileName: string): MigrationClass =>
+  parseJsonMigration(readFileSync(new URL(`../${fileName}.json`, import.meta.url), 'utf8'), fileName);
+
+/**
+ * The migrations of TypeORM of every JSON migration of src/migrations, in the order of their files: the ones the typeorm CLI
+ * runs (ormconfig.ts), with the migrations of TypeScript of the folder.
+ */
+export const jsonMigrations = (): MigrationClass[] =>
+  readdirSync(new URL('..', import.meta.url))
+    .filter(file => file.endsWith('.json'))
+    .sort()
+    .map(file => jsonMigration(file.slice(0, -'.json'.length)));

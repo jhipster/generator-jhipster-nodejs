@@ -1,0 +1,159 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { QueryRunner } from 'typeorm';
+
+import { type JsonMigration, jsonMigrationChecksum, parseJsonMigration, runChanges } from './json-migration.ts';
+import * as schema from './schema.ts';
+
+vi.mock('./schema.ts', () => ({
+  addColumns: vi.fn(),
+  createForeignKeys: vi.fn(),
+  createJoinTable: vi.fn(),
+  createTable: vi.fn(),
+  dropColumns: vi.fn(),
+  dropForeignKeys: vi.fn(),
+}));
+
+describe('JSON migrations', () => {
+  const content: Omit<JsonMigration, '$schema' | 'checksum'> = {
+    version: 1,
+    name: 'AddedEntityBook1704067260000',
+    comment: 'Added the entity Book.',
+    changes: [
+      {
+        createTable: {
+          tableName: 'book',
+          columns: [
+            { name: 'id', type: 'Number', autoIncrement: true, constraints: { primaryKey: true } },
+            { name: 'title', type: 'String', constraints: { nullable: false, unique: true } },
+            { name: 'price', type: 'decimal', precision: 21, scale: 2 },
+          ],
+        },
+      },
+    ],
+    rollback: [{ dropTable: { tableName: 'book' } }],
+  };
+  const fileOf = (migration: Omit<JsonMigration, '$schema' | 'checksum'>, checksum = jsonMigrationChecksum(migration)): string =>
+    JSON.stringify({ $schema: './support/json-migration.schema.json', ...migration, checksum }, null, 2);
+  const dropTable = vi.fn();
+  const queryRunner = { dropTable } as unknown as QueryRunner;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('gives the migration of TypeORM named like the JSON, its up running its changes and its down its rollback', async () => {
+    const Migration = parseJsonMigration(fileOf(content), '20240101000100-AddedEntityBook');
+    const migration = new Migration();
+
+    expect(Migration.name).toBe('AddedEntityBook1704067260000');
+    expect(migration.name).toBe('AddedEntityBook1704067260000');
+    await migration.up(queryRunner);
+    expect(schema.createTable).toHaveBeenCalledWith(
+      queryRunner,
+      'book',
+      [
+        { name: 'id', type: Number, primary: true, nullable: false, unique: false, generated: 'increment' },
+        { name: 'title', type: String, primary: false, nullable: false, unique: true },
+        { name: 'price', type: 'decimal', precision: 21, scale: 2, primary: false, nullable: true, unique: false },
+      ],
+      { relationUniques: undefined },
+    );
+    expect(dropTable).not.toHaveBeenCalled();
+    await migration.down(queryRunner);
+    expect(dropTable).toHaveBeenCalledWith('book', true);
+  });
+
+  it('refuses a migration changed since it was written, its content no longer the one of its checksum', () => {
+    const file = fileOf(content).replace('"title"', '"name"');
+
+    expect(() => parseJsonMigration(file, '20240101000100-AddedEntityBook')).toThrow(
+      /^The migration 20240101000100-AddedEntityBook was changed since it was written/,
+    );
+  });
+
+  it('reads a migration whatever the order of its keys, its checksum the same', () => {
+    // The keys of every object in the other order, the items of the lists in theirs.
+    const reversed = (value: unknown): unknown =>
+      Array.isArray(value)
+        ? value.map(reversed)
+        : typeof value === 'object' && value !== null
+          ? Object.fromEntries(
+              Object.entries(value)
+                .reverse()
+                .map(([key, item]) => [key, reversed(item)]),
+            )
+          : value;
+    const reordered = reversed(content) as typeof content;
+
+    expect(Object.keys(reordered)).toEqual(Object.keys(content).reverse());
+    expect(jsonMigrationChecksum(reordered)).toBe(jsonMigrationChecksum(content));
+    expect(new (parseJsonMigration(fileOf(reordered), '20240101000100-AddedEntityBook'))().name).toBe('AddedEntityBook1704067260000');
+  });
+
+  it('refuses a file that is not of the format, when it is read', () => {
+    const parse = (migration: unknown): (() => unknown) => () => parseJsonMigration(JSON.stringify(migration), '20240101000100-AddedEntityBook');
+    const prefix = 'The migration 20240101000100-AddedEntityBook is not a JSON migration: ';
+
+    expect(parse([])).toThrow(`${prefix}it is not an object`);
+    expect(parse({ ...content, version: '1' })).toThrow(`${prefix}its version is not a number`);
+    expect(parse({ ...content, name: 'AddedEntityBook' })).toThrow(`${prefix}its name is not the name of a class ending with the 13 digits`);
+    expect(parse({ ...content, rollback: undefined })).toThrow(`${prefix}its rollback are not a list`);
+    expect(parse({ ...content, changes: [{ renameTable: { tableName: 'book' } }] })).toThrow(`${prefix}the change 1 of its changes is not one of`);
+    expect(parse({ ...content, changes: [{ dropTable: { tableName: 'a' }, createTable: {} }] })).toThrow(`${prefix}the change 1 of its changes`);
+    expect(parse({ ...content, rollback: [{ dropTable: 'book' }] })).toThrow(`${prefix}the dropTable 1 of its rollback is not an object`);
+  });
+
+  it('refuses a format newer than the application reads', () => {
+    expect(() => parseJsonMigration(fileOf({ ...content, version: 2 }), '20240101000100-AddedEntityBook')).toThrow(
+      'The migration 20240101000100-AddedEntityBook has the version 2 of the format, newer than the application reads',
+    );
+  });
+
+  it('adds and drops the foreign keys of columns, known by their column', async () => {
+    await runChanges(queryRunner, [
+      { dropForeignKeyConstraint: { baseTableName: 'book', baseColumnNames: 'authorId' } },
+      {
+        addForeignKeyConstraint: {
+          baseTableName: 'book',
+          baseColumnNames: 'authorId',
+          referencedTableName: 'author',
+          referencedColumnNames: 'id',
+          onDelete: 'CASCADE',
+        },
+      },
+    ]);
+
+    expect(schema.dropForeignKeys).toHaveBeenCalledWith(queryRunner, 'book', ['authorId']);
+    expect(schema.createForeignKeys).toHaveBeenCalledWith(queryRunner, 'book', [
+      { columnName: 'authorId', referencedTableName: 'author', referencedColumnName: 'id', onDelete: 'CASCADE', onUpdate: undefined },
+    ]);
+  });
+
+  it('adds and drops columns, and creates a join table with its foreign keys', async () => {
+    await runChanges(queryRunner, [
+      { addColumn: { tableName: 'book', columns: [{ name: 'tagId', type: 'Number' }], relationUniques: ['tagId'] } },
+      { dropColumn: { tableName: 'book', columns: [{ name: 'legacy' }] } },
+      {
+        createJoinTable: {
+          tableName: 'rel_book__tag',
+          joinColumn: { name: 'book_id', type: 'Number', referencedTableName: 'book', referencedColumnNames: 'id' },
+          inverseJoinColumn: { name: 'tag_id', type: 'uuid', referencedTableName: 'tag', referencedColumnNames: 'id', onDelete: 'CASCADE' },
+        },
+      },
+    ]);
+
+    expect(schema.addColumns).toHaveBeenCalledWith(
+      queryRunner,
+      'book',
+      [{ name: 'tagId', type: Number, primary: false, nullable: true, unique: false }],
+      { relationUniques: ['tagId'] },
+    );
+    expect(schema.dropColumns).toHaveBeenCalledWith(queryRunner, 'book', ['legacy']);
+    expect(schema.createJoinTable).toHaveBeenCalledWith(
+      queryRunner,
+      'rel_book__tag',
+      { name: 'book_id', type: Number, referencedTableName: 'book', referencedColumnName: 'id' },
+      { name: 'tag_id', type: 'uuid', referencedTableName: 'tag', referencedColumnName: 'id', onDelete: 'CASCADE' },
+    );
+  });
+});
