@@ -1928,6 +1928,9 @@ error gives. The code running them,
 application, so a migration written by a former version keeps running with the code of the current one. \`nest build\`
 copies them to \`dist/migrations\`.
 
+A migration of an entity a former version of the application has as TypeScript (\`src/migrations/<date>-<kind><Entity>.ts\`)
+is kept as it is, registered by its class and not written as JSON: a database may have run it.
+
 Like the incremental changelogs of Liquibase, a regeneration keeps the migrations of an entity and generates the ones of
 its changes since, run after the others (their timestamp plus 6000000000000):
 \`<changelogDate>-UpdatedEntity<Entity>.json\` adds the columns of the added fields and drops the ones of the removed fields,

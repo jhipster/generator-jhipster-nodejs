@@ -1921,5 +1921,49 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         expect(warnings().filter(warning => warning.startsWith('The migration '))).toEqual([]);
       });
     });
+
+    describe('regenerated over the migrations a former version of the blueprint wrote as TypeScript', () => {
+      const typescriptMigration = className =>
+        `export class ${className} implements MigrationInterface {\n  async up(): Promise<void> {}\n  async down(): Promise<void> {}\n}\n`;
+
+      beforeAll(async function () {
+        // The migrations of the project as TypeScript, not as JSON: the one of an entity created again has a class of its own.
+        result.fs.delete(join(result.cwd, migrationsDir, '20200101000100-AddedEntityCustomer.json'));
+        result.fs.write(join(result.cwd, migrationsDir, '20200101000100-AddedEntityCustomer.ts'), '// Edited.\n');
+        result.fs.delete(join(result.cwd, migrationsDir, '20200101000200-AddedEntityOrder.json'));
+        result.fs.write(
+          join(result.cwd, migrationsDir, '20200101000200-AddedEntityOrder.ts'),
+          typescriptMigration('AddedEntityOrder7577836920000'),
+        );
+        await result
+          .create(SUB_GENERATOR_NAMESPACE)
+          .withOptions({ ignoreNeedlesError: true })
+          .withJHipsterGenerators()
+          .withConfiguredBlueprint()
+          .run();
+      });
+
+      it('should keep them as they are, not written as JSON, a database may have run them', () => {
+        result.assertNoFile([
+          join(migrationsDir, '20200101000100-AddedEntityCustomer.json'),
+          join(migrationsDir, '20200101000200-AddedEntityOrder.json'),
+        ]);
+        expect(result.fs.read(join(result.cwd, migrationsDir, '20200101000100-AddedEntityCustomer.ts'))).toBe('// Edited.\n');
+        expect(warnings().filter(warning => warning.startsWith('The migration '))).toEqual([]);
+      });
+
+      it('should register them by the class their file exports, else the one of the name of their file, with the JSON ones', () => {
+        const ormConfig = result.fs.read(join(result.cwd, 'server/src/orm.config.ts'));
+        expect(ormConfig).toContain(
+          "import { AddedEntityCustomer1577836860000 } from './migrations/20200101000100-AddedEntityCustomer.ts';",
+        );
+        expect(ormConfig).toContain("import { AddedEntityOrder7577836920000 } from './migrations/20200101000200-AddedEntityOrder.ts';");
+        expect(ormConfig).toMatch(/^\s*AddedEntityCustomer1577836860000,$/m);
+        expect(ormConfig).toMatch(/^\s*AddedEntityOrder7577836920000,$/m);
+        expect(ormConfig).not.toContain("jsonMigration('20200101000100-AddedEntityCustomer')");
+        expect(ormConfig).not.toContain("jsonMigration('20200101000200-AddedEntityOrder')");
+        expect(ormConfig).toContain("jsonMigration('20200101000200-AddedEntityConstraintsOrder'),");
+      });
+    });
   });
 });

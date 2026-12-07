@@ -92,11 +92,26 @@ export interface JsonMigration {
 }
 
 /**
- * The checksum of the content of a JSON migration, all of it but its $schema and its checksum, in the order of its keys,
- * like the generation computes it.
+ * A value with the keys of its objects sorted, at every depth: the checksum of a migration does not depend on their order,
+ * which a formatter or an editor of the JSON may change.
+ */
+const sortedKeys = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(sortedKeys)
+    : typeof value === 'object' && value !== null
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map(key => [key, sortedKeys((value as Record<string, unknown>)[key])]),
+        )
+      : value;
+
+/**
+ * The checksum of the content of a JSON migration, all of it but its $schema and its checksum, whatever the order of its
+ * keys, like the generation computes it.
  */
 export const jsonMigrationChecksum = (content: Omit<JsonMigration, '$schema' | 'checksum'>): string =>
-  `sha256:${createHash('sha256').update(JSON.stringify(content)).digest('hex')}`;
+  `sha256:${createHash('sha256').update(JSON.stringify(sortedKeys(content))).digest('hex')}`;
 
 /** The JavaScript types of the columns, by their name. */
 const javascriptTypes: Record<string, ColumnType> = { String, Number, Boolean, Date };
@@ -120,6 +135,37 @@ const migrationJoinColumn = ({ referencedColumnNames, type, ...column }: JsonMig
   type: columnType(type),
   referencedColumnName: referencedColumnNames,
 });
+
+/** The changes of a JSON migration, by their name. */
+const CHANGES = ['createTable', 'addColumn', 'dropColumn', 'addForeignKeyConstraint', 'dropForeignKeyConstraint', 'createJoinTable', 'dropTable'];
+
+/**
+ * What a JSON migration is not of its format by, if anything: checked when it is read, so that the application refuses it
+ * at its start, not when a database runs it.
+ */
+const formatError = ({ version, name, changes, rollback }: Record<string, unknown>): string | undefined => {
+  if (typeof version !== 'number') {
+    return 'its version is not a number';
+  }
+  if (typeof name !== 'string' || !/^[A-Za-z_$][\w$]*\d{13}$/.test(name)) {
+    return 'its name is not the name of a class ending with the 13 digits of its timestamp';
+  }
+  for (const [property, list] of Object.entries({ changes, rollback })) {
+    if (!Array.isArray(list)) {
+      return `its ${property} are not a list`;
+    }
+    for (const [index, change] of list.entries()) {
+      const keys: string[] = typeof change === 'object' && change !== null ? Object.keys(change as object) : [];
+      if (keys.length !== 1 || !CHANGES.includes(keys[0])) {
+        return `the change ${index + 1} of its ${property} is not one of ${CHANGES.join(', ')}`;
+      }
+      if (typeof (change as Record<string, unknown>)[keys[0]] !== 'object' || (change as Record<string, unknown>)[keys[0]] === null) {
+        return `the ${keys[0]} ${index + 1} of its ${property} is not an object`;
+      }
+    }
+  }
+  return undefined;
+};
 
 /** Runs a change of a JSON migration. */
 const runChange = async (queryRunner: QueryRunner, change: JsonMigrationChange): Promise<void> => {
@@ -171,13 +217,21 @@ export const runChanges = async (queryRunner: QueryRunner, changes: JsonMigratio
 export type MigrationClass = new () => MigrationInterface;
 
 /**
- * The migration of TypeORM of the JSON of a migration: refused when its format is newer than the application reads, or
- * when its content is no longer the one of its checksum, changed since it was written, like Liquibase refuses a changeSet
+ * The migration of TypeORM of the JSON of a migration: refused when it is not of the format, when its format is newer
+ * than the application reads, or when its content is no longer the one of its checksum, changed since it was written, like Liquibase refuses a changeSet
  * changed since it ran. Its name is the one of the JSON, ending with its timestamp; its up runs its changes, its down the
  * ones of its rollback.
  */
 export const parseJsonMigration = (json: string, fileName: string): MigrationClass => {
-  const { $schema: _schema, checksum, ...content } = JSON.parse(json) as JsonMigration;
+  const parsed: unknown = JSON.parse(json);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error(`The migration ${fileName} is not a JSON migration: it is not an object`);
+  }
+  const error = formatError(parsed as Record<string, unknown>);
+  if (error) {
+    throw new Error(`The migration ${fileName} is not a JSON migration: ${error}`);
+  }
+  const { $schema: _schema, checksum, ...content } = parsed as JsonMigration;
   if (content.version > JSON_MIGRATION_VERSION) {
     throw new Error(`The migration ${fileName} has the version ${content.version} of the format, newer than the application reads`);
   }

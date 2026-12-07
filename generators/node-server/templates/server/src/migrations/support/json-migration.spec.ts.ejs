@@ -71,6 +71,38 @@ describe('JSON migrations', () => {
     );
   });
 
+  it('reads a migration whatever the order of its keys, its checksum the same', () => {
+    // The keys of every object in the other order, the items of the lists in theirs.
+    const reversed = (value: unknown): unknown =>
+      Array.isArray(value)
+        ? value.map(reversed)
+        : typeof value === 'object' && value !== null
+          ? Object.fromEntries(
+              Object.entries(value)
+                .reverse()
+                .map(([key, item]) => [key, reversed(item)]),
+            )
+          : value;
+    const reordered = reversed(content) as typeof content;
+
+    expect(Object.keys(reordered)).toEqual(Object.keys(content).reverse());
+    expect(jsonMigrationChecksum(reordered)).toBe(jsonMigrationChecksum(content));
+    expect(new (parseJsonMigration(fileOf(reordered), '20240101000100-AddedEntityBook'))().name).toBe('AddedEntityBook1704067260000');
+  });
+
+  it('refuses a file that is not of the format, when it is read', () => {
+    const parse = (migration: unknown): (() => unknown) => () => parseJsonMigration(JSON.stringify(migration), '20240101000100-AddedEntityBook');
+    const prefix = 'The migration 20240101000100-AddedEntityBook is not a JSON migration: ';
+
+    expect(parse([])).toThrow(`${prefix}it is not an object`);
+    expect(parse({ ...content, version: '1' })).toThrow(`${prefix}its version is not a number`);
+    expect(parse({ ...content, name: 'AddedEntityBook' })).toThrow(`${prefix}its name is not the name of a class ending with the 13 digits`);
+    expect(parse({ ...content, rollback: undefined })).toThrow(`${prefix}its rollback are not a list`);
+    expect(parse({ ...content, changes: [{ renameTable: { tableName: 'book' } }] })).toThrow(`${prefix}the change 1 of its changes is not one of`);
+    expect(parse({ ...content, changes: [{ dropTable: { tableName: 'a' }, createTable: {} }] })).toThrow(`${prefix}the change 1 of its changes`);
+    expect(parse({ ...content, rollback: [{ dropTable: 'book' }] })).toThrow(`${prefix}the dropTable 1 of its rollback is not an object`);
+  });
+
   it('refuses a format newer than the application reads', () => {
     expect(() => parseJsonMigration(fileOf({ ...content, version: 2 }), '20240101000100-AddedEntityBook')).toThrow(
       'The migration 20240101000100-AddedEntityBook has the version 2 of the format, newer than the application reads',

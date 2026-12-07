@@ -14,6 +14,7 @@ import {
   joinTable,
   jsonMigration,
   jsonMigrationChecksum,
+  migrationOfFile,
   primaryKeyColumn,
   typeormCamelCase,
   typescriptColumnType,
@@ -488,6 +489,36 @@ describe('jsonMigration', () => {
     expect(Object.keys(content)).toEqual(['version', 'name', 'comment', 'changes', 'rollback']);
     expect(checksum).toBe(jsonMigrationChecksum(content));
     expect(jsonMigrationChecksum({ ...content, comment: 'Changed.' })).not.toBe(checksum);
+    // Whatever the order of its keys, at every depth.
+    const { version, name, comment, changes, rollback } = content;
+    const reordered = changes.map(change =>
+      Object.fromEntries(Object.entries(change).map(([key, value]) => [key, Object.fromEntries(Object.entries(value).reverse())])),
+    );
+    expect(jsonMigrationChecksum({ rollback, changes: reordered, comment, name, version })).toBe(checksum);
+    expect(jsonMigrationChecksum({ ...content, changes: [...changes].reverse(), rollback: [...rollback, ...rollback] })).not.toBe(checksum);
+  });
+});
+
+describe('migrationOfFile', () => {
+  it('gives the class of a TypeScript migration by its file, named by the date of its changelog, its timestamp by its kind', () => {
+    const timestamp = changelogDateToTimestamp('20231215172515');
+    expect(migrationOfFile('20231215172515-AddedEntityCustomer')).toEqual({
+      fileName: '20231215172515-AddedEntityCustomer',
+      className: `AddedEntityCustomer${timestamp}`,
+    });
+    expect(migrationOfFile('20231215172515-AddedEntityConstraintsCustomer').className).toBe(
+      `AddedEntityConstraintsCustomer${timestamp + CONSTRAINTS_TIMESTAMP_OFFSET}`,
+    );
+    expect(migrationOfFile('20231215172515-UpdatedEntityConstraintsCustomer').className).toBe(
+      `UpdatedEntityConstraintsCustomer${timestamp + MIGRATION_TIMESTAMP_OFFSET + 1}`,
+    );
+  });
+
+  it('gives the class of a migration by its file named up to 0.0.2 of the blueprint, the timestamp at the end of its name', () => {
+    expect(migrationOfFile('7703274738000-UpdatedEntityCustomer')).toEqual({
+      fileName: '7703274738000-UpdatedEntityCustomer',
+      className: 'UpdatedEntityCustomer7703274738000',
+    });
   });
 });
 

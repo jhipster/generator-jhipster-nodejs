@@ -485,6 +485,20 @@ export const removedEntityMigration = ({ entityName, changelogDate, previousEnti
 };
 
 /**
+ * The class of a migration a former version of the blueprint wrote as TypeScript, by the name of its file:
+ * `<changelogDate>-<kind><Entity>`, its class `<kind><Entity><timestamp>`, or a file named up to 0.0.2 of the blueprint,
+ * `<timestamp>-<kind><Entity>`, which a changelog of an update recorded then keeps.
+ */
+export const migrationOfFile = fileName => {
+  const [, changelogDate, kind, entityClass] =
+    new RegExp(`^(\\d{14})-(${Object.keys(migrationTimestampOffsets).join('|')})(\\w+)$`).exec(fileName) ?? [];
+  if (changelogDate) {
+    return { fileName, className: migrationName(kind, entityClass, changelogDate).className };
+  }
+  return { fileName, className: fileName.replace(/^(\d{13})-(\w+)$/, '$2$1') };
+};
+
+/**
  * The fields and the relationships an update changelog of an entity adds and removes: the added ones the entity has,
  * prepared; the removed ones the entity before the changelog has (its previousEntity, of this generation only), by the
  * names of their columns. A relationship changed in its type, its other entity, its side or its join column
@@ -648,12 +662,30 @@ export const updatedConstraintsMigration = ({
 export const JSON_MIGRATION_SCHEMA = './support/json-migration.schema.json';
 
 /**
- * The checksum of the content of a JSON migration, all of it but its $schema and its checksum, in the order of its keys:
- * the generated application refuses a migration whose content is no longer the one it was written with, like Liquibase
+ * A value with the keys of its objects sorted, at every depth: the checksum of a migration does not depend on their order,
+ * which a formatter or an editor of the JSON may change.
+ */
+const sortedKeys = value =>
+  Array.isArray(value)
+    ? value.map(sortedKeys)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map(key => [key, sortedKeys(value[key])]),
+        )
+      : value;
+
+/**
+ * The checksum of the content of a JSON migration, all of it but its $schema and its checksum, whatever the order of its
+ * keys: the generated application refuses a migration whose content is no longer the one it was written with, like Liquibase
  * refuses a changeSet changed since it ran (src/migrations/support/json-migration.ts computes it the same way).
  * @param {Record<string, unknown>} content the content of the migration
  */
-export const jsonMigrationChecksum = content => `sha256:${createHash('sha256').update(JSON.stringify(content)).digest('hex')}`;
+export const jsonMigrationChecksum = content =>
+  `sha256:${createHash('sha256')
+    .update(JSON.stringify(sortedKeys(content)))
+    .digest('hex')}`;
 
 /**
  * The JSON of a migration of a changelog, which the generated application reads: its JSON Schema, the version of its
