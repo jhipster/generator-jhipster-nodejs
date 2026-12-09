@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
+import { apiFakeValue, apiValue } from './api-fake-data.js';
 import { bigDecimalPrecision } from './columns.js';
 import { serverEnumInfo } from './enums.js';
 
@@ -43,6 +44,19 @@ export const CONSTRAINTS_TIMESTAMP_OFFSET = 3 * 10 ** 12;
  */
 export const MIGRATION_TIMESTAMP_OFFSET = 6 * 10 ** 12;
 
+/**
+ * The offset of the timestamps of the fake data migrations: the timestamp of the table of the entity, or of the latest
+ * entity its rows reference, plus 1500000000000, after the tables of the entities created up to 47 years later and before
+ * the constraints migrations.
+ */
+export const FAKE_DATA_TIMESTAMP_OFFSET = 1.5 * 10 ** 12;
+
+/** The context of the fake data migrations: the application runs them when its database.contexts has it (the dev profile). */
+export const FAKE_DATA_CONTEXT = 'faker';
+
+/** The number of rows of the fake data of an entity: more than a page of the client (20), its pagination shown. */
+export const FAKE_DATA_ROWS = 30;
+
 /** The JavaScript timestamp (milliseconds, UTC) of a changelogDate of JHipster (yyyyMMddHHmmss). */
 export const changelogDateToTimestamp = changelogDate => {
   const [, year, month, day, hours, minutes, seconds] = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(changelogDate) ?? [];
@@ -58,6 +72,7 @@ export const changelogDateToTimestamp = changelogDate => {
  * fields.
  */
 const migrationTimestampOffsets = {
+  FakeData: FAKE_DATA_TIMESTAMP_OFFSET,
   AddedEntityConstraints: CONSTRAINTS_TIMESTAMP_OFFSET,
   AddedEntity: 0,
   UpdatedEntityConstraints: MIGRATION_TIMESTAMP_OFFSET + 1,
@@ -397,6 +412,190 @@ export const constraintsMigration = (entity, changelogDate = entity.changelogDat
   };
 };
 
+/** The relationships of an entity whose join column a row must fill: the required ones. */
+const requiredJoinColumnRelationships = entity => joinColumnRelationships(entity).filter(relationship => relationship.columnRequired);
+
+/** Whether an entity gets no fake data: skipFakeData, of the application or of the entity, or an entity without table here. */
+const skipsFakeData = (entity, application) =>
+  Boolean(application.skipFakeData || entity.skipFakeData || entity.skipServer || entity.primaryKey?.derived);
+
+/**
+ * The number of rows the fake data of an entity can give to the rows referencing it: the users and the authorities the
+ * application seeds, 2 of each, the rows of the fake data of an entity of the application, none for an entity without fake
+ * data. An entity in a cycle of required relationships has none: no row of it can be stored first.
+ */
+const fakeDataCount = (entity, application, visiting = new Set()) => {
+  if (entity.builtInUser || entity.builtInAuthority) {
+    return application.generateBuiltInUserEntity && application.generateBuiltInAuthorityEntity ? 2 : 0;
+  }
+  if (entity.builtIn || skipsFakeData(entity, application) || visiting.has(entity)) return 0;
+  const counts = requiredJoinColumnRelationships(entity).map(relationship => {
+    const count = fakeDataCount(relationship.otherEntity, application, new Set([...visiting, entity]));
+    // Each row of a one-to-one relationship references a row of its own; the ones of a many-to-one share them.
+    return relationship.relationshipOneToOne || count === 0 ? count : FAKE_DATA_ROWS;
+  });
+  return Math.min(FAKE_DATA_ROWS, ...counts);
+};
+
+/**
+ * When the fake data of an entity is loaded: after the fake data of the entities its rows reference, at the latest of
+ * their dates (runDate), one millisecond later for each level of reference (depth).
+ */
+const fakeDataTiming = (entity, changelogDate, visiting = new Set()) => {
+  const references = requiredJoinColumnRelationships(entity)
+    .map(relationship => relationship.otherEntity)
+    .filter(other => !other.builtIn && other !== entity && !visiting.has(other) && other.changelogDate)
+    .map(other => fakeDataTiming(other, other.changelogDate, new Set([...visiting, entity])));
+  return {
+    runDate: [changelogDate, ...references.map(reference => reference.runDate)].sort().at(-1),
+    depth: references.length > 0 ? Math.max(...references.map(reference => reference.depth)) + 1 : 0,
+  };
+};
+
+/** A PNG image of one transparent pixel, base64: the fake value of a binary blob. */
+const FAKE_IMAGE = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=';
+
+/**
+ * A fake value of a field of a row, as the API exchanges it: the one of JHipster, but the blobs, whose fake value is the
+ * path of a file of the fake data of Liquibase: a text of its own for a text blob, an image for a binary one.
+ */
+const fakeDataValue = (entity, field) => {
+  if (field.fieldTypeBlobContent === 'text') return entity.faker.lorem.paragraph();
+  if (field.fieldTypeBinary) return apiValue(field, FAKE_IMAGE);
+  return apiFakeValue(field);
+};
+
+/**
+ * The column of the rows of fake data of a field: its name, its type, and the type of its values when the database stores
+ * another.
+ * @param {any} field the field
+ * @param {{ name: string, type: any }} [column] its column, the one of the field unless given
+ */
+const fakeDataColumn = (field, column = fieldColumn(field)) => ({
+  name: column.name,
+  type: column.type,
+  ...(field.nodejsColumnTransformer === 'duration' ? { valueType: 'duration' } : {}),
+});
+
+/**
+ * The migration loading the fake data of an entity, based on the fake data of the JHipster reference application: run by the
+ * application with the faker context only (the dev profile), after the table of the entity and the fake data its rows
+ * reference. Its rows are a JSON file of its own, src/migrations/fake-data/<changelogDate>-<table>.json, which the
+ * checksum of the migration does not cover, so they can be edited: each row gives the values of its columns as the API
+ * exchanges them, a generated number id left to the database, and the join column of a required relationship the number of
+ * the row of the other table it references, in the order of its primary key (the id that table gives its rows is not
+ * known). None for an entity without fake data, or without a row its required relationships can reference.
+ * @param {any} entity the entity, prepared
+ * @param {any} application the application
+ */
+export const fakeDataMigration = (entity, application, changelogDate = entity.changelogDate, recreations = new Map()) => {
+  const count = fakeDataCount(entity, application);
+  if (count === 0) return undefined;
+  const tableName = entity.entityTableName;
+  const idColumn = primaryKeyColumn(entity);
+  // The fields of the table, the id first: a number the database generates is not given.
+  const fields = [
+    ...entity.fields.filter(field => field.id && idColumn.generated !== 'increment'),
+    ...entity.fields.filter(field => !field.id),
+  ];
+  const relationships = requiredJoinColumnRelationships(entity);
+  const columnOf = field => (field.id ? idColumn : fieldColumn(field));
+  entity.resetFakerSeed('nodejs-fake-data');
+  const rows = [];
+  for (let index = 0; index < count; index++) {
+    const row = {};
+    let complete = true;
+    for (const field of fields) {
+      const value = fakeDataValue(entity, field);
+      if (value === undefined || value === null) {
+        complete &&= !(field.id || field.fieldValidationRequired);
+      } else {
+        row[columnOf(field).name] = value;
+      }
+    }
+    for (const relationship of relationships) {
+      const others = fakeDataCount(relationship.otherEntity, application);
+      // The row of the same number, else, the other entity having fewer rows, any of them.
+      row[joinColumnName(relationship)] = index < others ? index + 1 : entity.faker.number.int({ min: 1, max: others });
+    }
+    if (complete) rows.push(row);
+  }
+  if (rows.length === 0) return undefined;
+  const { runDate, depth } = fakeDataTiming(entity, changelogDate);
+  const name = migrationName('FakeData', entity.entityClass, changelogDate, {
+    runDate,
+    // Created again after its removal: after the migration creating its table again.
+    offset: (recreations.has(entity.name) ? MIGRATION_TIMESTAMP_OFFSET + 2 : FAKE_DATA_TIMESTAMP_OFFSET) + depth,
+  });
+  const file = `fake-data/${changelogDate}-${tableName}.json`;
+  return {
+    ...name,
+    comment: `Loads the fake data of the entity ${entity.entityClass} into its empty table, with the ${FAKE_DATA_CONTEXT} context only: the rows of ${file}, which can be edited. Not removed on the rollback.`,
+    context: FAKE_DATA_CONTEXT,
+    changes: [
+      {
+        loadData: {
+          tableName,
+          file,
+          columns: [
+            ...fields.map(field => fakeDataColumn(field, columnOf(field))),
+            ...relationships.map(relationship => ({
+              ...referenceColumn(joinColumnName(relationship), relationship.otherEntity),
+              referencedTableName: relationship.otherEntity.entityTableName,
+              referencedColumnNames: relationship.otherEntity.primaryKey.name,
+            })),
+          ],
+        },
+      },
+    ],
+    rollback: [],
+    fakeData: { file, rows },
+  };
+};
+
+/**
+ * The migration loading the fake data of the fields an update changelog adds to an entity, based on the fake data of the
+ * JHipster reference application: run with the faker context only, after the migrations of the update, the columns added. Its rows,
+ * src/migrations/fake-data/<changelogDate>-<table>.json, give the values of the added columns to the rows of the table in
+ * the order of its primary key, the ones the fake data of its creation loaded in a new database: a row with a value in one
+ * of them already keeps it. None for an entity without fake data, or without an added field.
+ * @param {{ entity: any, changelogDate: string, addedFields: any[] }} changes the changes of the changelog (changelogChanges)
+ * @param {any} application the application
+ */
+export const updatedFakeDataMigration = ({ entity, changelogDate, addedFields }, application) => {
+  const fields = addedFields.filter(field => !field.id);
+  if (fields.length === 0 || fakeDataCount(entity, application) === 0) return undefined;
+  const tableName = entity.entityTableName;
+  entity.resetFakerSeed(`nodejs-fake-data-${changelogDate}`);
+  const rows = Array.from({ length: FAKE_DATA_ROWS }, () =>
+    Object.fromEntries(
+      fields
+        .map(field => [fieldColumn(field).name, fakeDataValue(entity, field)])
+        .filter(([, value]) => value !== undefined && value !== null),
+    ),
+  );
+  if (rows.every(row => Object.keys(row).length === 0)) return undefined;
+  const file = `fake-data/${changelogDate}-${tableName}.json`;
+  return {
+    // After the fields and the relationships of the update.
+    ...migrationName('FakeData', entity.entityClass, changelogDate, { offset: MIGRATION_TIMESTAMP_OFFSET + 2 }),
+    comment: `Loads the fake data of the fields added to the entity ${entity.entityClass} into its rows, in the order of its primary key, with the ${FAKE_DATA_CONTEXT} context only: the rows of ${file}, which can be edited. Not removed on the rollback.`,
+    context: FAKE_DATA_CONTEXT,
+    changes: [
+      {
+        loadUpdateData: {
+          tableName,
+          file,
+          primaryKey: primaryKeyColumn(entity).name,
+          columns: fields.map(field => fakeDataColumn(field)),
+        },
+      },
+    ],
+    rollback: [],
+    fakeData: { file, rows },
+  };
+};
+
 const FOREIGN_KEY_ACTIONS = new Set(['NO ACTION', 'RESTRICT', 'CASCADE', 'SET NULL', 'SET DEFAULT']);
 
 /**
@@ -438,18 +637,21 @@ const foreignKey = relationship => ({
 /**
  * The migrations of a changelog of an entity, of this generation: for its creation the table of the entity at its date
  * (nodejsMigration), then its constraints (nodejsConstraintsMigration); for an update its fields (nodejsUpdatedMigration),
- * then its relationships (nodejsUpdatedConstraintsMigration), after the constraints of every entity; for its removal its
+ * then its relationships (nodejsUpdatedConstraintsMigration), after the constraints of every entity, then the fake data
+ * of its added fields (nodejsUpdatedFakeDataMigration); for its removal its
  * join tables and its table (nodejsRemovedMigration), after the updates of the entities whose relationships referenced it.
  * @param {any} changelog the changelog
  * @param {any} entity the entity, prepared: none for a removal
  * @param {any[]} entities the entities of the application, prepared
  * @param {Map<string, string>} [recreations] the entities created again after their removal (entityRecreations)
+ * @param {any} [application] the application: without it, no fake data
  */
-export const changelogMigrations = (changelog, entity, entities, recreations = new Map()) => {
+export const changelogMigrations = (changelog, entity, entities, recreations = new Map(), application = { skipFakeData: true }) => {
   const { changelogDate } = changelog;
   if (changelog.operation === 'create') {
     return {
       nodejsMigration: entityMigration(entity, changelogDate, recreations),
+      nodejsFakeDataMigration: fakeDataMigration(entity, application, changelogDate, recreations),
       nodejsConstraintsMigration: constraintsMigration(entity, changelogDate, recreations),
     };
   }
@@ -459,6 +661,7 @@ export const changelogMigrations = (changelog, entity, entities, recreations = n
       nodejsUpdatedMigration: updatedEntityMigration(changes),
       // The relationships after the fields, whose join columns may reference them.
       nodejsUpdatedConstraintsMigration: updatedConstraintsMigration(changes),
+      nodejsUpdatedFakeDataMigration: updatedFakeDataMigration(changes, application),
     };
   }
   return { nodejsRemovedMigration: removedEntityMigration(changelog) };
@@ -690,12 +893,22 @@ export const jsonMigrationChecksum = content =>
 /**
  * The JSON of a migration of a changelog, which the generated application reads: its JSON Schema, the version of its
  * format, its name, what it does (comment), the checksum of its content, its changes and the ones of its rollback.
- * @param {{ className: string, comment: string, changes: any[], rollback: any[] }} migration the migration
+ * A migration of a context (the fake data) has it, the application running it with that context only.
+ * @param {{ className: string, comment: string, context?: string, changes: any[], rollback: any[] }} migration the migration
  */
-export const jsonMigration = ({ className, comment, changes, rollback }) => {
-  const content = { version: JSON_MIGRATION_VERSION, name: className, comment, changes, rollback };
+export const jsonMigration = ({ className, comment, context, changes, rollback }) => {
+  const content = { version: JSON_MIGRATION_VERSION, name: className, comment, ...(context ? { context } : {}), changes, rollback };
   const { version, name } = content;
-  return { $schema: JSON_MIGRATION_SCHEMA, version, name, comment, checksum: jsonMigrationChecksum(content), changes, rollback };
+  return {
+    $schema: JSON_MIGRATION_SCHEMA,
+    version,
+    name,
+    comment,
+    ...(context ? { context } : {}),
+    checksum: jsonMigrationChecksum(content),
+    changes,
+    rollback,
+  };
 };
 
 /**

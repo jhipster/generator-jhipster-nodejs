@@ -1,0 +1,20 @@
+import { config } from '../../config.ts';
+
+/**
+ * The contexts of the migrations of the active profiles (database.contexts, their names separated by commas), like the
+ * contexts of Liquibase: faker, the one of the fake data of the entities, is the one of the dev profile.
+ */
+export const activeContexts = (): string[] =>
+  (config.getString('database.contexts') ?? '')
+    .split(',')
+    .map(name => name.trim())
+    .filter(name => name !== '');
+
+/**
+ * Whether the application runs a migration: one without context always, one with a context (a JSON migration with one,
+ * like the fake data of an entity) when the context is active only.
+ */
+export const inActiveContext = (migration: unknown): boolean => {
+  const { context } = migration as { context?: unknown };
+  return typeof context !== 'string' || activeContexts().includes(context);
+};
