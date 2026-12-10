@@ -38,7 +38,7 @@ import { Criteria } from '../../common/database/criteria.ts';
 <%_ } _%>
 
 import { JsonBody } from '../../common/errors/json-body.interceptor.ts';
-import { BadRequestAlertException<%- updatableEntity ? ', validationException' : '' %> } from '../../common/errors/problem.exception.ts';
+import { BadRequestAlertException<%- updatableEntity ? ', NotFoundAlertException, validationException' : '' %> } from '../../common/errors/problem.exception.ts';
 import { AlertHeaders } from '../../common/interceptors/response-headers.interceptor.ts';
 
 const ENTITY_NAME = '<%- entityAlertName %>';
@@ -185,7 +185,8 @@ export class <%- entityClass %>Controller {
     description: 'The record has been successfully updated.',
     type: <%- dtoClass %>,
   })
-  @ApiResponse({ status: 400, description: 'Invalid id, or the record does not exist.' })
+  @ApiResponse({ status: 400, description: 'Invalid id.' })
+  @ApiResponse({ status: 404, description: 'The record does not exist.' })
   async putId(<%- idParam %>, @JsonBody() <%- entityInstance %>DTO: <%- dtoClass %>): Promise<<%- dtoClass %>>  {
     await this.validateIdForUpdate(id, <%- entityInstance %>DTO);
   <%_ // The fields and the stored relationships, the properties of the entity the JHipster reference application
@@ -218,7 +219,8 @@ export class <%- entityClass %>Controller {
     description: 'The record has been successfully updated.',
     type: <%- dtoClass %>,
   })
-  @ApiResponse({ status: 400, description: 'Invalid id or values, or the record does not exist.' })
+  @ApiResponse({ status: 400, description: 'Invalid id or values.' })
+  @ApiResponse({ status: 404, description: 'The record does not exist.' })
   async patchId(<%- idParam %>, @JsonBody() <%- entityInstance %>DTO: Partial<<%- dtoClass %>>): Promise<<%- dtoClass %>>  {
     const existing = await this.validateIdForUpdate(id, <%- entityInstance %>DTO);
     // Based on the JHipster reference application, a JSON merge patch: the given fields replace the ones of the record, a
@@ -255,7 +257,8 @@ export class <%- entityClass %>Controller {
 
   /**
    * Checks the id of an update based on the JHipster reference application: the body must have the id of the path,
-   * and the record must exist, otherwise answers 400.
+   * otherwise answers 400, and the record must exist, otherwise answers 404 like a GET (the reference application
+   * answers 400, a defect of it).
    */
   private async validateIdForUpdate(id: <%- pkType %>, <%- entityInstance %>DTO: Partial<<%- dtoClass %>> | undefined): Promise<<%- dtoClass %>> {
     if (<%- entityInstance %>DTO?.<%- primaryKey.name %> === undefined || <%- entityInstance %>DTO.<%- primaryKey.name %> === null) {
@@ -266,7 +269,7 @@ export class <%- entityClass %>Controller {
     }
     const existing = await this.<%- entityInstance %>Service.findById(id);
     if (!existing) {
-      throw new BadRequestAlertException('Entity not found', ENTITY_NAME, 'idnotfound');
+      throw new NotFoundAlertException('Entity not found', ENTITY_NAME, 'idnotfound');
     }
     return existing;
   }

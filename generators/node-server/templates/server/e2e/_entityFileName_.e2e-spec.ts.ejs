@@ -678,7 +678,7 @@ _%>
         const response = await request(app.getHttpServer())
             .put(`/api/<%- entityApiUrl %>/${unknownId}`)
             .send({ ...validEntity, <%- primaryKey.name %>: unknownId })
-            .expect(400);
+            .expect(404);
 
         expect(alertHeader(response.headers, '-error')).toBe('error.idnotfound');
         expect(response.body).toMatchObject({ message: 'error.idnotfound', params: '<%- entityAlertName %>' });
@@ -725,7 +725,7 @@ _%>
         const response = await request(app.getHttpServer())
             .patch(`/api/<%- entityApiUrl %>/${unknownId}`)
             .send({ <%- primaryKey.name %>: unknownId })
-            .expect(400);
+            .expect(404);
 
         expect(alertHeader(response.headers, '-error')).toBe('error.idnotfound');
     });

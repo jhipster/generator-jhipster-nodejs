@@ -41,7 +41,7 @@ export class HeaderUtil {
   }
 
   /**
-   * Based on the failure alert of the JHipster reference application (BadRequestAlertException), the status comes from the thrown exception.
+   * Based on the failure alert of the JHipster reference application (BadRequestAlertException), here of any AlertException: the status comes from the thrown exception.
    */
   addFailureAlertHeaders(res: Response, entityName: string, errorKey: string): void {
     res.set(`X-${this.applicationName}-error`, `error.${errorKey}`);
