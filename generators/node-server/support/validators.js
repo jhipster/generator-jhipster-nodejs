@@ -1,4 +1,6 @@
 // @ts-check
+import { bigDecimalPrecision } from './columns.js';
+
 /** An ISO-8601 duration, like Duration.parse of Java: the pattern of parseDuration (src/common/database/column-transformers.ts). */
 const ISO_DURATION = String.raw`/^([-+]?)P(?:([-+]?\d+)D)?(?:T(?:([-+]?\d+)H)?(?:([-+]?\d+)M)?(?:([-+]?)(\d+)(?:[.,](\d{0,9}))?S)?)?$/i`;
 
@@ -34,18 +36,35 @@ export const DEFAULT_STRING_MAX_LENGTH = 255;
 const hasDefaultMaxlength = field =>
   field.fieldType === 'String' && !field.transient && !field.fieldValidateRules?.includes('maxlength') && !field.nodejsColumnType;
 
+/**
+ * The digits a field takes before its decimal point, the ones its column stores, else undefined: a BigDecimal stored in a
+ * decimal column of a SQL database, like the contract of the backends, a larger value being a validation error (400)
+ * instead of a value stored rounded or refused by the database. A transient field has no column.
+ * @param {any} field
+ * @param {{ databaseTypeSql?: boolean }} [application]
+ * @returns {number | undefined}
+ */
+export const fieldIntegerDigits = (field, application = {}) =>
+  application.databaseTypeSql && field.fieldType === 'BigDecimal' && !field.transient
+    ? bigDecimalPrecision.precision - bigDecimalPrecision.scale
+    : undefined;
+
 /** A binary blob (not a TextBlob): base64 in JSON, like the byte[] of JHipster Spring Boot. */
 const isBinaryBlob = field => field.fieldTypeBinary && field.fieldTypeBlobContent !== 'text';
 
 /**
  * The class-validator decorators of the type of a field: none for a text, a TextBlob or an enum (@IsEnum). A binary blob is
  * base64, the text of another value a body that is not read, like Jackson refuses it.
+ * @param {any} field
+ * @param {{ databaseTypeSql?: boolean }} [application]
  */
-export const fieldTypeValidators = field => {
+export const fieldTypeValidators = (field, application = {}) => {
   if (field.fieldIsEnum) return [];
   if (isBinaryBlob(field)) return ['@IsBase64({}, UNREADABLE)'];
   if (hasDefaultMaxlength(field)) return [`@MaxLength(${DEFAULT_STRING_MAX_LENGTH})`];
-  return typeValidators[field.fieldType] ?? [];
+  const validators = typeValidators[field.fieldType] ?? [];
+  const integerDigits = fieldIntegerDigits(field, application);
+  return integerDigits === undefined ? validators : [...validators, `@IntegerDigits(${integerDigits})`];
 };
 
 /** A value of another type than each validated field type, which its validators refuse: for the tests of the 400. */

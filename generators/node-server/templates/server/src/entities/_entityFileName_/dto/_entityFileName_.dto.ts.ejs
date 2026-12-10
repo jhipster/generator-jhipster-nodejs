@@ -5,7 +5,8 @@ import { Allow<%- relationships.some(relationship => relationship.nodejsRequired
 import { Transform } from 'class-transformer';
 <%_ } _%>
 <%_ const anyBinarySize = fields.some(field => field.fieldTypeBinary && field.fieldTypeBlobContent !== 'text' && field.fieldValidate === true && field.fieldValidateRules.some(rule => ['minbytes', 'maxbytes'].includes(rule))); _%>
-<%_ const baseImports = [anyBinarySize && 'ByteLength', primaryKey.autoGenerate && 'IsId', relationships.length > 0 && 'IsRelated', anyFieldNumeric && 'numberFromString', relationships.length > 0 && 'type RelatedDTO'].filter(Boolean); _%>
+<%_ const anyIntegerDigits = fields.some(field => field.nodejsIntegerDigits !== undefined); _%>
+<%_ const baseImports = [anyBinarySize && 'ByteLength', anyIntegerDigits && 'IntegerDigits', primaryKey.autoGenerate && 'IsId', relationships.length > 0 && 'IsRelated', anyFieldNumeric && 'numberFromString', relationships.length > 0 && 'type RelatedDTO'].filter(Boolean); _%>
 <%_ if (baseImports.length > 0) { _%>
 import { <%- baseImports.join(', ') %> } from '../../../common/dto/dto-support.ts';
 <%_ } _%>
