@@ -25,7 +25,7 @@
     "express": "5.3.0",
     "express-session": "1.19.0",
     "handlebars": "4.7.10",
-    "js-yaml": "5.5.0",
+    "js-yaml": "5.5.1",
     "jwks-rsa": "4.1.0",
     "jwt-decode": "4.0.0",
     "mongodb": "7.10.0",
