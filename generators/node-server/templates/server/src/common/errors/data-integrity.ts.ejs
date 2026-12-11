@@ -1,51 +1,249 @@
-import { HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus } from '@nestjs/common';
+import type { DataSource } from 'typeorm';
 
-import { ProblemException } from './problem.exception.ts';
+import { ProblemException, validationProblem } from './problem.exception.ts';
 
-/** What the drivers of the databases tell of an error: its code or its number. */
+/** What the drivers of the databases tell of an error: its code or its number, its message, and its table and its column. */
 interface DriverError {
   code?: unknown;
   errno?: unknown;
   number?: unknown;
   errorNum?: unknown;
+  message?: unknown;
+  table?: unknown;
+  column?: unknown;
 }
 
 /**
- * The SQLSTATE of PostgreSQL: the integrity constraint violations (class 23) and the data exceptions (class 22), based on the
- * JHipster reference application: a value too long for its column, a character its encoding refuses (a NUL).
+ * What a violation of the integrity of the database is of: a value another record already has (unique); a record another
+ * one still references (referenced), a reference to a record the database does not have (reference), or a foreign key the
+ * driver does not tell the side of (foreignKey); a required value left empty (notNull); else a check, a value of the
+ * request the database does not store (a character of no encoding, a number or a date out of the range of its column),
+ * or a constraint the driver does not tell (other).
  */
-const POSTGRES_STATES = /^2[23][0-9A-Z]{3}$/;
-/** MySQL and MariaDB: a null, a duplicate, a foreign key, a check, a value too long. */
-const MYSQL_ERRORS = [1048, 1062, 1216, 1217, 1364, 1406, 1451, 1452, 3819, 4025];
-/** SQL Server: a null, a foreign key or a check, a duplicate, a value too long. */
-const MSSQL_ERRORS = [515, 547, 2601, 2627, 2628, 8152];
-/** Oracle: a duplicate, a null, a check, a foreign key, a value too long. */
-const ORACLE_ERRORS = [1, 1400, 2290, 2291, 2292, 12899];
+export type IntegrityViolationKind = 'unique' | 'referenced' | 'reference' | 'foreignKey' | 'notNull' | 'other';
+
+/** A violation of the integrity of the database, with the table and the column of a required value left empty. */
+export interface IntegrityViolation {
+  kind: IntegrityViolationKind;
+  table?: string;
+  column?: string;
+}
+
+/** The kinds of the violations by the SQLSTATE of PostgreSQL, the other ones of its class (23) being of a kind not told. */
+const POSTGRES_KINDS: Record<string, IntegrityViolationKind> = {
+  // A record still referenced by a foreign key of the RESTRICT action (PostgreSQL 18).
+  23001: 'referenced',
+  23502: 'notNull',
+  23503: 'foreignKey',
+  23505: 'unique',
+  // Values of the request no validation tells: a number or a date out of the range of its column, a text that is not
+  // the one of its type, a character the encoding of the database refuses (a NUL).
+  22003: 'other',
+  22007: 'other',
+  22008: 'other',
+  '22P02': 'other',
+  22021: 'other',
+};
+/** The kinds of the violations by the extended code of SQLite. */
+const SQLITE_KINDS: Record<string, IntegrityViolationKind> = {
+  SQLITE_CONSTRAINT_UNIQUE: 'unique',
+  SQLITE_CONSTRAINT_PRIMARYKEY: 'unique',
+  SQLITE_CONSTRAINT_FOREIGNKEY: 'foreignKey',
+  SQLITE_CONSTRAINT_NOTNULL: 'notNull',
+};
+/** The kinds of the violations by the number of the error of MySQL and MariaDB. */
+const MYSQL_KINDS: Record<number, IntegrityViolationKind> = {
+  1048: 'notNull',
+  1364: 'notNull',
+  1062: 'unique',
+  1216: 'reference',
+  1452: 'reference',
+  1217: 'referenced',
+  1451: 'referenced',
+  3819: 'other',
+  4025: 'other',
+  // A number or a date out of the range of its column, a value that is not the one of its type.
+  1264: 'other',
+  1292: 'other',
+  1366: 'other',
+};
+/** The kinds of the violations by the number of the error of SQL Server, a foreign key and a check sharing theirs (547). */
+const MSSQL_KINDS: Record<number, IntegrityViolationKind> = {
+  515: 'notNull',
+  2601: 'unique',
+  2627: 'unique',
+  // A date or a number out of the range of its column.
+  242: 'other',
+  8115: 'other',
+};
+/** The kinds of the violations by the number of the error of Oracle. */
+const ORACLE_KINDS: Record<number, IntegrityViolationKind> = {
+  1: 'unique',
+  1400: 'notNull',
+  2290: 'other',
+  2291: 'reference',
+  2292: 'referenced',
+  // A number out of the precision of its column, a date out of the range of the database.
+  1438: 'other',
+  1841: 'other',
+};
 /** MongoDB: a duplicate key. */
 const MONGODB_ERRORS = [11000, 11001];
 
+/** The table and the column of a required value left empty, where the message of the driver tells them. */
+const NOT_NULL_COLUMNS: { pattern: RegExp; table?: number; column: number }[] = [
+  // SQLite: NOT NULL constraint failed: book.title
+  { pattern: /NOT NULL constraint failed: "?([^".]+)"?\."?([^".]+)"?/, table: 1, column: 2 },
+  // MySQL and MariaDB: Column 'title' cannot be null, Field 'title' doesn't have a default value
+  { pattern: /(?:Column|Field) '([^']+)' (?:cannot be null|doesn't have a default value)/, column: 1 },
+  // SQL Server: Cannot insert the value NULL into column 'title', table 'app.dbo.book'
+  { pattern: /column '([^']+)', table '(?:[^']*\.)?([^'.]+)'/, table: 2, column: 1 },
+  // Oracle: ORA-01400: cannot insert NULL into ("APP"."BOOK"."TITLE")
+  { pattern: /\((?:"[^"]*"\.)?"([^"]+)"\."([^"]+)"\)/, table: 1, column: 2 },
+];
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+
+/** The table of an insert or of an update, the last part of its name, without its quotes. */
+const STATEMENT_TABLE = /^\s*(?:INSERT\s+INTO|UPDATE)\s+((?:[`"[]?[\w$]+[`"\]]?\.)*[`"[]?([\w$]+)[`"\]]?)/i;
+
 /**
- * Whether an error of the database is a violation of its integrity, based on the JHipster reference application: a
- * constraint (not null, unique, foreign key, check) or a value the column refuses. A query error of TypeORM keeps the
- * error of the driver.
+ * The table and the column of a required value left empty: the ones the driver gives (PostgreSQL), else the ones of its
+ * message, the table the one of the statement when the message does not tell it (MySQL and MariaDB).
  */
-export const isDataIntegrityViolation = (error: unknown): boolean => {
-  if (typeof error !== 'object' || error === null) {
-    return false;
+const notNullColumn = ({ table, column, message }: DriverError, query: unknown): Pick<IntegrityViolation, 'table' | 'column'> => {
+  if (text(column)) {
+    return { table: text(table), column: text(column) };
   }
-  const { code, errno, number, errorNum } = ((error as { driverError?: DriverError }).driverError ?? error) as DriverError;
-  return (
-    (typeof code === 'string' && (code.startsWith('SQLITE_CONSTRAINT') || POSTGRES_STATES.test(code))) ||
-    (typeof code === 'string' && code.startsWith('ER_') && MYSQL_ERRORS.includes(Number(errno))) ||
-    (typeof code === 'number' && MONGODB_ERRORS.includes(code)) ||
-    (typeof number === 'number' && MSSQL_ERRORS.includes(number)) ||
-    (typeof errorNum === 'number' && ORACLE_ERRORS.includes(errorNum))
-  );
+  for (const { pattern, table: tableGroup, column: columnGroup } of NOT_NULL_COLUMNS) {
+    const match = pattern.exec(text(message) ?? '');
+    if (match) {
+      return { table: tableGroup === undefined ? STATEMENT_TABLE.exec(text(query) ?? '')?.[2] : match[tableGroup], column: match[columnGroup] };
+    }
+  }
+  return {};
 };
 
-/** A request the database refuses for its integrity, based on the JHipster reference application: 400, without the error of the database. */
+/**
+ * The kind of the conflict with a constraint of SQL Server (547), which its message alone tells: a foreign key by its
+ * side, a check, else, the message being in another language than English, a foreign key of a side not told.
+ */
+const mssqlConflict = (message: string): IntegrityViolationKind =>
+  message.includes('REFERENCE constraint')
+    ? 'referenced'
+    : message.includes('FOREIGN KEY constraint')
+      ? 'reference'
+      : message.includes('CHECK constraint')
+        ? 'other'
+        : 'foreignKey';
+
+/**
+ * The kind of a violation of SQLite: a foreign key of the RESTRICT action fails as a trigger does, told by its message.
+ */
+const sqliteKind = (code: string, message: string): IntegrityViolationKind =>
+  code === 'SQLITE_CONSTRAINT_TRIGGER' && message.includes('FOREIGN KEY constraint failed') ? 'foreignKey' : (SQLITE_KINDS[code] ?? 'other');
+
+/** The kind of a violation of the integrity of the database a driver tells by its code or its number. */
+const kindOf = ({ code, errno, number, errorNum, message }: DriverError): IntegrityViolationKind | undefined => {
+  if (typeof code === 'string' && code.startsWith('SQLITE_CONSTRAINT')) {
+    return sqliteKind(code, text(message) ?? '');
+  }
+  if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) {
+    return Object.hasOwn(POSTGRES_KINDS, code) ? POSTGRES_KINDS[code] : code.startsWith('23') ? 'other' : undefined;
+  }
+  if (typeof code === 'string' && code.startsWith('ER_')) {
+    return MYSQL_KINDS[Number(errno)];
+  }
+  if (typeof code === 'number') {
+    return MONGODB_ERRORS.includes(code) ? 'unique' : undefined;
+  }
+  if (typeof number === 'number') {
+    return number === 547 ? mssqlConflict(text(message) ?? '') : MSSQL_KINDS[number];
+  }
+  return typeof errorNum === 'number' ? ORACLE_KINDS[errorNum] : undefined;
+};
+
+/**
+ * The violation of the integrity of the database an error is, if it is one: a constraint (unique, foreign key, not null,
+ * check) the content of a request breaks, or a value of the request the database does not store. A text too long for its
+ * column is not one: the validation of the request refuses it, every text having a max length, so the database refusing
+ * it is an error of the application. A query error of TypeORM keeps the error of the driver and its statement.
+ */
+export const integrityViolationOf = (error: unknown): IntegrityViolation | undefined => {
+  if (typeof error !== 'object' || error === null) {
+    return undefined;
+  }
+  const { driverError = error, query } = error as { driverError?: DriverError; query?: unknown };
+  const kind = kindOf(driverError);
+  return kind && { kind, ...(kind === 'notNull' ? notNullColumn(driverError, query) : {}) };
+};
+
+/**
+ * A request the database refuses for its integrity, without the error of the database: a bad request, or a conflict with
+ * a record of the database.
+ */
 export class DataIntegrityViolationException extends ProblemException {
-  constructor() {
-    super(HttpStatus.BAD_REQUEST, { message: 'error.dataIntegrityViolation', detail: 'Data integrity violation' });
+  constructor(status: HttpStatus.BAD_REQUEST | HttpStatus.CONFLICT = HttpStatus.BAD_REQUEST) {
+    super(status, { message: 'error.dataIntegrityViolation', detail: 'Data integrity violation' });
   }
 }
+
+/**
+ * The property of an entity a column is of, and the name of the entity as the object of a field error: the one of its
+ * class, which is the one the validation of its body gives unless its DTO has another (ObjectName).
+ */
+const fieldOf = (
+  dataSource: DataSource | undefined,
+  { table, column }: IntegrityViolation,
+): { objectName: string; field: string } | undefined => {
+  if (!dataSource || !column) {
+    return undefined;
+  }
+  const same = (name: string, other: string): boolean => name.toLowerCase() === other.toLowerCase();
+  const fields = dataSource.entityMetadatas
+    .filter(metadata => table === undefined || same(metadata.tableName, table))
+    .flatMap(metadata =>
+      metadata.columns
+        .filter(({ databaseName }) => same(databaseName, column))
+        .map(({ propertyName }) => ({ objectName: metadata.name.replace(/^./, first => first.toLowerCase()), field: propertyName })),
+    );
+  // A column of that name in more than one table, the driver not telling the table: the field is not known.
+  return fields.length === 1 ? fields[0] : undefined;
+};
+
+/**
+ * The answer to a violation of the integrity of the database, by its kind. A value another record has, and the delete of
+ * a record another one references, are a conflict (409) with the records of the database, which the user solves; a
+ * reference to a record the database does not have, and a violation of a kind not told, are a bad request (400). A
+ * duplicate the application checks before storing (an id, a login, a mail) is one of these conflicts only when two
+ * requests store it at once. A required value the request left empty is a validation error of its field, when the column
+ * is the one of a property the body does not give; else the application left it empty, an unexpected error (undefined).
+ */
+export const integrityViolationException = (
+  violation: IntegrityViolation,
+  request: { method: string; body?: unknown },
+  dataSource?: DataSource,
+): HttpException | undefined => {
+  switch (violation.kind) {
+    case 'unique':
+    case 'referenced':
+      return new DataIntegrityViolationException(HttpStatus.CONFLICT);
+    case 'foreignKey':
+      // The driver not telling the side of the foreign key: a delete is refused for a record still referenced.
+      return new DataIntegrityViolationException(request.method === 'DELETE' ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST);
+    case 'notNull': {
+      const field = fieldOf(dataSource, violation);
+      const body = (typeof request.body === 'object' && request.body !== null ? request.body : {}) as Record<string, unknown>;
+      if (!field || request.method === 'DELETE' || (body[field.field] !== undefined && body[field.field] !== null)) {
+        return undefined;
+      }
+      return new ProblemException(
+        HttpStatus.BAD_REQUEST,
+        validationProblem([{ ...field, message: `${field.field} should not be empty`, code: 'NotNull' }]),
+      );
+    }
+    default:
+      return new DataIntegrityViolationException();
+  }
+};

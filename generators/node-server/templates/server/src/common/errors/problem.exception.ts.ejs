@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, HttpStatus, ValidationError } from '@nestjs/common';
+import { BadRequestException, HttpException, type HttpExceptionOptions, HttpStatus, ValidationError } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 import { CONSTRAINT_VIOLATION_TYPE, DEFAULT_TYPE, ERR_VALIDATION, VALIDATION_DETAIL<%- generateUserManagement ? ', EMAIL_ALREADY_USED_TYPE, INVALID_PASSWORD_TYPE, LOGIN_ALREADY_USED_TYPE' : '' %> } from './error-constants.ts';
@@ -33,13 +33,14 @@ export const validationProblem = (fieldErrors: FieldErrorVM[]): ProblemPropertie
   fieldErrors,
 });
 
-/** An exception answered as the problem detail it gives. */
+/** An exception answered as the problem detail it gives: its cause, when it has one, is logged, not answered. */
 export class ProblemException extends HttpException {
   constructor(
     status: number,
     readonly problem: ProblemProperties,
+    options?: HttpExceptionOptions,
   ) {
-    super(problem, status);
+    super(problem, status, options);
   }
 }
 

@@ -300,6 +300,7 @@ export class BookDTO {
 
             @IsOptional()
     @Matches("^(?:^\\\\d{3}-[0-9]{6}$)$")
+    @MaxLength(255)
             @ApiProperty({ description: "isbn field", required: false })
         isbn?: string;
 
@@ -326,6 +327,7 @@ export class BookDTO {
         cover!: string;
 
             @IsNotEmpty()
+    @MaxLength(255)
             @ApiProperty({ description: "coverContentType field" })
         coverContentType!: string;
 
@@ -573,6 +575,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/common/errors/json-body.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/problem-details.filter.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/problem-details.filter.ts": {
@@ -862,6 +867,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/auth/auth.module.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/auth.service.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/auth.service.ts": {
     "stateCleared": "modified",
   },
@@ -998,6 +1006,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/common/errors/json-body.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/problem-details.filter.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/problem-details.filter.ts": {
@@ -1494,6 +1505,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/common/errors/json-body.interceptor.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/errors/problem-details.filter.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/errors/problem-details.filter.ts": {
     "stateCleared": "modified",
   },
@@ -1722,7 +1736,7 @@ Based on the JHipster reference application, the server sends the account mails 
 
 The SMTP server is set by the \`mail\` settings of \`server/src/config/application-dev.yml\` and \`application-prod.yml\` (\`localhost:25\` by default), or by environment variables like \`MAIL_HOST\`, \`MAIL_PORT\`, \`MAIL_SECURITY\`, \`MAIL_USERNAME\` and \`MAIL_PASSWORD\`. Its security, \`NONE\`, \`STARTTLS\` (required) or \`TLS\` (SMTPS), is by default TLS on the port 465 and, on the others, STARTTLS when the server offers it. An account mail that cannot be sent is logged as a warning, with its reason, without failing the request.
 
-The settings are the ones of the \`MailSettingsProvider\` of \`server/src/mail/mail-settings.provider.ts\`, the mail properties by default, asked at each mail: the transport is kept while the provider gives the same settings back, and replaced for new ones, so a provider whose settings change applies a change by giving new ones. An application gives its own provider by a global module providing and exporting \`MailSettingsProvider\`, imported by the application module. \`MailService.sendTestEmail(to, settings?, { subject?, text? })\` sends a test mail with settings not kept, in English unless given its subject and its text, its failure a \`MailError\` with a message key like \`error.mail.sendfailed\`.
+The settings are the ones of the \`MailSettingsProvider\` of \`server/src/mail/mail-settings.provider.ts\`, the mail properties by default, asked at each mail: the transport is kept while the provider gives the same settings back, and replaced for new ones, so a provider whose settings change applies a change by giving new ones. An application gives its own provider by a global module providing and exporting \`MailSettingsProvider\`, imported by the application module. \`MailService.sendTestEmail(to, settings?, { subject?, text? })\` sends a test mail with settings not kept, in English unless given its subject and its text, its failure a \`MailError\` with a message key like \`error.mail.sendfailed\`. Its \`toProblem()\` gives the problem detail of an API sending a mail, a 502 telling what failed: the error of the mail server is logged, not answered.
 
 ### Using NestJS CLI
 
@@ -2224,6 +2238,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/auth/auth.module.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/auth.service.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/auth.service.ts": {
     "stateCleared": "modified",
   },
@@ -2360,6 +2377,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/common/errors/json-body.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/problem-details.filter.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/problem-details.filter.ts": {

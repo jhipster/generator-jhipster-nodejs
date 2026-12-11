@@ -42,6 +42,8 @@ describe('<%- entityClass %> Controller', () => {
     const enumField = fields.find(field => !field.id && field.fieldIsEnum);
     // A field whose type the DTO validates, with a value of another type.
     const typedField = fields.find(field => !field.id && !field.transient && field.nodejsInvalidTypeValue !== undefined);
+    // A text without a max length of its own, which takes the default one.
+    const defaultMaxlengthField = fields.find(field => !field.id && field.nodejsTypeValidators.includes('@MaxLength(255)'));
     // A Long or BigDecimal field with a valid value, sent as a text.
     const validEntityValues = { ...Object.fromEntries(fakeFields), ...validValues };
     const numericField = fields.find(field => !field.id && field.jsonTypeNumberOrText && typeof validEntityValues[field.fieldName] === 'number');
@@ -369,6 +371,19 @@ _%>
             .send({ ...validEntity, <%- belowMin.fieldName %>: <%- belowMin.value %> })
             .expect(400);
         expect(body.fieldErrors).toEqual([{ objectName: '<%- entityInstance %>', field: '<%- belowMin.fieldName %>', message: expect.any(String), code: '<%- belowMin.code %>' }]);
+    });
+
+<%_ } _%>
+<%_ if (defaultMaxlengthField) { _%>
+    it('/POST create <%- entityApiUrl %> with a <%- defaultMaxlengthField.fieldName %> over the default max length of a text is a field error Size, on every database', async () => {
+        const { body } = await request(app.getHttpServer())
+            .post('/api/<%- entityApiUrl %>')
+            .send({ ...newEntity, <%- defaultMaxlengthField.fieldName %>: 'a'.repeat(256) })
+            .expect(400);
+        expect(body).toMatchObject({ message: 'error.validation' });
+        expect(body.fieldErrors).toEqual(
+            expect.arrayContaining([{ objectName: '<%- entityInstance %>', field: '<%- defaultMaxlengthField.fieldName %>', message: expect.any(String), code: 'Size' }]),
+        );
     });
 
 <%_ } _%>

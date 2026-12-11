@@ -137,6 +137,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
   "server/src/auth/auth.module.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/auth.service.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/auth.service.ts": {
     "stateCleared": "modified",
   },
@@ -273,6 +276,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "server/src/common/errors/json-body.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/problem-details.filter.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/problem-details.filter.ts": {

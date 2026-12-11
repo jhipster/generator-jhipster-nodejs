@@ -101,7 +101,7 @@ export class MailService {
   /**
    * Sends a test mail to an address with the settings given, without keeping them: the ones not given (or empty, like the
    * password) are the ones in use, the security of a port given without one the default of the port. Rejects with a
-   * MailError telling its reason, like the SMTP error (toProblem gives the problem detail of an API). Its subject and its
+   * MailError telling its reason, like the SMTP error (toProblem gives the problem detail of an API, without the reason). Its subject and its
    * text are the ones given, like ones in the language of the application, else an English one telling the server.
    */
   async sendTestEmail(to: string, settings: Partial<MailSettings> = {}, message: { subject?: string; text?: string } = {}): Promise<void> {
@@ -222,7 +222,7 @@ export class MailService {
     try {
       return await this.mailSettingsProvider.get();
     } catch (error) {
-      throw new MailError('error.mail.settingsunavailable', `The mail settings are not available: ${(error as Error).message}`);
+      throw new MailError('error.mail.settingsunavailable', 'The mail settings are not available', (error as Error).message, { cause: error });
     }
   }
 
@@ -236,7 +236,7 @@ export class MailService {
     try {
       await this.mailerService.sendMail({ ...options, from: settings.from, transporterName, failover: false });
     } catch (error) {
-      throw new MailError('error.mail.sendfailed', `The mail could not be sent: ${(error as Error).message}`);
+      throw new MailError('error.mail.sendfailed', 'The mail could not be sent', (error as Error).message, { cause: error });
     }
   }
 }

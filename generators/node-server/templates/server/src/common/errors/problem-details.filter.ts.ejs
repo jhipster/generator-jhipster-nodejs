@@ -1,12 +1,13 @@
 import { STATUS_CODES } from 'http';
 
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Injectable, Logger, MethodNotAllowedException, NotFoundException } from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Injectable, Logger, MethodNotAllowedException, NotFoundException, Optional } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { Request, Response } from 'express';
+import { DataSource } from 'typeorm';
 
 import { HeaderUtil } from '../header-util.ts';
 
-import { DataIntegrityViolationException, isDataIntegrityViolation } from './data-integrity.ts';
+import { integrityViolationException, integrityViolationOf } from './data-integrity.ts';
 import { DEFAULT_TYPE, UNEXPECTED_DETAIL } from './error-constants.ts';
 import { BadRequestAlertException, ProblemException } from './problem.exception.ts';
 import { routeMethods } from './route-methods.ts';
@@ -15,10 +16,11 @@ import { routeMethods } from './route-methods.ts';
  * Answers the errors as the problem details (RFC 9457, application/problem+json) of the JHipster reference application,
  * which the JHipster clients read: the type of the problem, the translation key of the error (message), the path of the
  * request (path, and instance, the member of the RFC) and the errors of the fields. The title is the text of the
- * status, the validation and the account apart, like the one of the reference application. An unexpected error is
- * logged, and answered without its message; a violation of the integrity of the database is a bad request. A path whose
- * routes are of other methods answers 405 with the Allow header (RFC 9110), and its OPTIONS the methods alone, like the
- * reference application.
+ * status, the validation and the account apart, like the one of the reference application. A server error (5xx) is
+ * logged with its stack, and an unexpected one answered without its message; a violation of the integrity of the
+ * database is answered by its kind, a bad request or a conflict (integrityViolationException). A path whose routes are
+ * of other methods answers 405 with the Allow header (RFC 9110), and its OPTIONS the methods alone, like the reference
+ * application.
  */
 @Catch()
 @Injectable()
@@ -29,6 +31,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     private readonly headerUtil: HeaderUtil,
     /** The HTTP server of the application, the methods of the routes of a path read from its router. */
     private readonly adapterHost: HttpAdapterHost,
+    /** The entities of the database, the field of a column read from them. */
+    @Optional() private readonly dataSource?: DataSource,
   ) {}
 
   catch(thrown: unknown, host: ArgumentsHost): void {
@@ -47,11 +51,14 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     if (methods.length > 0) {
       response.setHeader('Allow', methods.join(', '));
     }
+    const violation = methods.length > 0 ? undefined : integrityViolationOf(thrown);
     const exception =
-      methods.length > 0 ? methodNotAllowed(request) : isDataIntegrityViolation(thrown) ? new DataIntegrityViolationException() : thrown;
+      methods.length > 0 ? methodNotAllowed(request) : ((violation && integrityViolationException(violation, request, this.dataSource)) ?? thrown);
     const status = exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
-    if (!(exception instanceof HttpException)) {
-      this.logger.error(`${request.method} ${request.originalUrl}`, exception instanceof Error ? exception.stack : String(exception));
+    // Every server error at the error level with its stack and the ones of its causes, the unexpected ones and the 5xx
+    // HttpExceptions (a login without its database): a client error (4xx) is not logged here.
+    if (status >= 500) {
+      this.logger.error(`${request.method} ${request.originalUrl} ${status}`, stackOf(exception));
     }
     if (response.headersSent) {
       return;
@@ -100,6 +107,15 @@ const detailOf = (exception: HttpException, request: Request): string | undefine
   }
   const { message } = body as { message?: string | string[] };
   return Array.isArray(message) ? message.join(', ') : message;
+};
+
+/** The stack of an error followed by the ones of its causes, or the value thrown when it is not an Error. */
+export const stackOf = (thrown: unknown): string => {
+  if (!(thrown instanceof Error)) {
+    return String(thrown);
+  }
+  const stack = thrown.stack ?? `${thrown.name}: ${thrown.message}`;
+  return thrown.cause === undefined ? stack : `${stack}\nCaused by: ${stackOf(thrown.cause)}`;
 };
 
 /** The error of the router of Nest for a request no route answers. */

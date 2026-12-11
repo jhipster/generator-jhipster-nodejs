@@ -24,6 +24,16 @@ const typeValidators = {
   Duration: [`@Matches(${ISO_DURATION}, UNREADABLE)`],
 };
 
+/** The max length of a String that declares none: the length of the column the relational databases store it in. */
+export const DEFAULT_STRING_MAX_LENGTH = 255;
+
+/**
+ * Whether a String takes the default max length: one without a maxlength of its own, so that a longer value is a
+ * validation error of the field (400) on every database, never the error of a column it does not fit in.
+ */
+const hasDefaultMaxlength = field =>
+  field.fieldType === 'String' && !field.transient && !field.fieldValidateRules?.includes('maxlength') && !field.nodejsColumnType;
+
 /** A binary blob (not a TextBlob): base64 in JSON, like the byte[] of JHipster Spring Boot. */
 const isBinaryBlob = field => field.fieldTypeBinary && field.fieldTypeBlobContent !== 'text';
 
@@ -34,6 +44,7 @@ const isBinaryBlob = field => field.fieldTypeBinary && field.fieldTypeBlobConten
 export const fieldTypeValidators = field => {
   if (field.fieldIsEnum) return [];
   if (isBinaryBlob(field)) return ['@IsBase64({}, UNREADABLE)'];
+  if (hasDefaultMaxlength(field)) return [`@MaxLength(${DEFAULT_STRING_MAX_LENGTH})`];
   return typeValidators[field.fieldType] ?? [];
 };
 

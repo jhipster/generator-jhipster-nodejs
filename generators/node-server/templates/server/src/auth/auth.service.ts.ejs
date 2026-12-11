@@ -81,9 +81,9 @@ export class AuthService {
   async authenticate(loginUserName: string, loginPassword: string): Promise<<%- user.dtoClass %>> {
     // The logins and the mails are in lower case, based on the ones of the JHipster reference application.
     const login = loginUserName.toLowerCase();
-    const userFind = await this.userService.findByFields({
-      where: isEmail(loginUserName, { require_tld: false }) ? { email: login } : { login },
-    });
+    const userFind = await this.lookUpUser(() =>
+      this.userService.findByFields({ where: isEmail(loginUserName, { require_tld: false }) ? { email: login } : { login } }),
+    );
     // An unknown login checks the password with a hash too: it answers in the time of a known one, which does not tell
     // the logins of the users.
     this.unknownUserPasswordHash ??= this.passwordService.encode(randomBytes(16).toString('hex'));
@@ -92,11 +92,24 @@ export class AuthService {
       throw new HttpException('Invalid credentials', HttpStatus.UNAUTHORIZED);
     }
 
-    const user = await this.findUserWithAuthById(userFind.id!);
+    const user = await this.lookUpUser(() => this.findUserWithAuthById(userFind.id!));
     if (!user) {
       throw new HttpException('Invalid credentials', HttpStatus.UNAUTHORIZED);
     }
     return user;
+  }
+
+  /**
+   * A user of a login looked up: a lookup that fails (the database unavailable) answers 500, not the 401 of wrong
+   * credentials, like the JHipster reference application. Its cause is logged by the ProblemDetailsFilter, not sent to
+   * the client.
+   */
+  private async lookUpUser<T>(lookup: () => Promise<T>): Promise<T> {
+    try {
+      return await lookup();
+    } catch (error) {
+      throw new HttpException('Authentication is unavailable', HttpStatus.INTERNAL_SERVER_ERROR, { cause: error });
+    }
   }
   <%_ if (authenticationTypeJwt) { _%>
 
