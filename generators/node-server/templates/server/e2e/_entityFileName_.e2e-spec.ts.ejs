@@ -387,6 +387,27 @@ _%>
     });
 
 <%_ } _%>
+<%_ // A BigDecimal with a value of more digits than its column stores, and one of the most digits it stores: 9 then zeros,
+    // a double without rounding.
+    const digitsField = fields.find(field => !field.id && field.nodejsIntegerDigits !== undefined && !(field.fieldValidateRules ?? []).some(rule => ['min', 'max'].includes(rule)));
+_%>
+<%_ if (digitsField) { _%>
+    it('/POST create <%- entityApiUrl %> with <%- digitsField.fieldName %> of more digits than its column is a field error Digits', async () => {
+        const { body } = await request(app.getHttpServer())
+            .post('/api/<%- entityApiUrl %>')
+            .send({ ...newEntity, <%- digitsField.fieldName %>: 1e<%- digitsField.nodejsIntegerDigits %> })
+            .expect(400);
+        expect(body).toMatchObject({ message: 'error.validation' });
+        expect(body.fieldErrors).toEqual([{ objectName: '<%- entityInstance %>', field: '<%- digitsField.fieldName %>', message: expect.any(String), code: 'Digits' }]);
+    });
+
+    it('/POST create <%- entityApiUrl %> with <%- digitsField.fieldName %> of the <%- digitsField.nodejsIntegerDigits %> digits its column stores', () =>
+        request(app.getHttpServer())
+            .post('/api/<%- entityApiUrl %>')
+            .send({ ...newEntity, <%- digitsField.fieldName %>: <%- '9'.padEnd(digitsField.nodejsIntegerDigits, '0') %> })
+            .expect(201));
+
+<%_ } _%>
 <%_ if (typedField) { _%>
     it('/POST create <%- entityApiUrl %> with a <%- typedField.fieldName %> of another type is a body that is not read, based on the JSON deserialization of the JHipster reference application', async () => {
         const error = (await request(app.getHttpServer())
@@ -678,7 +699,7 @@ _%>
         const response = await request(app.getHttpServer())
             .put(`/api/<%- entityApiUrl %>/${unknownId}`)
             .send({ ...validEntity, <%- primaryKey.name %>: unknownId })
-            .expect(400);
+            .expect(404);
 
         expect(alertHeader(response.headers, '-error')).toBe('error.idnotfound');
         expect(response.body).toMatchObject({ message: 'error.idnotfound', params: '<%- entityAlertName %>' });
@@ -725,7 +746,7 @@ _%>
         const response = await request(app.getHttpServer())
             .patch(`/api/<%- entityApiUrl %>/${unknownId}`)
             .send({ <%- primaryKey.name %>: unknownId })
-            .expect(400);
+            .expect(404);
 
         expect(alertHeader(response.headers, '-error')).toBe('error.idnotfound');
     });
