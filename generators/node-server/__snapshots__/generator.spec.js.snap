@@ -694,6 +694,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/management/metrics.controller.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/contexts.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/contexts.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/json-migration.schema.json": {
     "stateCleared": "modified",
   },
@@ -701,6 +707,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/migrations/support/json-migration.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/schema.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {
@@ -1152,6 +1161,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/migrations/1570200490072-SeedUsersRoles.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/contexts.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/contexts.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/json-migration.schema.json": {
     "stateCleared": "modified",
   },
@@ -1159,6 +1174,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/migrations/support/json-migration.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/schema.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {
@@ -1625,6 +1643,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/migrations/1570200270082-CreateSessions.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/contexts.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/contexts.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/json-migration.schema.json": {
     "stateCleared": "modified",
   },
@@ -1632,6 +1656,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/src/migrations/support/json-migration.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/schema.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {
@@ -1927,10 +1954,25 @@ is kept. A missing one is written again when the generation has its data, the cr
 followed; the one of an update, of a removal or of a creation a change followed is not, the generation warning of it:
 restore it, the application failing to start without it.
 
+Based on the JHipster reference application, the creation of an entity has a migration loading its fake data too
+(\`<changelogDate>-FakeData<Entity>.json\`), unless the application or the entity has \`skipFakeData\`: the rows of
+\`src/migrations/fake-data/<changelogDate>-<table>.json\`, a list of objects, the values by the name of their column, as
+the API exchanges them. The application runs it with the \`faker\` context only, the \`database.contexts\` of
+[src/config/application-dev.yml](src/config/application-dev.yml): the development database gets the fake data, the
+tests and production do not. The rows are loaded once, into a table that has none, after the fake data they reference. A
+generated number id is left to the database, and the join column of a required relationship has the number of the row
+it references in the other table, in the order of its ids. The rows are yours to edit: the checksum of the migration does
+not cover them.
+
+An entity added later has its fake data like the others, and the fields added to an entity later have a migration of their
+own, of the same name at the date of their changelog: its rows give the values of the added columns to the rows of the
+table, in the order of its ids, the ones the fake data of its creation loaded in a new database. A row with a value in one of
+them already keeps it.
+
 The migrations of the entities are data, like the changeSets of Liquibase: their \`changes\` and the ones of their
 \`rollback\`, named like the changes of a Liquibase changelog (\`createTable\`, \`addColumn\`, \`dropColumn\`,
-\`addForeignKeyConstraint\`, \`dropForeignKeyConstraint\`, \`dropTable\`, and \`createJoinTable\`, the join table of a
-many-to-many relationship as TypeORM creates it), on the tables, the columns and the foreign keys TypeORM maps the
+\`addForeignKeyConstraint\`, \`dropForeignKeyConstraint\`, \`dropTable\`, \`loadData\`, \`loadUpdateData\`, and \`createJoinTable\`, the join table
+of a many-to-many relationship as TypeORM creates it), on the tables, the columns and the foreign keys TypeORM maps the
 entities to: a foreign key is known by its column, its name being the one TypeORM gives it. A migration has the \`version\`
 of its format, its JSON Schema
 ([src/migrations/support/json-migration.schema.json](src/migrations/support/json-migration.schema.json), which editors
@@ -1984,6 +2026,10 @@ $ npm run typeorm:migration:show
 # show the SQL that would synchronize the schema with the entities
 $ npm run typeorm:schema:log
 \`\`\`
+
+The migrations of a context, the fake data of the \`faker\` context, are among them with the \`database.contexts\` of the
+profile only: revert a database with the profile that ran them (\`BACKEND_ENV=dev\` for the fake data), or the typeorm CLI
+does not find a migration the database ran last and refuses to revert it.
 
 ## Running the app
 
@@ -2523,6 +2569,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/migrations/1570200490072-SeedUsersRoles.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/contexts.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/contexts.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/json-migration.schema.json": {
     "stateCleared": "modified",
   },
@@ -2530,6 +2582,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/migrations/support/json-migration.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/schema.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {

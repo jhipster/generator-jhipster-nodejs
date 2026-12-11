@@ -35,7 +35,11 @@ export interface MigrationForeignKey {
   onUpdate?: string;
 }
 
-const tableColumn = (queryRunner: QueryRunner, migrationColumn: MigrationColumn): TableColumnOptions => {
+/** A column of a migration as the driver of the database reads it: its type the one of the database, and its metadata. */
+const driverColumn = (
+  queryRunner: QueryRunner,
+  migrationColumn: MigrationColumn,
+): { column: MigrationColumn; metadata: ColumnMetadata } => {
   const { driver } = queryRunner.connection;
   // The type and the precision of the database, like the ones the @Column decorators give (common/database/column-types.ts).
   const instant = migrationColumn.type === Date && migrationColumn.precision === undefined;
@@ -54,6 +58,12 @@ const tableColumn = (queryRunner: QueryRunner, migrationColumn: MigrationColumn)
     isGenerated: !!column.generated,
     generationStrategy: column.generated,
   } as unknown as ColumnMetadata;
+  return { column, metadata };
+};
+
+const tableColumn = (queryRunner: QueryRunner, migrationColumn: MigrationColumn): TableColumnOptions => {
+  const { driver } = queryRunner.connection;
+  const { column, metadata } = driverColumn(queryRunner, migrationColumn);
   const type = driver.normalizeType(metadata);
   // A uuid is a varchar(36) of MySQL, the column referencing one too, like TypeORM gives it to a join column.
   const uuidLength = ['mysql', 'mariadb', 'aurora-mysql'].includes(driver.options.type) && column.type === 'uuid' && type !== 'uuid';
@@ -293,4 +303,123 @@ export const createJoinTable = async (
       })),
     }),
   );
+};
+
+/**
+ * A column of the rows loaded into a table: its type, like the one of its column, and either what gives the value the
+ * database stores from the one of the row (toDatabase, like the transformer of the column of the entity), or the table
+ * and the column it references, the value of the row being the number of the row it references there.
+ */
+export interface MigrationDataColumn {
+  name: string;
+  type: ColumnType;
+  toDatabase?: (value: unknown) => unknown;
+  referencedTableName?: string;
+  referencedColumnName?: string;
+}
+
+/**
+ * The value the database stores of a value of a row, like the entity stores it: an instant from its ISO text, then as the
+ * driver of the database persists a value of the type of its column.
+ */
+const storedValue = (queryRunner: QueryRunner, column: MigrationDataColumn, value: unknown): unknown => {
+  const stored = column.toDatabase ? column.toDatabase(value) : column.type === Date && typeof value === 'string' ? new Date(value) : value;
+  return queryRunner.connection.driver.preparePersistentValue(stored, driverColumn(queryRunner, column).metadata);
+};
+
+/**
+ * Loads rows into a table that has none, like the loadData of Liquibase: a table with rows keeps them, its data being the
+ * one of its users. Each value is stored like the entity stores it: an instant from its ISO text, then as the driver of the
+ * database persists a value of the type of its column. The column referencing another table gets the primary key of the
+ * row of that number there, in the order of its primary key: a row referencing one the other table does not have is left
+ * out. Returns the number of rows loaded.
+ */
+export const loadData = async (
+  queryRunner: QueryRunner,
+  tableName: string,
+  columns: MigrationDataColumn[],
+  rows: Record<string, unknown>[],
+): Promise<number> => {
+  const { driver } = queryRunner.connection;
+  const escape = (name: string): string => driver.escape(name);
+  const [{ count }] = (await queryRunner.query(`SELECT COUNT(*) AS ${escape('count')} FROM ${escape(tableName)}`)) as [{ count: unknown }];
+  if (Number(count) > 0) return 0;
+  // The primary keys of the rows of the tables referenced, in their order.
+  const referenced = new Map<string, unknown[]>();
+  for (const { name, referencedTableName, referencedColumnName } of columns) {
+    if (referencedTableName && referencedColumnName) {
+      const keys = (await queryRunner.query(
+        `SELECT ${escape(referencedColumnName)} AS ${escape('id')} FROM ${escape(referencedTableName)} ORDER BY ${escape(referencedColumnName)}`,
+      )) as { id: unknown }[];
+      referenced.set(
+        name,
+        keys.map(({ id }) => id),
+      );
+    }
+  }
+  let loaded = 0;
+  for (const row of rows) {
+    const values: Record<string, unknown> = {};
+    let complete = true;
+    for (const column of columns) {
+      const value = row[column.name];
+      if (value === undefined || value === null) continue;
+      const keys = referenced.get(column.name);
+      if (keys) {
+        values[column.name] = keys[Number(value) - 1];
+        complete &&= values[column.name] !== undefined;
+      } else {
+        values[column.name] = storedValue(queryRunner, column, value);
+      }
+    }
+    if (!complete || Object.keys(values).length === 0) continue;
+    // A statement of its own, not the insert of TypeORM: by the name of the table it stores the entity, not the columns.
+    const names = Object.keys(values);
+    await queryRunner.query(
+      `INSERT INTO ${escape(tableName)} (${names.map(escape).join(', ')}) VALUES (${names.map((name, index) => driver.createParameter(name, index)).join(', ')})`,
+      names.map(name => values[name]),
+    );
+    loaded++;
+  }
+  return loaded;
+};
+
+/**
+ * Gives the rows of a table the values of rows, like the loadUpdateData of Liquibase, but by their order, the primary keys
+ * the database generated not being known: the row of each number, in the order of the primary key of the table, gets the
+ * values of the row of that number. A row of the table with a value in one of the columns already keeps it, and the rows
+ * the table does not have are left out. Returns the number of rows updated.
+ */
+export const loadUpdateData = async (
+  queryRunner: QueryRunner,
+  tableName: string,
+  primaryKey: string,
+  columns: MigrationDataColumn[],
+  rows: Record<string, unknown>[],
+): Promise<number> => {
+  const { driver } = queryRunner.connection;
+  const escape = (name: string): string => driver.escape(name);
+  const empty = columns.map(column => `${escape(column.name)} IS NULL`).join(' AND ');
+  const keys = (await queryRunner.query(
+    `SELECT ${escape(primaryKey)} AS ${escape('id')} FROM ${escape(tableName)} ORDER BY ${escape(primaryKey)}`,
+  )) as { id: unknown }[];
+  let updated = 0;
+  for (const [index, row] of rows.entries()) {
+    if (index >= keys.length) break;
+    const given = columns.filter(column => row[column.name] !== undefined && row[column.name] !== null);
+    if (given.length === 0) continue;
+    const exists = (await queryRunner.query(
+      `SELECT COUNT(*) AS ${escape('count')} FROM ${escape(tableName)} WHERE ${escape(primaryKey)} = ${driver.createParameter('id', 0)} AND ${empty}`,
+      [keys[index].id],
+    )) as [{ count: unknown }];
+    if (Number(exists[0].count) === 0) continue;
+    await queryRunner.query(
+      `UPDATE ${escape(tableName)} SET ${given
+        .map((column, parameter) => `${escape(column.name)} = ${driver.createParameter(column.name, parameter)}`)
+        .join(', ')} WHERE ${escape(primaryKey)} = ${driver.createParameter('id', given.length)}`,
+      [...given.map(column => storedValue(queryRunner, column, row[column.name])), keys[index].id],
+    );
+    updated++;
+  }
+  return updated;
 };

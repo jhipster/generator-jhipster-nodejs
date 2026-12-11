@@ -446,6 +446,18 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
   "server/src/migrations/20200101000100-AddedEntityFoo.json": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/20200101000100-FakeDataFoo.json": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/fake-data/20200101000100-foo.json": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/contexts.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/contexts.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/json-migration.schema.json": {
     "stateCleared": "modified",
   },
@@ -453,6 +465,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "server/src/migrations/support/json-migration.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/migrations/support/schema.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {

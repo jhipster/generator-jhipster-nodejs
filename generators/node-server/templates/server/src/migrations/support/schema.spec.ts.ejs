@@ -1,0 +1,93 @@
+import { createRequire } from 'node:module';
+
+import { DataSource, type QueryRunner } from 'typeorm';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { type MigrationDataColumn, addColumns, createTable, loadData, loadUpdateData } from './schema.ts';
+
+const require = createRequire(import.meta.url);
+
+describe('the data of the migrations', () => {
+  let dataSource: DataSource;
+  let queryRunner: QueryRunner;
+  const columns: MigrationDataColumn[] = [
+    { name: 'title', type: String },
+    { name: 'available', type: Boolean },
+    { name: 'created_at', type: Date },
+    { name: 'reading_time', type: 'bigint', toDatabase: value => `${String(value)}000` },
+    { name: 'authorId', type: Number, referencedTableName: 'author', referencedColumnName: 'id' },
+  ];
+
+  beforeEach(async () => {
+    dataSource = new DataSource({ type: 'better-sqlite3', database: ':memory:', driver: require('better-sqlite3') });
+    await dataSource.initialize();
+    queryRunner = dataSource.createQueryRunner();
+    await createTable(queryRunner, 'author', [
+      { name: 'id', type: Number, primary: true, generated: 'increment' },
+      { name: 'name', type: String },
+    ]);
+    await createTable(queryRunner, 'book', [
+      { name: 'id', type: Number, primary: true, generated: 'increment' },
+      { name: 'title', type: String },
+      { name: 'available', type: Boolean, nullable: true },
+      { name: 'created_at', type: Date, nullable: true },
+      { name: 'reading_time', type: 'bigint', nullable: true },
+      { name: 'authorId', type: Number },
+    ]);
+    await queryRunner.query(`INSERT INTO "author" ("id", "name") VALUES (7, 'first'), (9, 'second')`);
+  });
+
+  afterEach(async () => {
+    await queryRunner.release();
+    await dataSource.destroy();
+  });
+
+  it('loads the rows as the entity stores them, a reference the row of its number, a row without the one it references left out', async () => {
+    const loaded = await loadData(queryRunner, 'book', columns, [
+      { title: 'one', available: true, created_at: '2024-01-01T10:00:00.000Z', reading_time: '18', authorId: 2 },
+      { title: 'two', available: false, authorId: 1 },
+      { title: 'three', authorId: 3 },
+    ]);
+
+    expect(loaded).toBe(2);
+    expect(await queryRunner.query('SELECT * FROM "book" ORDER BY "id"')).toEqual([
+      { id: 1, title: 'one', available: 1, created_at: '2024-01-01 10:00:00.000', reading_time: 18000, authorId: 9 },
+      { id: 2, title: 'two', available: 0, created_at: null, reading_time: null, authorId: 7 },
+    ]);
+  });
+
+  it('keeps a table that has rows as it is', async () => {
+    await loadData(queryRunner, 'book', columns, [{ title: 'one', authorId: 1 }]);
+
+    expect(await loadData(queryRunner, 'book', columns, [{ title: 'two', authorId: 2 }])).toBe(0);
+    expect(await queryRunner.query('SELECT "title" FROM "book"')).toEqual([{ title: 'one' }]);
+  });
+
+  it('gives the rows the values of the rows of their number, in the order of the primary key, a row with a value kept', async () => {
+    await loadData(queryRunner, 'book', columns, [
+      { title: 'one', authorId: 1 },
+      { title: 'two', authorId: 1 },
+    ]);
+    await addColumns(queryRunner, 'book', [
+      { name: 'pages', type: Number, nullable: true },
+      { name: 'published', type: Date, nullable: true },
+    ]);
+    await queryRunner.query(`UPDATE "book" SET "pages" = 5 WHERE "title" = 'two'`);
+    const added: MigrationDataColumn[] = [
+      { name: 'pages', type: Number },
+      { name: 'published', type: Date },
+    ];
+
+    const updated = await loadUpdateData(queryRunner, 'book', 'id', added, [
+      { pages: 10, published: '2024-01-01T10:00:00.000Z' },
+      { pages: 20 },
+      { pages: 30 },
+    ]);
+
+    expect(updated).toBe(1);
+    expect(await queryRunner.query('SELECT "title", "pages", "published" FROM "book" ORDER BY "id"')).toEqual([
+      { title: 'one', pages: 10, published: '2024-01-01 10:00:00.000' },
+      { title: 'two', pages: 5, published: null },
+    ]);
+  });
+});

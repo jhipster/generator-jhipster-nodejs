@@ -15,3 +15,14 @@ export const migrationFiles = {
     },
   ],
 };
+
+/** The rows of a fake data migration, src/migrations/fake-data/<file>.json, written once like its migration. */
+export const fakeDataFiles = {
+  fakeData: [
+    {
+      path: SERVER_NODEJS_DIR,
+      renameTo: data => `${SERVER_NODEJS_DIR}src/migrations/${data.nodejsFakeDataFile}`,
+      templates: [{ file: 'src/migrations/fake-data/_fakeData_.json', override: false }],
+    },
+  ],
+};

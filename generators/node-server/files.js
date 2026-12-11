@@ -56,9 +56,12 @@ export const serverFiles = {
       // The column types of the database of the active profiles, given to the entities and to the migrations.
       templates: [
         'src/migrations/support/schema.ts',
+        'src/migrations/support/schema.spec.ts',
         'src/migrations/support/json-migration.ts',
         'src/migrations/support/json-migration.spec.ts',
         'src/migrations/support/json-migration.schema.json',
+        'src/migrations/support/contexts.ts',
+        'src/migrations/support/contexts.spec.ts',
         'src/common/database/column-types.ts',
         'src/common/database/column-types.spec.ts',
       ],
