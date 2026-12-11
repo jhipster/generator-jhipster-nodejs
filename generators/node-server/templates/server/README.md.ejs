@@ -200,6 +200,12 @@ $ npm run typeorm:migration:show
 $ npm run typeorm:schema:log
 <%_ } _%>
 ```
+<%_ if (databaseTypeSql) { _%>
+
+The migrations of a context, the fake data of the `faker` context, are among them with the `database.contexts` of the
+profile only: revert a database with the profile that ran them (`BACKEND_ENV=dev` for the fake data), or the typeorm CLI
+does not find a migration the database ran last and refuses to revert it.
+<%_ } _%>
 <%_ if (databaseTypeMongodb) { _%>
 
 With MongoDB, they run on the MongoDB of the dev profile, the test profile using an in-memory server. MongoDB has no

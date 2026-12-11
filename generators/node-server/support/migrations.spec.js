@@ -586,6 +586,18 @@ describe('fakeDataMigration', () => {
     expect(latest + 2).toBeLessThan(toTimestamp(book.changelogDate) + CONSTRAINTS_TIMESTAMP_OFFSET);
   });
 
+  it('runs after the fake data of an entity its rows reference that was created again, after its table', () => {
+    // Profile removed and created again at its date: its table and its fake data among the migrations of the changes.
+    const recreations = new Map([['Profile', profile.changelogDate]]);
+    const recreated = fakeDataMigration(profile, application, profile.changelogDate, recreations);
+
+    expect(recreated.timestamp).toBe(toTimestamp(profile.changelogDate) + MIGRATION_TIMESTAMP_OFFSET + 2);
+    expect(fakeDataMigration(author, application, author.changelogDate, recreations)).toMatchObject({
+      timestamp: recreated.timestamp + 1,
+      fileName: '20231215172615-FakeDataAuthor',
+    });
+  });
+
   it('gives the id the database does not generate, and leaves out a row without a required value', () => {
     const tag = faked({
       name: 'Tag',

@@ -439,17 +439,25 @@ const fakeDataCount = (entity, application, visiting = new Set()) => {
 
 /**
  * When the fake data of an entity is loaded: after the fake data of the entities its rows reference, at the latest of
- * their dates (runDate), one millisecond later for each level of reference (depth).
+ * their dates (runDate), one millisecond later for each level of reference (depth); and the timestamp of its migration, after
+ * the fake data of an entity it references created again after its removal, which is loaded after the table created again.
+ * @param {any} entity the entity
+ * @param {string} changelogDate the date of its creation
+ * @param {Map<string, string>} recreations the entities created again (entityRecreations)
+ * @param {Set<any>} [visiting] the entities whose rows reference this one, a cycle left out
+ * @returns {{ runDate: string, depth: number, timestamp: number }}
  */
-const fakeDataTiming = (entity, changelogDate, visiting = new Set()) => {
+const fakeDataTiming = (entity, changelogDate, recreations, visiting = new Set()) => {
   const references = requiredJoinColumnRelationships(entity)
     .map(relationship => relationship.otherEntity)
     .filter(other => !other.builtIn && other !== entity && !visiting.has(other) && other.changelogDate)
-    .map(other => fakeDataTiming(other, other.changelogDate, new Set([...visiting, entity])));
-  return {
-    runDate: [changelogDate, ...references.map(reference => reference.runDate)].sort().at(-1),
-    depth: references.length > 0 ? Math.max(...references.map(reference => reference.depth)) + 1 : 0,
-  };
+    .map(other => fakeDataTiming(other, other.changelogDate, recreations, new Set([...visiting, entity])));
+  const runDate = [changelogDate, ...references.map(reference => reference.runDate)].sort().at(-1);
+  const depth = references.length > 0 ? Math.max(...references.map(reference => reference.depth)) + 1 : 0;
+  // Created again after its removal: after the migration creating its table again.
+  const offset = recreations.has(entity.name) ? MIGRATION_TIMESTAMP_OFFSET + 2 : FAKE_DATA_TIMESTAMP_OFFSET;
+  const timestamp = Math.max(changelogDateToTimestamp(runDate) + offset + depth, ...references.map(reference => reference.timestamp + 1));
+  return { runDate, depth, timestamp };
 };
 
 /** A PNG image of one transparent pixel, base64: the fake value of a binary blob. */
@@ -521,11 +529,9 @@ export const fakeDataMigration = (entity, application, changelogDate = entity.ch
     if (complete) rows.push(row);
   }
   if (rows.length === 0) return undefined;
-  const { runDate, depth } = fakeDataTiming(entity, changelogDate);
+  const { timestamp } = fakeDataTiming(entity, changelogDate, recreations);
   const name = migrationName('FakeData', entity.entityClass, changelogDate, {
-    runDate,
-    // Created again after its removal: after the migration creating its table again.
-    offset: (recreations.has(entity.name) ? MIGRATION_TIMESTAMP_OFFSET + 2 : FAKE_DATA_TIMESTAMP_OFFSET) + depth,
+    offset: timestamp - changelogDateToTimestamp(changelogDate),
   });
   const file = `fake-data/${changelogDate}-${tableName}.json`;
   return {

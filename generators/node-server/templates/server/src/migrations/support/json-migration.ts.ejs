@@ -138,9 +138,7 @@ const sortedKeys = (value: unknown): unknown =>
  * keys, like the generation computes it.
  */
 export const jsonMigrationChecksum = (content: Omit<JsonMigration, '$schema' | 'checksum'>): string =>
-  `sha256:${createHash('sha256')
-    .update(JSON.stringify(sortedKeys(content)))
-    .digest('hex')}`;
+  `sha256:${createHash('sha256').update(JSON.stringify(sortedKeys(content))).digest('hex')}`;
 
 /** The JavaScript types of the columns, by their name. */
 const javascriptTypes: Record<string, ColumnType> = { String, Number, Boolean, Date };
