@@ -1,5 +1,15 @@
 # Changelog
 
+## [5.0.0-beta.1](https://github.com/jhipster/generator-jhipster-nodejs/compare/v5.0.0-beta.0...v5.0.0-beta.1) (2026-12-11)
+
+### Features
+
+- **node-server:** the migrations of the entities as JSON data, run by the code of the application ([#1754](https://github.com/jhipster/generator-jhipster-nodejs/issues/1754)) ([46fa548](https://github.com/jhipster/generator-jhipster-nodejs/commit/46fa548aecd927cbf098f30f4f74889839c046f0))
+
+### Bug Fixes
+
+- **node-server:** the server errors answered 500 and logged, and a violation of the integrity of the database by its kind ([#1761](https://github.com/jhipster/generator-jhipster-nodejs/issues/1761)) ([a4fdbe5](https://github.com/jhipster/generator-jhipster-nodejs/commit/a4fdbe58d55ed681f3facb93e638e7bb005140e8))
+
 ## [5.0.0-beta.0](https://github.com/jhipster/generator-jhipster-nodejs/compare/v4.2.0...v5.0.0-beta.0) (2026-12-06)
 
 ### Features
