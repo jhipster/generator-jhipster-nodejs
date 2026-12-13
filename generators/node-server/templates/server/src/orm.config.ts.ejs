@@ -15,6 +15,9 @@ import { CreatePersistentTokens1570200270083 } from './migrations/1570200270083-
 <%_ if (generateBuiltInAuthorityEntity) { _%>
 import { SeedUsersRoles1570200490072 } from './migrations/1570200490072-SeedUsersRoles.ts';
 <%_ } _%>
+<%_ if (databaseTypeSql) { _%>
+import { inActiveContext } from './migrations/support/contexts.ts';
+<%_ } _%>
 // jhipster-needle-add-entity-to-ormconfig-imports - JHipster will add code here, do not remove
 
 /** Reads a property of the configuration: ConfigService in the application, config outside of it (the typeorm CLI). */
@@ -138,7 +141,12 @@ function ormConfig(read: ConfigReader = key => config.get(key)): TypeOrmModuleOp
       SeedUsersRoles1570200490072,
 <%_ } _%>
       // jhipster-needle-add-migration-to-ormconfig-migrations - JHipster will add code here, do not remove
+<%_ if (databaseTypeSql) { _%>
+      // The migrations of a context (the fake data of the entities, faker), with the contexts of the profiles only.
+    ].filter(inActiveContext),
+<%_ } else { _%>
     ],
+<%_ } _%>
     // The entities of the modules (TypeOrmModule.forFeature), the built-in ones and the ones of the JDL, based on the entities
     // the JHipster reference application scans: a new entity is the one of its module.
     autoLoadEntities: true,

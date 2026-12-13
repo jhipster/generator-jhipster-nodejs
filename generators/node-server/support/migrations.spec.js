@@ -2,6 +2,7 @@ import { describe, expect, it } from 'expect-node';
 
 import {
   CONSTRAINTS_TIMESTAMP_OFFSET,
+  FAKE_DATA_TIMESTAMP_OFFSET,
   MIGRATION_TIMESTAMP_OFFSET,
   changelogChanges,
   changelogDateToTimestamp as toTimestamp,
@@ -9,6 +10,7 @@ import {
   constraintsMigration,
   entityMigration,
   entityRecreations,
+  fakeDataMigration,
   fieldColumn,
   foreignKeyActions,
   joinTable,
@@ -20,6 +22,7 @@ import {
   typescriptColumnType,
   updatedConstraintsMigration,
   updatedEntityMigration,
+  updatedFakeDataMigration,
   userAuthorityJoinTable,
 } from './migrations.js';
 
@@ -468,6 +471,232 @@ describe('changelogDateToTimestamp', () => {
 
   it('refuses a date of another format', () => {
     expect(() => toTimestamp('2023-12-15')).toThrow('The changelogDate 2023-12-15 is not a date of the yyyyMMddHHmmss format');
+  });
+});
+
+describe('fakeDataMigration', () => {
+  const application = { generateBuiltInUserEntity: true, generateBuiltInAuthorityEntity: true };
+  /** An entity with fake values: each field gives the values of its list in turn, and its faker the first row it may draw. */
+  const faked = properties => {
+    const prepared = entity(properties);
+    return { ...prepared, resetFakerSeed: () => undefined, faker: { number: { int: ({ min }) => min } } };
+  };
+  const fakeField = (properties, value = index => `${properties.fieldName} ${index}`) => {
+    let index = 0;
+    return field({
+      fieldNameAsDatabaseColumn: properties.fieldName,
+      nodejsFieldType: 'string',
+      generateFakeData: () => value(index++),
+      ...properties,
+    });
+  };
+  const builtInUser = { ...user, builtInUser: true };
+  const profile = faked({
+    name: 'Profile',
+    entityClass: 'Profile',
+    entityTableName: 'profile',
+    changelogDate: '20231215173015',
+    primaryKey,
+    fields: [fakeField({ fieldName: 'bio' })],
+  });
+  const author = faked({
+    name: 'Author',
+    entityClass: 'Author',
+    entityTableName: 'author',
+    changelogDate: '20231215172615',
+    primaryKey,
+    fields: [fakeField({ fieldName: 'id', id: true }), fakeField({ fieldName: 'name', fieldValidateRules: ['required'] })],
+    relationships: [
+      relationship({
+        relationshipName: 'profile',
+        relationshipFieldName: 'profile',
+        relationshipType: 'one-to-one',
+        ownerSide: true,
+        columnRequired: true,
+        otherEntity: profile,
+      }),
+      relationship({
+        relationshipName: 'owner',
+        relationshipFieldName: 'owner',
+        relationshipType: 'many-to-one',
+        columnRequired: true,
+        otherEntity: builtInUser,
+      }),
+      relationship({ relationshipName: 'region', relationshipFieldName: 'region', relationshipType: 'many-to-one', otherEntity: region }),
+    ],
+  });
+
+  it('loads 30 rows of the fields with the faker context, a generated number id left to the database', () => {
+    const migration = fakeDataMigration(profile, application);
+
+    expect(migration).toMatchObject({
+      className: `FakeDataProfile${toTimestamp('20231215173015') + FAKE_DATA_TIMESTAMP_OFFSET}`,
+      fileName: '20231215173015-FakeDataProfile',
+      context: 'faker',
+      changes: [
+        { loadData: { tableName: 'profile', file: 'fake-data/20231215173015-profile.json', columns: [{ name: 'bio', type: 'String' }] } },
+      ],
+      rollback: [],
+    });
+    expect(migration.fakeData.file).toBe('fake-data/20231215173015-profile.json');
+    expect(migration.fakeData.rows).toHaveLength(30);
+    expect(migration.fakeData.rows[0]).toEqual({ bio: 'bio 0' });
+    expect(jsonMigration(migration)).toMatchObject({ context: 'faker', checksum: expect.stringMatching(/^sha256:/) });
+    expect(Object.keys(jsonMigration(migration))).not.toContain('fakeData');
+  });
+
+  it('gives the join column of a required relationship the number of the row it references, an optional one nothing', () => {
+    const { changes, fakeData } = fakeDataMigration(author, application);
+
+    expect(change({ changes }, 'loadData').columns).toEqual([
+      { name: 'name', type: 'String' },
+      { name: 'profileId', type: 'Number', referencedTableName: 'profile', referencedColumnNames: 'id' },
+      { name: 'ownerId', type: 'Number', referencedTableName: 'jhi_user', referencedColumnNames: 'id' },
+    ]);
+    expect(fakeData.rows).toHaveLength(30);
+    // A row of its own of a one-to-one relationship; one of the 2 users the application seeds, drawn past them.
+    expect(fakeData.rows.map(row => row.profileId)).toEqual(Array.from({ length: 30 }, (_, index) => index + 1));
+    expect(fakeData.rows.map(row => row.ownerId)).toEqual([1, 2, ...Array.from({ length: 28 }, () => 1)]);
+    expect(fakeData.rows[0]).toEqual({ name: 'name 0', profileId: 1, ownerId: 1 });
+  });
+
+  it('runs after the fake data of the entities its rows reference, the latest one, one millisecond later a level', () => {
+    const book = faked({
+      name: 'Book',
+      entityClass: 'Book',
+      entityTableName: 'book',
+      changelogDate: '20231215172515',
+      primaryKey,
+      fields: [fakeField({ fieldName: 'title' })],
+      relationships: [
+        relationship({
+          relationshipName: 'author',
+          relationshipFieldName: 'author',
+          relationshipType: 'many-to-one',
+          columnRequired: true,
+          otherEntity: author,
+        }),
+      ],
+    });
+    const latest = toTimestamp(profile.changelogDate) + FAKE_DATA_TIMESTAMP_OFFSET;
+
+    expect(fakeDataMigration(profile, application).timestamp).toBe(latest);
+    expect(fakeDataMigration(author, application).timestamp).toBe(latest + 1);
+    expect(fakeDataMigration(book, application)).toMatchObject({ timestamp: latest + 2, fileName: '20231215172515-FakeDataBook' });
+    expect(latest + 2).toBeLessThan(toTimestamp(book.changelogDate) + CONSTRAINTS_TIMESTAMP_OFFSET);
+  });
+
+  it('runs after the fake data of an entity its rows reference that was created again, after its table', () => {
+    // Profile removed and created again at its date: its table and its fake data among the migrations of the changes.
+    const recreations = new Map([['Profile', profile.changelogDate]]);
+    const recreated = fakeDataMigration(profile, application, profile.changelogDate, recreations);
+
+    expect(recreated.timestamp).toBe(toTimestamp(profile.changelogDate) + MIGRATION_TIMESTAMP_OFFSET + 2);
+    expect(fakeDataMigration(author, application, author.changelogDate, recreations)).toMatchObject({
+      timestamp: recreated.timestamp + 1,
+      fileName: '20231215172615-FakeDataAuthor',
+    });
+  });
+
+  it('gives the id the database does not generate, and leaves out a row without a required value', () => {
+    const tag = faked({
+      name: 'Tag',
+      entityClass: 'Tag',
+      entityTableName: 'tag',
+      changelogDate: '20231215172715',
+      primaryKey: { name: 'id', typeUUID: true, autoGenerate: true },
+      fields: [
+        fakeField({ fieldName: 'id', id: true }, index => `uuid-${index}`),
+        fakeField({ fieldName: 'label', fieldValidateRules: ['required'] }, index => (index === 1 ? undefined : `label ${index}`)),
+        fakeField({ fieldName: 'note' }, () => undefined),
+      ],
+    });
+    const { changes, fakeData } = fakeDataMigration(tag, application);
+
+    expect(change({ changes }, 'loadData').columns.map(column => column.name)).toEqual(['id', 'label', 'note']);
+    expect(fakeData.rows).toHaveLength(29);
+    expect(fakeData.rows.slice(0, 2)).toEqual([
+      { id: 'uuid-0', label: 'label 0' },
+      { id: 'uuid-2', label: 'label 2' },
+    ]);
+  });
+
+  it('is none with skipFakeData, of the application or of the entity, nor for rows referencing an entity without fake data', () => {
+    expect(fakeDataMigration(profile, { ...application, skipFakeData: true })).toBeUndefined();
+    expect(fakeDataMigration({ ...profile, skipFakeData: true }, application)).toBeUndefined();
+    // The users of an identity provider are not seeded: no row for the required owner.
+    expect(fakeDataMigration(author, { generateBuiltInUserEntity: true, generateBuiltInAuthorityEntity: false })).toBeUndefined();
+    // An entity requiring itself: no row of it can be stored first.
+    const node = faked({
+      name: 'Node',
+      entityClass: 'Node',
+      entityTableName: 'node',
+      changelogDate: '20231215172815',
+      primaryKey,
+      fields: [fakeField({ fieldName: 'name' })],
+    });
+    node.relationships = [
+      relationship({
+        relationshipName: 'parent',
+        relationshipFieldName: 'parent',
+        relationshipType: 'many-to-one',
+        columnRequired: true,
+        otherEntity: node,
+      }),
+    ];
+    node.persistableRelationships = node.relationships;
+    expect(fakeDataMigration(node, application)).toBeUndefined();
+  });
+
+  it('is one of the migrations of the creation of an entity, with the application only', () => {
+    const changelog = { operation: 'create', changelogDate: profile.changelogDate };
+
+    expect(changelogMigrations(changelog, profile, [profile], new Map(), application).nodejsFakeDataMigration.fileName).toBe(
+      '20231215173015-FakeDataProfile',
+    );
+    expect(changelogMigrations(changelog, profile, [profile]).nodejsFakeDataMigration).toBeUndefined();
+  });
+
+  it('gives the fields added to an entity fake data for its rows, after the migrations of the update', () => {
+    const pages = fakeField({ fieldName: 'pages' });
+    const readingTime = fakeField({ fieldName: 'readingTime', nodejsColumnTransformer: 'duration' }, index =>
+      index === 1 ? undefined : `PT${index}S`,
+    );
+    const changelogDate = '20240102000000';
+
+    const migration = updatedFakeDataMigration({ entity: profile, changelogDate, addedFields: [pages, readingTime] }, application);
+
+    expect(migration).toMatchObject({
+      className: `FakeDataProfile${changelogDateToTimestamp(changelogDate) + MIGRATION_TIMESTAMP_OFFSET + 2}`,
+      fileName: '20240102000000-FakeDataProfile',
+      context: 'faker',
+      changes: [
+        {
+          loadUpdateData: {
+            tableName: 'profile',
+            file: 'fake-data/20240102000000-profile.json',
+            primaryKey: 'id',
+            columns: [
+              { name: 'pages', type: 'String' },
+              { name: 'readingTime', type: 'String', valueType: 'duration' },
+            ],
+          },
+        },
+      ],
+      rollback: [],
+    });
+    expect(migration.fakeData.rows).toHaveLength(30);
+    // A row keeps its number: the one without a value of a field has the others.
+    expect(migration.fakeData.rows.slice(0, 2)).toEqual([{ pages: 'pages 0', readingTime: 'PT0S' }, { pages: 'pages 1' }]);
+  });
+
+  it('gives no fake data to the fields added to an entity without fake data, nor without an added field', () => {
+    const pages = fakeField({ fieldName: 'pages' });
+    const changes = { entity: profile, changelogDate: '20240102000000', addedFields: [pages] };
+
+    expect(updatedFakeDataMigration(changes, { ...application, skipFakeData: true })).toBeUndefined();
+    expect(updatedFakeDataMigration({ ...changes, entity: { ...profile, skipFakeData: true } }, application)).toBeUndefined();
+    expect(updatedFakeDataMigration({ ...changes, addedFields: [] }, application)).toBeUndefined();
   });
 });
 

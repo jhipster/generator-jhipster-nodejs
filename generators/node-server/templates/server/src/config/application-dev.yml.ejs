@@ -69,6 +69,11 @@ database:
   <%_ } _%>
   logging: false
 <%_ } _%>
+<%_ if (databaseTypeSql) { _%>
+  # The contexts of the migrations: faker loads the fake data of the entities (src/migrations/fake-data) into their empty
+  # tables, based on the JHipster reference application. Remove it to start with empty tables.
+  contexts: faker
+<%_ } _%>
 
 <%_ if (nodejsMail) { _%>
 # The SMTP server of the mails<%- generateUserManagement ? ' (activation, creation, password reset)' : '' %>, read by the mail module

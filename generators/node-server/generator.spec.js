@@ -1578,6 +1578,32 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       });
     });
 
+    it('should load the fake data of a new entity, like the ones of the former generation', () => {
+      expect(migrationOf('20200103000000-FakeDataProduct')).toMatchObject({
+        context: 'faker',
+        changes: [{ loadData: { tableName: 'product', file: 'fake-data/20200103000000-product.json' } }],
+      });
+      expect(result.fs.readJSON(join(result.cwd, migrationsDir, 'fake-data/20200103000000-product.json'))).toHaveLength(30);
+      expect(result.fs.read(join(result.cwd, 'server/src/orm.config.ts'))).toContain("jsonMigration('20200103000000-FakeDataProduct'),");
+    });
+
+    it('should load the fake data of the added fields into the rows of the entity, after its columns are added', () => {
+      const { objects } = result.fs.readJSON(join(result.cwd, '.yo-rc.json'));
+      const { changelogDate } = Object.values(objects).find(object => object.entityName === 'Customer' && object.operation === 'update');
+      const fileName = `${changelogDate}-FakeDataCustomer`;
+      const file = `fake-data/${changelogDate}-customer.json`;
+      expect(migrationOf(fileName)).toMatchObject({
+        context: 'faker',
+        changes: [{ loadUpdateData: { tableName: 'customer', file, primaryKey: 'id', columns: [{ name: 'status', type: 'String' }] } }],
+        rollback: [],
+      });
+      expect(timestampOf(fileName)).toBe(timestampOf(updatedMigration('UpdatedEntityCustomer')) + 2);
+      const rows = result.fs.readJSON(join(result.cwd, migrationsDir, file));
+      expect(rows).toHaveLength(30);
+      expect(Object.keys(rows[0])).toEqual(['status']);
+      expect(result.fs.read(join(result.cwd, 'server/src/orm.config.ts'))).toContain(`jsonMigration('${fileName}'),`);
+    });
+
     it('should add the columns of the added fields and drop the ones of the removed fields, like the updated_entity changelog', () => {
       const { changes, rollback } = migrationOf(updatedMigration('UpdatedEntityCustomer'));
       expect(changes).toEqual([
@@ -1630,10 +1656,11 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       const { objects } = result.fs.readJSON(join(result.cwd, '.yo-rc.json'));
       expect(objects._20200101000200_Purchase.nodejsMigrations).toEqual([
         '20200101000200-AddedEntityPurchase',
+        '20200101000200-FakeDataPurchase',
         '20200101000200-AddedEntityConstraintsPurchase',
       ]);
       const update = Object.values(objects).find(object => object.entityName === 'Customer' && object.operation === 'update');
-      expect(update.nodejsMigrations).toEqual([updatedMigration('UpdatedEntityCustomer')]);
+      expect(update.nodejsMigrations).toEqual([updatedMigration('UpdatedEntityCustomer'), `${update.changelogDate}-FakeDataCustomer`]);
     });
 
     it('should warn of a change the migrations do not migrate, a field changed', () => {
@@ -1847,6 +1874,27 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     });
   });
 
+  describe('with skipFakeData', () => {
+    beforeAll(async function () {
+      await helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true, skipFakeData: true }, [
+          { name: 'Customer', changelogDate: '20200101000100', fields: [{ fieldName: 'name', fieldType: 'String' }] },
+        ])
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint();
+    });
+
+    it('should write no fake data of the entities', () => {
+      result.assertFile('server/src/migrations/20200101000100-AddedEntityCustomer.json');
+      result.assertNoFile([
+        'server/src/migrations/20200101000100-FakeDataCustomer.json',
+        'server/src/migrations/fake-data/20200101000100-customer.json',
+      ]);
+    });
+  });
+
   describe('with entities on the disk without changelogs', () => {
     const migrationsDir = 'server/src/migrations';
     const customer = { name: 'Customer', changelogDate: '20200101000100', fields: [{ fieldName: 'name', fieldType: 'String' }] };
@@ -1878,8 +1926,32 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       const { objects } = result.fs.readJSON(join(result.cwd, '.yo-rc.json'));
       expect(objects._20200101000200_Order.nodejsMigrations).toEqual([
         '20200101000200-AddedEntityOrder',
+        '20200101000200-FakeDataOrder',
         '20200101000200-AddedEntityConstraintsOrder',
       ]);
+    });
+
+    it('should write the fake data of the entities, a migration of the faker context and its rows, loaded with the dev profile', () => {
+      const migration = result.fs.readJSON(join(result.cwd, migrationsDir, '20200101000200-FakeDataOrder.json'));
+      expect(migration).toMatchObject({
+        context: 'faker',
+        changes: [
+          {
+            loadData: {
+              tableName: 'order',
+              file: 'fake-data/20200101000200-order.json',
+              columns: [{ name: 'total', type: 'integer' }],
+            },
+          },
+        ],
+      });
+      const rows = result.fs.readJSON(join(result.cwd, migrationsDir, 'fake-data/20200101000200-order.json'));
+      expect(rows).toHaveLength(30);
+      expect(rows[0]).toEqual({ total: expect.any(Number) });
+      expect(result.fs.read(join(result.cwd, 'server/src/orm.config.ts'))).toContain("jsonMigration('20200101000200-FakeDataOrder'),");
+      expect(result.fs.read(join(result.cwd, 'server/src/config/application-dev.yml'))).toContain('  contexts: faker');
+      expect(result.fs.read(join(result.cwd, 'server/src/config/application-prod.yml'))).not.toContain('contexts:');
+      expect(result.fs.read(join(result.cwd, 'server/src/config/application-test.yml'))).not.toContain('contexts:');
     });
 
     it('should write the imports of orm.config.ts sorted by path, like the eslint transform of JHipster', () => {

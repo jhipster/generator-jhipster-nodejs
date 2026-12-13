@@ -1,0 +1,26 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { config } from '../../config.ts';
+
+import { activeContexts, inActiveContext } from './contexts.ts';
+
+describe('The contexts of the migrations', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('has none in the tests, the fake data not loaded', () => {
+    expect(activeContexts()).toEqual([]);
+    expect(inActiveContext({})).toBe(true);
+    expect(inActiveContext({ context: 'faker' })).toBe(false);
+  });
+
+  it('reads them from database.contexts, their names separated by commas', () => {
+    const getString = vi.spyOn(config, 'getString').mockReturnValue('dev, faker');
+
+    expect(activeContexts()).toEqual(['dev', 'faker']);
+    expect(inActiveContext({ context: 'faker' })).toBe(true);
+    expect(inActiveContext({ context: 'other' })).toBe(false);
+    expect(getString).toHaveBeenCalledWith('database.contexts');
+  });
+});
