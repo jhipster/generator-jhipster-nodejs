@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.spec.ts'],
-    setupFiles: ['./e2e/setup.test.js'],
+    setupFiles: ['./e2e/setup.js'],
     coverage: {
       include: ['src/**/*.ts'],
       // The specs next to the code are tests, not code to cover.

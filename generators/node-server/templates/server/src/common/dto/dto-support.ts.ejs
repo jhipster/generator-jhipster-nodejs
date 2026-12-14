@@ -3,8 +3,11 @@ import { isUUID, ValidateBy, type ValidationOptions } from 'class-validator';
 
 import { UNREADABLE } from '../errors/problem.exception.ts';
 
-/** A JSON number: an integer or a decimal, with an exponent or not. */
-const NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
+/**
+ * A JSON number: an integer or a decimal, with an exponent or not. Each digit is matched one way only, so a long text that
+ * is not a number is refused in linear time.
+ */
+const NUMBER = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/;
 
 /**
  * The @Transform of a Long or a BigDecimal field: a number given as a text is the number, like the contract of the
