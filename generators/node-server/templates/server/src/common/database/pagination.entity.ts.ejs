@@ -112,7 +112,7 @@ export class PageRequest {
     }
     const query = PageRequest.handleQueryType(pp);
     if (query) {
-      const parsed = parseInt(query, 10);
+      const parsed = Number.parseInt(query, 10);
       return Number.isNaN(parsed) ? fallback : parsed;
     }
     return fallback;

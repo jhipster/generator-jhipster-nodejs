@@ -98,7 +98,7 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
   "server/e2e/samples/foo.test-samples.ts": {
     "stateCleared": "modified",
   },
-  "server/e2e/setup.test.js": {
+  "server/e2e/setup.js": {
     "stateCleared": "modified",
   },
   "server/e2e/user.e2e-spec.ts": {
@@ -252,6 +252,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "server/src/common/database/pagination.entity.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/dto/dto-support.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-support.ts": {

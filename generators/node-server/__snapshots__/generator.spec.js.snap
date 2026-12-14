@@ -433,7 +433,7 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/e2e/path-rules.e2e-spec.ts": {
     "stateCleared": "modified",
   },
-  "server/e2e/setup.test.js": {
+  "server/e2e/setup.js": {
     "stateCleared": "modified",
   },
   "server/eslint.config.mjs": {
@@ -551,6 +551,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/common/database/pagination.entity.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/dto/dto-support.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-support.ts": {
@@ -837,7 +840,7 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/e2e/registration.e2e-spec.ts": {
     "stateCleared": "modified",
   },
-  "server/e2e/setup.test.js": {
+  "server/e2e/setup.js": {
     "stateCleared": "modified",
   },
   "server/e2e/user.e2e-spec.ts": {
@@ -991,6 +994,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/common/database/pagination.entity.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/dto/dto-support.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-support.ts": {
@@ -1346,7 +1352,7 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/e2e/path-rules.e2e-spec.ts": {
     "stateCleared": "modified",
   },
-  "server/e2e/setup.test.js": {
+  "server/e2e/setup.js": {
     "stateCleared": "modified",
   },
   "server/eslint.config.mjs": {
@@ -1497,6 +1503,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/src/common/database/pagination.entity.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/dto/dto-support.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-support.ts": {
@@ -2245,7 +2254,7 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/e2e/registration.e2e-spec.ts": {
     "stateCleared": "modified",
   },
-  "server/e2e/setup.test.js": {
+  "server/e2e/setup.js": {
     "stateCleared": "modified",
   },
   "server/e2e/user.e2e-spec.ts": {
@@ -2399,6 +2408,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/common/database/pagination.entity.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/dto/dto-support.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-support.ts": {

@@ -17,6 +17,13 @@ export const blobTransformer: ValueTransformer = {
   from: (value: Buffer | string | null) => (Buffer.isBuffer(value) ? value.toString() : value),
 };
 
+/** A text of digits without its trailing zeros. */
+const withoutTrailingZeros = (digits: string): string => {
+  let end = digits.length;
+  while (end > 0 && digits[end - 1] === '0') end--;
+  return digits.slice(0, end);
+};
+
 const NANOS_PER_SECOND = 1_000_000_000n;
 const ISO_DURATION = /^([-+]?)P(?:([-+]?\d+)D)?(?:T(?:([-+]?\d+)H)?(?:([-+]?\d+)M)?(?:([-+]?)(\d+)(?:[.,](\d{0,9}))?S)?)?$/i;
 
@@ -55,7 +62,7 @@ export function formatDuration(nanos: bigint): string {
   text += seconds < 0n && nanosOfSecond > 0n && secs === 0n ? '-0' : `${secs}`;
   if (nanosOfSecond > 0n) {
     const digits = `${seconds < 0n ? 2n * NANOS_PER_SECOND - nanosOfSecond : nanosOfSecond + NANOS_PER_SECOND}`;
-    text += `.${digits.slice(1).replace(/0+$/, '')}`;
+    text += `.${withoutTrailingZeros(digits.slice(1))}`;
   }
   return `${text}S`;
 }

@@ -140,6 +140,7 @@ export const serverFiles = {
         'src/common/parse-id.pipe.ts',
         'src/auth/auth.service.ts',
         'src/common/dto/dto-support.ts',
+        'src/common/dto/dto-support.spec.ts',
         'src/main.ts',
         'src/app.config.ts',
         'src/application-config.ts',
@@ -210,7 +211,7 @@ export const serverFiles = {
         'e2e/forwarded-headers.e2e-spec.ts',
         'e2e/management.e2e-spec.ts',
         'e2e/path-rules.e2e-spec.ts',
-        'e2e/setup.test.js',
+        'e2e/setup.js',
       ],
     },
     {

@@ -702,6 +702,10 @@ export default class extends BaseApplicationGenerator {
               'server/test/config.spec.ts',
               'server/test/security/oauth2.authorities.spec.ts',
             ],
+            '5.0.0-beta.1': [
+              // The setup of the tests, named like a test (setup.test.js) though it has none.
+              'server/e2e/setup.test.js',
+            ],
           });
         }
       },

@@ -95,7 +95,7 @@ export class <%- userLoginVmClass %> {
   @Allow()
   password<%- generateUserManagement ? '!' : '?' %>: string;
 
-  @ApiProperty({ example: 'http://my-image-url', description: 'Image url', required: false })
+  @ApiProperty({ example: 'https://my-image-url', description: 'Image url', required: false })
   @IsOptional()
   @IsString()
   @MaxLength(256)

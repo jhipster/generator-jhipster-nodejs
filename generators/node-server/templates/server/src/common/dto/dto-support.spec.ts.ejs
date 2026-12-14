@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import type { TransformFnParams } from 'class-transformer';
+
+import { numberFromString } from './dto-support.ts';
+
+const fromString = (value: unknown): unknown => numberFromString({ value } as TransformFnParams);
+
+describe('numberFromString', () => {
+  it('should read a number given as a text, and keep any other value for the validators', () => {
+    expect(['12', '-1.5', '+.5', '1.', '1e10', '1.5E-3'].map(fromString)).toEqual([12, -1.5, 0.5, 1, 1e10, 0.0015]);
+    expect(['', '.', '-', '1.2.3', 'e5', '1e', '0x10', ' 1'].map(fromString)).toEqual(['', '.', '-', '1.2.3', 'e5', '1e', '0x10', ' 1']);
+    expect(fromString(12)).toBe(12);
+  });
+
+  it('should refuse a long text that is not a number in linear time', () => {
+    // A millisecond in linear time, over a minute for an expression backtracking quadratically: a limit no pause of a
+    // loaded machine reaches, which a quadratic expression exceeds many times over.
+    const text = `${'1'.repeat(200_000)}x`;
+    const start = performance.now();
+    expect(fromString(text)).toBe(text);
+    expect(performance.now() - start).toBeLessThan(10_000);
+  });
+});

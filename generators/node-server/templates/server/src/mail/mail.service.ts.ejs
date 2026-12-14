@@ -30,7 +30,7 @@ export function parseProperties(content: string): Record<string, string> {
       messages[trimmed.substring(0, separator).trim()] = trimmed
         .substring(separator + 1)
         .trim()
-        .replace(/\\u([0-9a-fA-F]{4})/g, (_, code: string) => String.fromCharCode(parseInt(code, 16)))
+        .replace(/\\u([0-9a-fA-F]{4})/g, (_, code: string) => String.fromCharCode(Number.parseInt(code, 16)))
         .replace(/\\(.)/g, '$1');
     }
   }
