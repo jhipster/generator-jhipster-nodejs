@@ -53,7 +53,7 @@
     "@types/express": "5.0.6",
     "@types/express-serve-static-core": "5.1.4",
     "@types/express-session": "1.19.0",
-    "@types/node": "24.19.4",
+    "@types/node": "24.19.5",
     "@types/passport": "1.0.17",
     "@types/passport-jwt": "4.0.2",
     "@types/passport-oauth2": "1.8.0",
