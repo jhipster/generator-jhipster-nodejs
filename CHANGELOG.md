@@ -1,5 +1,20 @@
 # Changelog
 
+## [5.0.0-beta.1](https://github.com/jhipster/generator-jhipster-nodejs/compare/v5.0.0-beta.0...v5.0.0-beta.1) (2026-12-14)
+
+
+### Features
+
+* **node-server:** the fake data of the entities as JSON, loaded with the dev profile ([#1771](https://github.com/jhipster/generator-jhipster-nodejs/issues/1771)) ([49d12c9](https://github.com/jhipster/generator-jhipster-nodejs/commit/49d12c97d26ed4086851d32c8559a5933d0d3a61))
+* **node-server:** the migrations of the entities as JSON data, run by the code of the application ([#1754](https://github.com/jhipster/generator-jhipster-nodejs/issues/1754)) ([46fa548](https://github.com/jhipster/generator-jhipster-nodejs/commit/46fa548aecd927cbf098f30f4f74889839c046f0))
+
+
+### Bug Fixes
+
+* **node-server:** the number of a text read in linear time, and the other findings of a SonarQube analysis ([#1776](https://github.com/jhipster/generator-jhipster-nodejs/issues/1776)) ([15e2d8a](https://github.com/jhipster/generator-jhipster-nodejs/commit/15e2d8ab244fecd752ad51efd29ccb4892d21429))
+* **node-server:** the server errors answered 500 and logged, and a violation of the integrity of the database by its kind ([#1761](https://github.com/jhipster/generator-jhipster-nodejs/issues/1761)) ([a4fdbe5](https://github.com/jhipster/generator-jhipster-nodejs/commit/a4fdbe58d55ed681f3facb93e638e7bb005140e8))
+* **node-server:** the update of a missing record answered 404, the digits of a BigDecimal validated ([#1773](https://github.com/jhipster/generator-jhipster-nodejs/issues/1773)) ([693cd5e](https://github.com/jhipster/generator-jhipster-nodejs/commit/693cd5ead68ab9e1d4e77f84723ce4bfbc4ba965))
+
 ## [5.0.0-beta.0](https://github.com/jhipster/generator-jhipster-nodejs/compare/v4.2.0...v5.0.0-beta.0) (2026-12-06)
 
 ### Features
