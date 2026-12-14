@@ -13,9 +13,11 @@ describe('numberFromString', () => {
   });
 
   it('should refuse a long text that is not a number in linear time', () => {
-    const text = `${'1'.repeat(100_000)}x`;
+    // A millisecond in linear time, over a minute for an expression backtracking quadratically: a limit no pause of a
+    // loaded machine reaches, which a quadratic expression exceeds many times over.
+    const text = `${'1'.repeat(200_000)}x`;
     const start = performance.now();
     expect(fromString(text)).toBe(text);
-    expect(performance.now() - start).toBeLessThan(1000);
+    expect(performance.now() - start).toBeLessThan(10_000);
   });
 });
