@@ -9,7 +9,7 @@ import { HeaderUtil } from '../header-util.ts';
 
 import { integrityViolationException, integrityViolationOf } from './data-integrity.ts';
 import { DEFAULT_TYPE, UNEXPECTED_DETAIL } from './error-constants.ts';
-import { BadRequestAlertException, ProblemException } from './problem.exception.ts';
+import { AlertException, ProblemException } from './problem.exception.ts';
 import { routeMethods } from './route-methods.ts';
 
 /**
@@ -63,7 +63,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     if (response.headersSent) {
       return;
     }
-    if (exception instanceof BadRequestAlertException) {
+    if (exception instanceof AlertException) {
       // Based on the JHipster reference application, the alert headers the JHipster clients read first.
       this.headerUtil.addFailureAlertHeaders(response, exception.entityName, exception.errorKey);
     }

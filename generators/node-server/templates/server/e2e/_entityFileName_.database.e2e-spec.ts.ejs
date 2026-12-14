@@ -154,6 +154,23 @@ _%>
     await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
   });
 <%_ } _%>
+<%_ // A BigDecimal of the most digits its column stores before its point, which the validation accepts: 9 then zeros, a
+    // double without rounding, below any max of the field.
+    const digitsField = fields.find(field => !field.id && field.nodejsIntegerDigits !== undefined && !(field.fieldValidateRules ?? []).includes('max'));
+_%>
+<%_ if (digitsField) { _%>
+
+  it('should store the <%- digitsField.nodejsIntegerDigits %> digits the column of <%- digitsField.fieldName %> keeps before its point, and read them back', async () => {
+    const server = app.getHttpServer();
+    const values = { ...<%- spreads[entityInstance] ? `createdValues${spreads[entityInstance]}` : 'createdValues' %>, <%- digitsField.fieldName %>: <%- '9'.padEnd(digitsField.nodejsIntegerDigits, '0') %> };
+    const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(values).expect(201);
+
+    const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(200);
+    expect(read.<%- digitsField.fieldName %>).toBe(<%- '9'.padEnd(digitsField.nodejsIntegerDigits, '0') %>);
+
+    await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
+  });
+<%_ } _%>
 <%_ const uniqueField = databaseTypeSql && primaryKey.autoGenerate && fields.find(field => !field.id && !field.transient && field.fieldValidationUnique && field.fieldName in created.values); _%>
 <%_ if (uniqueField) { _%>
 

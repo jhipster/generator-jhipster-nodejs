@@ -151,18 +151,33 @@ export const validationException = (errors: ValidationError[]): HttpException =>
   errors.some(isUnreadable) ? unreadableBodyException() : new ValidationException(errors);
 
 /**
- * A bad request of an entity, based on the JHipster reference application: the translation key of the error and its
- * parameter tell it to the clients, its default message stays out of the response.
+ * An error of an entity told as an alert, based on the JHipster reference application: the translation key of the error
+ * and its parameter tell it to the clients, its default message stays out of the response.
  */
-export class BadRequestAlertException extends ProblemException {
+export class AlertException extends ProblemException {
   constructor(
+    status: number,
     readonly defaultMessage: string,
     readonly entityName: string,
     readonly errorKey: string,
     type = DEFAULT_TYPE,
     detail?: string,
   ) {
-    super(HttpStatus.BAD_REQUEST, { type, detail, message: `error.${errorKey}`, params: entityName });
+    super(status, { type, detail, message: `error.${errorKey}`, params: entityName });
+  }
+}
+
+/** A bad request of an entity, told as an alert (see AlertException). */
+export class BadRequestAlertException extends AlertException {
+  constructor(defaultMessage: string, entityName: string, errorKey: string, type = DEFAULT_TYPE, detail?: string) {
+    super(HttpStatus.BAD_REQUEST, defaultMessage, entityName, errorKey, type, detail);
+  }
+}
+
+/** A record of the path of the request that does not exist, told as an alert (see AlertException), like a GET answers 404. */
+export class NotFoundAlertException extends AlertException {
+  constructor(defaultMessage: string, entityName: string, errorKey: string) {
+    super(HttpStatus.NOT_FOUND, defaultMessage, entityName, errorKey);
   }
 }
 <%_ if (generateUserManagement) { _%>

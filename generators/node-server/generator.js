@@ -13,6 +13,7 @@ import {
   columnTransformer,
   fieldColumnOptions,
   fieldColumnTypeImports,
+  fieldIntegerDigits,
   fieldTypeValidators,
   getDatabasePort,
   getNodeDevDatabaseType,
@@ -523,7 +524,9 @@ export default class extends BaseApplicationGenerator {
           fieldJavadoc: field.documentation ? formatDocAsJavaDoc(field.documentation, 2) : undefined,
           nodejsColumnOptions: fieldColumnOptions(field, application),
           nodejsColumnTypeImports: fieldColumnTypeImports(field, application),
-          nodejsTypeValidators: fieldTypeValidators(field),
+          // The digits a BigDecimal takes before its decimal point, the ones of its column (support/validators.js).
+          nodejsIntegerDigits: fieldIntegerDigits(field, application),
+          nodejsTypeValidators: fieldTypeValidators(field, application),
           nodejsInvalidTypeValue: invalidTypeValue(field),
         });
         // The fake value of the field as the API exchanges it, generated when a template calls it (after its faker seed).

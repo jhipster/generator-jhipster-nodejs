@@ -15,6 +15,25 @@ export const numberFromString = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' && NUMBER.test(value) ? Number(value) : value;
 
 /**
+ * The digits of a decimal before its point, like the @Digits of Bean Validation (its code, Digits): at most the integer
+ * digits its column stores, 19 for the decimal(21,2) of a BigDecimal, a larger value being a validation error (400)
+ * instead of a value the database refuses or stores rounded. The decimals beyond the scale of the column are not checked.
+ * A value that is not a number is left to the type validator of the field.
+ */
+export const IntegerDigits = (integer: number, options?: ValidationOptions): PropertyDecorator =>
+  ValidateBy(
+    {
+      name: 'integerDigits',
+      constraints: [integer],
+      validator: {
+        validate: (value: unknown): boolean => typeof value !== 'number' || Math.abs(value) < 10 ** integer,
+        defaultMessage: args => `${args?.property} must have at most ${integer} digits before its decimal point`,
+      },
+    },
+    { ...options, context: { ...options?.context, code: 'Digits' } },
+  );
+
+/**
  * The type of a relationship of a DTO, like the Relation of the TypeORM entities: two related DTOs import each other, and
  * ES modules evaluate such a cycle one module at a time, so the decorator metadata of the property must not reference
  * the other class (with this type it is Object), or the first module fails with "Cannot access ... before initialization".
