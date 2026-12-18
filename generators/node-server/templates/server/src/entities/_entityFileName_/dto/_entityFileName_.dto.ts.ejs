@@ -16,14 +16,9 @@ import { UNREADABLE } from '../../../common/errors/problem.exception.ts';
 
 <%_ let isUserRelationship = false;
     const uniqueEntities = {};
-    const uniqueEnums = {};
     const fieldsWithoutId = [];
 
     for (idx in fields) {
-      if (fields[idx].fieldIsEnum && (
-        !uniqueEnums[fields[idx].fieldType] || (uniqueEnums[fields[idx].fieldType] && fields[idx].fieldValues.length !== 0))) {
-        uniqueEnums[fields[idx].fieldType] = this._.kebabCase(fields[idx].fieldType);
-      }
       // An id the client gives is declared with its validations, like the other fields.
       if (!fields[idx].id || !primaryKey.autoGenerate) {
         fieldsWithoutId.push(fields[idx]);
@@ -44,8 +39,8 @@ _%>
 <%_ for (const entityDto of Object.keys(uniqueEntities)) { _%>
 import { <%- entityDto %> } from '../../../<%- uniqueEntities[entityDto] %>';
 <%_ } _%>
-<%_ for (const enumClass of Object.keys(uniqueEnums)) { _%>
-import { <%- enumClass %> } from '../../enumeration/<%- uniqueEnums[enumClass] %>.ts';
+<%_ for (const { enumName, enumFileName } of nodejsEnums) { _%>
+import { <%- enumName %> } from '../../enumeration/<%- enumFileName %>.ts';
 <%_ } _%>
 
 <%_ if (isUserRelationship === true) { _%>

@@ -43,7 +43,7 @@ describe('<%- entityClass %> Controller', () => {
     // A field whose type the DTO validates, with a value of another type.
     const typedField = fields.find(field => !field.id && !field.transient && field.nodejsInvalidTypeValue !== undefined);
     // A text without a max length of its own, which takes the default one.
-    const defaultMaxlengthField = fields.find(field => !field.id && field.nodejsTypeValidators.includes('@MaxLength(255)'));
+    const defaultMaxlengthField = fields.find(field => !field.id && field.defaultMaxlength);
     // A Long or BigDecimal field with a valid value, sent as a text.
     const validEntityValues = { ...Object.fromEntries(fakeFields), ...validValues };
     const numericField = fields.find(field => !field.id && field.jsonTypeNumberOrText && typeof validEntityValues[field.fieldName] === 'number');
@@ -774,7 +774,7 @@ _%>
     afterEach(async () => {
         await app?.close();
     });
-<%_ if (nodejsReadRoles) { _%>
+<%_ if (nodejsReadRoles || nodejsWriteRoles) { _%>
 
     describe('with the roles of <%- entityClass %>, based on the JHipster reference application', () => {
         let rolesApp: INestApplication;
@@ -800,8 +800,10 @@ _%>
 
         it('refuses a user without its roles with 403', async () => {
             rolesApp = await appOfUser(['ROLE_OTHER']);
+  <%_ if (nodejsReadRoles) { _%>
             await request(rolesApp.getHttpServer()).get('/api/<%- entityApiUrl %>').expect(403);
             await request(rolesApp.getHttpServer()).get(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`).expect(403);
+  <%_ } _%>
   <%_ if (nodejsWriteRoles) { _%>
             await request(rolesApp.getHttpServer()).post('/api/<%- entityApiUrl %>').send(newEntity).expect(403);
             await request(rolesApp.getHttpServer()).delete(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`).expect(403);
@@ -809,9 +811,11 @@ _%>
         });
   <%_ if (nodejsWriteRoles) { _%>
 
-        it('allows a user of its roles to read and to write', async () => {
+        it('allows a user of its roles to <%- nodejsWriteRolesRead ? 'read and to write' : 'write' %>', async () => {
             rolesApp = await appOfUser([<%- nodejsWriteRoles %>]);
+    <%_ if (nodejsWriteRolesRead) { _%>
             await request(rolesApp.getHttpServer()).get('/api/<%- entityApiUrl %>').expect(200);
+    <%_ } _%>
             await request(rolesApp.getHttpServer()).post('/api/<%- entityApiUrl %>').send(newEntity).expect(201);
         });
   <%_ } _%>

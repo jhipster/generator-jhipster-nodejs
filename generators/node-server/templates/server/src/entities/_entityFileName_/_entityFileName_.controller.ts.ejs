@@ -25,7 +25,7 @@ import { Pageable } from '../../common/database/pageable.ts';
 import { PageRequest, Page } from '../../common/database/pagination.entity.ts';
 import { Paginated } from '../../common/interceptors/response-headers.interceptor.ts';
 <%_ } _%>
-<%_ if (nodejsReadRoles) { _%>
+<%_ if (nodejsReadRoles || nodejsWriteRoles) { _%>
 import { Roles } from '../../auth/index.ts';
 <%_ } _%>
 <%_ const parameterImports = [idPipe, eagerLoadFlag && 'ParseBooleanPipe'].filter(Boolean); _%>

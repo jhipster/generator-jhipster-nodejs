@@ -797,10 +797,74 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     it('should register in Consul with the health check of the application once it listens', () => {
       result.assertFileContent('server/src/registry/consul.service.ts', "discovery['health-check-path']");
       result.assertFileContent('server/src/registry/consul.service.ts', 'beforeApplicationShutdown');
-      result.assertFileContent('server/src/app.module.ts', 'ConsulService,');
+      result.assertFileContent('server/src/app.module.ts', "import { ConsulModule } from './registry/consul.module.ts';");
+      result.assertFileContent('server/src/app.module.ts', /ConsulModule,\s+\/\/ jhipster-needle-add-module-to-main /);
+      result.assertFileContent('server/src/registry/consul.module.ts', 'exports: [ConsulService]');
+      result.assertFileContent('server/src/main.ts', "import { ConsulService } from './registry/consul.service.ts';");
       result.assertFileContent('server/src/main.ts', /app\.listen\(port\)\);[\s\S]*app\.get\(ConsulService\)\.register\(listeningPort\)/);
       expect(result.fs.readJSON(join(result.cwd, 'server/package.json')).dependencies).toHaveProperty('consul');
       result.assertNoFile('server/src/registry/eureka.service.ts');
+    });
+
+    it('should write the properties of Consul in the configuration of every profile, of dev and of prod', () => {
+      result.assertFileContent(
+        'server/src/config/application.yml',
+        /# CLOUD_CONSUL_ENABLED=true, at CLOUD_CONSUL_HOST and CLOUD_CONSUL_PORT\.\ncloud:\n {2}consul:\n {4}enabled: false\n/,
+      );
+      result.assertFileContent('server/src/config/application.yml', 'instance-id: jhipster:${random.value}');
+      for (const profile of ['dev', 'prod']) {
+        result.assertFileContent(
+          `server/src/config/application-${profile}.yml`,
+          /cloud:\n {2}consul:\n {4}discovery:\n {6}prefer-ip-address: true/,
+        );
+      }
+      result.assertNoFileContent('server/src/config/application-test.yml', 'consul');
+    });
+  });
+
+  describe('with the source API and the seeded users of a blueprint composing the server', () => {
+    beforeAll(async function () {
+      await helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true })
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint()
+        .withTask('preparing', function ({ application }) {
+          application.nodejsSeedUser = false;
+          application.nodejsSeedAdminProfile = 'test';
+        })
+        .withTask('postWriting', function ({ source }) {
+          source.addMainListeningCode({ importStatement: "import { connect } from './desktop.ts';", code: 'connect(app);' });
+          source.addNodeConfig({
+            profile: 'prod',
+            config: { jhipster: { security: { 'content-security-policy': "default-src 'self'" } } },
+          });
+        });
+    });
+
+    it('should run the code of a blueprint once the server listens, with its import', () => {
+      result.assertFileContent('server/src/main.ts', /import \{ connect \} from '\.\/desktop\.ts';\n\/\/ jhipster-needle-add-main-import /);
+      result.assertFileContent(
+        'server/src/main.ts',
+        /app\.listen\(port\)\);[\s\S]*connect\(app\);\n\s+\/\/ jhipster-needle-add-main-listening /,
+      );
+    });
+
+    it('should merge the properties of a blueprint into the configuration of a profile, its other properties kept', () => {
+      const prod = 'server/src/config/application-prod.yml';
+      result.assertFileContent(prod, /jhipster:\n(?: {2}.*\n)* {2}security:\n {4}content-security-policy: default-src 'self'/);
+      result.assertFileContent(prod, 'base-url: http://my-server-url-to-change # Modify according to your server');
+    });
+
+    it('should seed the administrator alone, its known password and its activation with the profile only', () => {
+      const migration = 'server/src/migrations/1570200490072-SeedUsersRoles.ts';
+      result.assertFileContent(migration, "password: isProfileActive('test') ? 'admin' : randomBytes(32).toString('hex'),");
+      result.assertFileContent(migration, "activated: isProfileActive('test'),");
+      result.assertFileContent(migration, '[this.user1].map(');
+      result.assertNoFileContent(migration, 'user2');
+      result.assertNoFileContent(migration, 'an administrator and a user');
+      result.assertFileContent(migration, '// The administrator of the JHipster reference application,');
     });
   });
 
@@ -892,7 +956,10 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         nodejsReadRoles: "'ROLE_MANAGER', 'ROLE_USER'",
         nodejsReadOnlyRoles: "'ROLE_USER'",
       });
-      expect(result.entities.Note).toMatchObject({ nodejsWriteRoles: undefined, nodejsReadRoles: undefined });
+      // An entity declaring no authority has the one JHipster gives it: none, or its default.
+      const { entityAuthority } = result.entities.Note;
+      const noteRoles = entityAuthority ? `'${entityAuthority}'` : undefined;
+      expect(result.entities.Note).toMatchObject({ nodejsWriteRoles: noteRoles, nodejsReadRoles: noteRoles });
       // The built-in Authority is an admin entity.
       expect(result.entities.Authority).toMatchObject({ nodejsWriteRoles: "'ROLE_ADMIN'", nodejsReadOnlyRoles: undefined });
     });
@@ -1211,7 +1278,8 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
           fieldValidateRulesMax: 5000,
         },
         { fieldName: 'genre', fieldType: 'Genre', fieldValues: 'NOVEL,ESSAY' },
-        { fieldName: 'format', fieldType: 'BookFormat', fieldValues: 'PAPER,EBOOK', fieldValidateRules: ['required'] },
+        { fieldName: 'secondGenre', fieldType: 'Genre', fieldValues: 'NOVEL,ESSAY' },
+        { fieldName: 'format', fieldType: 'BookFormat', fieldValues: 'PAPER (paper_book),EBOOK', fieldValidateRules: ['required'] },
         { fieldName: 'cover', fieldType: 'byte[]', fieldTypeBlobContent: 'image', fieldValidateRules: ['required'] },
       ],
     };
@@ -1219,7 +1287,14 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     beforeAll(async function () {
       await helpers
         .run(SUB_GENERATOR_NAMESPACE)
-        .withJHipsterConfig({ skipClient: true }, [bookEntity])
+        .withJHipsterConfig({ skipClient: true }, [
+          bookEntity,
+          {
+            name: 'Magazine',
+            changelogDate: '20261012000100',
+            fields: [{ fieldName: 'format', fieldType: 'BookFormat', fieldValues: 'PAPER (paper_book),EBOOK' }],
+          },
+        ])
         .withOptions({ ignoreNeedlesError: true })
         .withJHipsterGenerators()
         .withConfiguredBlueprint();
@@ -1234,6 +1309,24 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertFileContent(
         'server/src/entities/book/dto/book.dto.ts',
         /@IsNotEmpty\(\)\s+@IsBase64\(\{\}, UNREADABLE\)\s+@ApiProperty\([^)]*\)\s+cover!/,
+      );
+    });
+
+    it('should write each enum of the application once, its values by their name, imported once by each entity using it', () => {
+      result.assertFileContent(
+        'server/src/entities/enumeration/book-format.ts',
+        /export enum BookFormat \{\s+PAPER = 'PAPER',\s+EBOOK = 'EBOOK',?\s+\}/,
+      );
+      result.assertFileContent('server/src/entities/enumeration/genre.ts', "NOVEL = 'NOVEL'");
+      for (const file of ['book/book.entity.ts', 'book/dto/book.dto.ts']) {
+        const contents = result.getSnapshot(snapshotFile => snapshotFile.path.endsWith(file));
+        const [{ contents: text }] = Object.values(contents);
+        expect(text.match(/import \{ Genre \} from/g)).toHaveLength(1);
+        expect(text.match(/import \{ BookFormat \} from/g)).toHaveLength(1);
+      }
+      result.assertFileContent(
+        'server/src/entities/magazine/magazine.entity.ts',
+        "import { BookFormat } from '../enumeration/book-format.ts';",
       );
     });
 

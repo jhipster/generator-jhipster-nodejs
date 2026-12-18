@@ -1,5 +1,6 @@
 import { TEMPLATES_WEBAPP_SOURCES_DIR } from 'generator-jhipster';
 import BaseApplicationGenerator from 'generator-jhipster/generators/base-application';
+import { getEnumReferencesToWrite } from 'generator-jhipster/generators/base-application/support';
 import { createNeedleCallback } from 'generator-jhipster/generators/base-core/support';
 import { createKeyStore, formatDocAsApiDescription, formatDocAsJavaDoc } from 'generator-jhipster/generators/java/support';
 import { createBase64Secret, createReproducibleBase64Secret, mutateData, mutateDefaults } from 'generator-jhipster/utils';
@@ -10,7 +11,9 @@ import { entityFiles } from './entity-files.js';
 import { criteriaFiles, serverFiles } from './files.js';
 import {
   MIGRATION_TIMESTAMP_OFFSET,
+  addYamlProperties,
   columnTransformer,
+  entityEnums,
   fieldColumnOptions,
   fieldColumnTypeImports,
   fieldIntegerDigits,
@@ -300,6 +303,16 @@ export default class extends BaseApplicationGenerator {
           nodejsMail: ({ generateUserManagement }) => generateUserManagement,
         });
       },
+      seededUsers({ applicationDefaults }) {
+        applicationDefaults({
+          __override__: false,
+          // The users the first migration seeds (SeedUsersRoles): the administrator and the user of the JHipster
+          // reference application. A blueprint composing this one leaves the user out, or keeps the known password and
+          // the activation of the administrator to one profile, like a desktop application logging in another way.
+          nodejsSeedUser: true,
+          nodejsSeedAdminProfile: undefined,
+        });
+      },
       rateLimit({ applicationDefaults }) {
         applicationDefaults({
           __override__: false,
@@ -396,6 +409,26 @@ export default class extends BaseApplicationGenerator {
               contentToAdd: `${moduleClass},`,
             }),
           );
+        // Code of src/main.ts run once the server listens, app (the application) and listeningPort (its port) in scope,
+        // with the import it needs.
+        source.addMainListeningCode = ({ importStatement, code }) =>
+          this.editFile(
+            `${nodeServerRootDir}src/main.ts`,
+            createNeedleCallback({ needle: 'jhipster-needle-add-main-import', contentToAdd: importStatement }),
+            createNeedleCallback({ needle: 'jhipster-needle-add-main-listening', contentToAdd: code }),
+          );
+        // Properties merged into the configuration of a profile, src/config/application-<profile>.yml, of every profile
+        // (src/config/application.yml) without one: comment is written before the first of them, when it is a new one.
+        source.addNodeConfig = ({ profile, config, comment }) => {
+          const file = `${nodeServerRootDir}src/config/application${profile ? `-${profile}` : ''}.yml`;
+          // Written as text, the other lines and their comments kept: else merged as a YAML document.
+          const content = addYamlProperties(this.readDestination(file).toString(), config, comment);
+          if (content === undefined) {
+            this.mergeDestinationYaml(file, config);
+          } else {
+            this.writeDestination(file, content);
+          }
+        };
       },
       async preparing({ application }) {
         application.typeormRelationsSupport = !application.databaseTypeMongodb;
@@ -575,6 +608,8 @@ export default class extends BaseApplicationGenerator {
       prepareColumnTransformers({ application, entities }) {
         // The transformers the columns of an entity use, imported by its entity.
         for (const entity of entities.filter(entity => !entity.skipServer)) {
+          // The enums of the fields of the entity, imported by its entity and its DTO.
+          entity.nodejsEnums = entityEnums(entity);
           entity.nodejsColumnTransformers = [...new Set(entity.fields.map(field => field.nodejsColumnTransformer).filter(Boolean))];
           // The helpers of the column types chosen at runtime the columns of an entity use.
           entity.nodejsColumnTypeImports = [...new Set(entity.fields.flatMap(field => field.nodejsColumnTypeImports ?? []))];
@@ -786,18 +821,6 @@ export default class extends BaseApplicationGenerator {
             sections: entityFiles,
             context: { ...application, ...entity },
           });
-
-          const webappEnumerationsDir = `${SERVER_NODEJS_SRC_DIR}/src/entities/enumeration/`;
-          for (const field of entity.fields.filter(field => field.fieldIsEnum)) {
-            const enumInfo = serverEnumInfo(field, entity.clientRootFolder);
-            await this.writeFile(
-              this.fetchFromInstalledJHipster(
-                `client/templates/${TEMPLATES_WEBAPP_SOURCES_DIR}app/entities/enumerations/enum.model.ts.ejs`,
-              ),
-              `${webappEnumerationsDir}${field.enumFileName}.ts`,
-              enumInfo,
-            );
-          }
         }
       },
       async writeCriteriaFiles({ application, entities }) {
@@ -809,8 +832,69 @@ export default class extends BaseApplicationGenerator {
     });
   }
 
+  get [BaseApplicationGenerator.WRITING_OBJECTS]() {
+    return this.asWritingObjectsTaskGroup({
+      async writeEnumFiles({ enums }) {
+        // The enums of the application (the enums custom object of JHipster), each one written once for the entities of
+        // the server using it: the ones written, every entity without the entities option.
+        const { entities: entitiesToWrite } = this.options;
+        for (const applicationEnum of enums) {
+          const reference = getEnumReferencesToWrite(applicationEnum, entitiesToWrite).find(
+            ({ entity }) => !entity.skipServer && entity.entityDomainLayer,
+          );
+          if (!reference) continue;
+          await this.writeFile(
+            this.fetchFromInstalledJHipster(`client/templates/${TEMPLATES_WEBAPP_SOURCES_DIR}app/entities/enumerations/enum.model.ts.ejs`),
+            `${SERVER_NODEJS_SRC_DIR}/src/entities/enumeration/${applicationEnum.enumFileName}.ts`,
+            serverEnumInfo(applicationEnum, reference.entity.clientRootFolder),
+          );
+        }
+      },
+    });
+  }
+
   get [BaseApplicationGenerator.POST_WRITING]() {
     return this.asPostWritingTaskGroup({
+      addConsul({ application, source }) {
+        if (!application.serviceDiscoveryConsul) return;
+        // The registration in Consul, by the source API of the server: its module, the registration once the server
+        // listens, and its properties.
+        source.addModuleToAppModule({ moduleClass: 'ConsulModule', modulePath: 'registry/consul.module.ts' });
+        source.addMainListeningCode({
+          importStatement: "import { ConsulService } from './registry/consul.service.ts';",
+          code: [
+            '// Registered once it listens, so a gateway routes to the application once it answers.',
+            'await app.get(ConsulService).register(listeningPort);',
+          ].join('\n'),
+        });
+        const serviceName = application.baseName.toLowerCase();
+        source.addNodeConfig({
+          comment: [
+            'The registration in Consul, based on the JHipster reference application: enabled with',
+            'CLOUD_CONSUL_ENABLED=true, at CLOUD_CONSUL_HOST and CLOUD_CONSUL_PORT.',
+          ].join('\n'),
+          config: {
+            cloud: {
+              consul: {
+                enabled: false,
+                host: 'localhost',
+                port: 8500,
+                discovery: {
+                  'service-name': serviceName,
+                  'instance-id': `${serviceName}:\${random.value}`,
+                  'health-check-path': '/management/health',
+                  'health-check-interval': '10s',
+                  'health-check-timeout': '5s',
+                  'prefer-ip-address': false,
+                },
+              },
+            },
+          },
+        });
+        for (const profile of ['dev', 'prod']) {
+          source.addNodeConfig({ profile, config: { cloud: { consul: { discovery: { 'prefer-ip-address': true } } } } });
+        }
+      },
       adjustWorkspacePackageJson({ application }) {
         if (application.databaseTypeMongodb) {
           // download the mongod binary at install time, into a directory shared by all workspaces

@@ -15,9 +15,6 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor.ts
 <%_ if (serviceDiscoveryEureka) { _%>
 import { EurekaService } from './registry/eureka.service.ts';
 <%_ } _%>
-<%_ if (serviceDiscoveryConsul) { _%>
-import { ConsulService } from './registry/consul.service.ts';
-<%_ } _%>
 <%_ if (!skipClient) { _%>
 import { config } from './config.ts';
 import { ServeStaticModule } from '@nestjs/serve-static';
@@ -69,10 +66,6 @@ import { MailModule } from './mail/mail.module.ts';
 <%_ if (serviceDiscoveryEureka) { _%>
     // The registration in the Eureka server, started by main.ts once the application listens.
     EurekaService,
-<%_ } _%>
-<%_ if (serviceDiscoveryConsul) { _%>
-    // The registration in Consul, started by main.ts once the application listens.
-    ConsulService,
 <%_ } _%>
   ],
 })
