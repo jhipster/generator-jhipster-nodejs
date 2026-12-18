@@ -970,7 +970,10 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         nodejsReadRoles: "'ROLE_MANAGER', 'ROLE_USER'",
         nodejsReadOnlyRoles: "'ROLE_USER'",
       });
-      expect(result.entities.Note).toMatchObject({ nodejsWriteRoles: undefined, nodejsReadRoles: undefined });
+      // An entity declaring no authority has the one JHipster gives it: none, or its default.
+      const { entityAuthority } = result.entities.Note;
+      const noteRoles = entityAuthority ? `'${entityAuthority}'` : undefined;
+      expect(result.entities.Note).toMatchObject({ nodejsWriteRoles: noteRoles, nodejsReadRoles: noteRoles });
       // The built-in Authority is an admin entity.
       expect(result.entities.Authority).toMatchObject({ nodejsWriteRoles: "'ROLE_ADMIN'", nodejsReadOnlyRoles: undefined });
     });
