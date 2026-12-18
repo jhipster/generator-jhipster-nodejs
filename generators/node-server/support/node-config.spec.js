@@ -51,6 +51,9 @@ cloud:
     expect(addYamlProperties(content, { jhipster: { security: { 'content-security-policy': "default-src 'self'" } } })).toContain(
       "jhipster:\n  security:\n    content-security-policy: default-src 'self'\n  mail: # the mail properties\n",
     );
+    expect(addYamlProperties(content, { jhipster: { security: { csp: 'none' } } }, 'The desktop app:\nits scripts only.')).toContain(
+      'jhipster:\n  # The desktop app:\n  # its scripts only.\n  security:\n    csp: none\n  mail: # the mail properties\n',
+    );
   });
 
   it('should leave to a merge of the document the properties of a property the file has deeper, or a value replaced', () => {

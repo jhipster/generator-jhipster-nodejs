@@ -863,6 +863,8 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertFileContent(migration, "activated: isProfileActive('test'),");
       result.assertFileContent(migration, '[this.user1].map(');
       result.assertNoFileContent(migration, 'user2');
+      result.assertNoFileContent(migration, 'an administrator and a user');
+      result.assertFileContent(migration, '// The administrator of the JHipster reference application,');
     });
   });
 

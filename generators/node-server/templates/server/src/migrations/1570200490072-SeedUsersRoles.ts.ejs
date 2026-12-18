@@ -15,7 +15,11 @@ export class SeedUsersRoles1570200490072 implements MigrationInterface {
 
   role2: Authority = { name: 'ROLE_USER' };
 
+<%_ if (nodejsSeedUser) { _%>
   // The users of the JHipster reference application: an administrator and a user, in the native language of the application.
+<%_ } else { _%>
+  // The administrator of the JHipster reference application, in the native language of the application.
+<%_ } _%>
   user1: <%- UserEntity %> = {
     login: 'admin',
 <%_ if (nodejsSeedAdminProfile) { _%>

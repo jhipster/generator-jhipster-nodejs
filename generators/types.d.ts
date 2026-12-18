@@ -20,7 +20,7 @@ export type NodejsSource = {
   addMainListeningCode(code: { importStatement: string; code: string }): void;
   /**
    * Properties merged into the configuration of a profile (src/config/application-<profile>.yml), of every profile
-   * (src/config/application.yml) without one. The comment is written before the first of them, when it is a new one.
+   * (src/config/application.yml) without one. The comment is written before the first of them that is new: a top-level property, or the properties added to one the file has.
    */
   addNodeConfig(properties: { profile?: string; config: Record<string, unknown>; comment?: string }): void;
 };
