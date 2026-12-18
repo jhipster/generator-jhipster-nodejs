@@ -10,6 +10,7 @@ import { entityFiles } from './entity-files.js';
 import { criteriaFiles, serverFiles } from './files.js';
 import {
   MIGRATION_TIMESTAMP_OFFSET,
+  addYamlProperties,
   columnTransformer,
   fieldColumnOptions,
   fieldColumnTypeImports,
@@ -396,6 +397,26 @@ export default class extends BaseApplicationGenerator {
               contentToAdd: `${moduleClass},`,
             }),
           );
+        // Code of src/main.ts run once the server listens, app (the application) and listeningPort (its port) in scope,
+        // with the import it needs.
+        source.addMainListeningCode = ({ importStatement, code }) =>
+          this.editFile(
+            `${nodeServerRootDir}src/main.ts`,
+            createNeedleCallback({ needle: 'jhipster-needle-add-main-import', contentToAdd: importStatement }),
+            createNeedleCallback({ needle: 'jhipster-needle-add-main-listening', contentToAdd: code }),
+          );
+        // Properties merged into the configuration of a profile, src/config/application-<profile>.yml, of every profile
+        // (src/config/application.yml) without one: comment is written before the first of them, when it is a new one.
+        source.addNodeConfig = ({ profile, config, comment }) => {
+          const file = `${nodeServerRootDir}src/config/application${profile ? `-${profile}` : ''}.yml`;
+          // Written as text, the other lines and their comments kept: else merged as a YAML document.
+          const content = addYamlProperties(this.readDestination(file).toString(), config, comment);
+          if (content === undefined) {
+            this.mergeDestinationYaml(file, config);
+          } else {
+            this.writeDestination(file, content);
+          }
+        };
       },
       async preparing({ application }) {
         application.typeormRelationsSupport = !application.databaseTypeMongodb;
@@ -811,6 +832,46 @@ export default class extends BaseApplicationGenerator {
 
   get [BaseApplicationGenerator.POST_WRITING]() {
     return this.asPostWritingTaskGroup({
+      addConsul({ application, source }) {
+        if (!application.serviceDiscoveryConsul) return;
+        // The registration in Consul, by the source API of the server: its module, the registration once the server
+        // listens, and its properties.
+        source.addModuleToAppModule({ moduleClass: 'ConsulModule', modulePath: 'registry/consul.module.ts' });
+        source.addMainListeningCode({
+          importStatement: "import { ConsulService } from './registry/consul.service.ts';",
+          code: [
+            '// Registered once it listens, so a gateway routes to the application once it answers.',
+            'await app.get(ConsulService).register(listeningPort);',
+          ].join('\n'),
+        });
+        const serviceName = application.baseName.toLowerCase();
+        source.addNodeConfig({
+          comment: [
+            'The registration in Consul, based on the JHipster reference application: enabled with',
+            'CLOUD_CONSUL_ENABLED=true, at CLOUD_CONSUL_HOST and CLOUD_CONSUL_PORT.',
+          ].join('\n'),
+          config: {
+            cloud: {
+              consul: {
+                enabled: false,
+                host: 'localhost',
+                port: 8500,
+                discovery: {
+                  'service-name': serviceName,
+                  'instance-id': `${serviceName}:\${random.value}`,
+                  'health-check-path': '/management/health',
+                  'health-check-interval': '10s',
+                  'health-check-timeout': '5s',
+                  'prefer-ip-address': false,
+                },
+              },
+            },
+          },
+        });
+        for (const profile of ['dev', 'prod']) {
+          source.addNodeConfig({ profile, config: { cloud: { consul: { discovery: { 'prefer-ip-address': true } } } } });
+        }
+      },
       adjustWorkspacePackageJson({ application }) {
         if (application.databaseTypeMongodb) {
           // download the mongod binary at install time, into a directory shared by all workspaces
