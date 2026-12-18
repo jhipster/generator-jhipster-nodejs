@@ -29,14 +29,7 @@ import { <%- nodejsColumnTypeImports.join(', ') %> } from '../../common/database
 
 <%_ let isUserRelationship = false;
     const uniqueEntities = {};
-    const uniqueEnums = {};
 
-    for (idx in fields) {
-      if (fields[idx].fieldIsEnum && (
-        !uniqueEnums[fields[idx].fieldType] || (uniqueEnums[fields[idx].fieldType] && fields[idx].fieldValues.length !== 0))) {
-        uniqueEnums[fields[idx].fieldType] = this._.kebabCase(fields[idx].fieldType);
-      }
-    }
     for (idx in relationships) {
       const relationship = relationships[idx];
       const otherEntityClass = relationship.otherEntity.persistClass;
@@ -52,8 +45,8 @@ _%>
 <%_ for (const entityClass of Object.keys(uniqueEntities)) { _%>
 import { <%- entityClass %> } from '../../<%- uniqueEntities[entityClass] %>';
 <%_ } _%>
-<%_ for (const enumClass of Object.keys(uniqueEnums)) { _%>
-import { <%- enumClass %> } from '../enumeration/<%- uniqueEnums[enumClass] %>.ts';
+<%_ for (const { enumName, enumFileName } of nodejsEnums) { _%>
+import { <%- enumName %> } from '../enumeration/<%- enumFileName %>.ts';
 <%_ } _%>
 
 <%_ if (isUserRelationship === true) { _%>

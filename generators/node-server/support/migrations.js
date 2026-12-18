@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { apiFakeValue, apiValue } from './api-fake-data.js';
 import { bigDecimalPrecision } from './columns.js';
-import { serverEnumInfo } from './enums.js';
+import { serverEnumValues } from './enums.js';
 
 /**
  * The migrations of the SQL databases, like the Liquibase changelogs of JHipster Spring Boot: the tables of the built-in
@@ -201,10 +201,12 @@ export const fieldColumn = field => {
   const column = { name: field.fieldNameAsDatabaseColumn, type, nullable, unique };
   if (field.fieldIsEnum) {
     // The values of the TypeScript enum of the field, the ones of the enum column of the databases having one (MySQL).
-    column.enum = serverEnumInfo(field).enumValues.map(({ value }) => value);
+    column.enum = serverEnumValues(field);
   } else if (field.fieldType === 'BigDecimal') {
     Object.assign(column, bigDecimalPrecision);
-  } else if (!['Instant', 'ZonedDateTime', 'LocalDate'].includes(field.fieldType) && maxlength) {
+  } else if (!['Instant', 'ZonedDateTime', 'LocalDate'].includes(field.fieldType) && maxlength && !field.defaultMaxlength) {
+    // The max length the field declares: a default one (defaultMaxlength of JHipster) leaves the column its length.
+
     column.length = field.fieldValidateRulesMaxlength;
   }
   return column;

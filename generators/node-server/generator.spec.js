@@ -1211,7 +1211,8 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
           fieldValidateRulesMax: 5000,
         },
         { fieldName: 'genre', fieldType: 'Genre', fieldValues: 'NOVEL,ESSAY' },
-        { fieldName: 'format', fieldType: 'BookFormat', fieldValues: 'PAPER,EBOOK', fieldValidateRules: ['required'] },
+        { fieldName: 'secondGenre', fieldType: 'Genre', fieldValues: 'NOVEL,ESSAY' },
+        { fieldName: 'format', fieldType: 'BookFormat', fieldValues: 'PAPER (paper_book),EBOOK', fieldValidateRules: ['required'] },
         { fieldName: 'cover', fieldType: 'byte[]', fieldTypeBlobContent: 'image', fieldValidateRules: ['required'] },
       ],
     };
@@ -1219,7 +1220,14 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     beforeAll(async function () {
       await helpers
         .run(SUB_GENERATOR_NAMESPACE)
-        .withJHipsterConfig({ skipClient: true }, [bookEntity])
+        .withJHipsterConfig({ skipClient: true }, [
+          bookEntity,
+          {
+            name: 'Magazine',
+            changelogDate: '20261012000100',
+            fields: [{ fieldName: 'format', fieldType: 'BookFormat', fieldValues: 'PAPER (paper_book),EBOOK' }],
+          },
+        ])
         .withOptions({ ignoreNeedlesError: true })
         .withJHipsterGenerators()
         .withConfiguredBlueprint();
@@ -1234,6 +1242,24 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertFileContent(
         'server/src/entities/book/dto/book.dto.ts',
         /@IsNotEmpty\(\)\s+@IsBase64\(\{\}, UNREADABLE\)\s+@ApiProperty\([^)]*\)\s+cover!/,
+      );
+    });
+
+    it('should write each enum of the application once, its values by their name, imported once by each entity using it', () => {
+      result.assertFileContent(
+        'server/src/entities/enumeration/book-format.ts',
+        /export enum BookFormat \{\s+PAPER = 'PAPER',\s+EBOOK = 'EBOOK',?\s+\}/,
+      );
+      result.assertFileContent('server/src/entities/enumeration/genre.ts', "NOVEL = 'NOVEL'");
+      for (const file of ['book/book.entity.ts', 'book/dto/book.dto.ts']) {
+        const contents = result.getSnapshot(snapshotFile => snapshotFile.path.endsWith(file));
+        const [{ contents: text }] = Object.values(contents);
+        expect(text.match(/import \{ Genre \} from/g)).toHaveLength(1);
+        expect(text.match(/import \{ BookFormat \} from/g)).toHaveLength(1);
+      }
+      result.assertFileContent(
+        'server/src/entities/magazine/magazine.entity.ts',
+        "import { BookFormat } from '../enumeration/book-format.ts';",
       );
     });
 
