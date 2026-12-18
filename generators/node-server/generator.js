@@ -1,5 +1,6 @@
 import { TEMPLATES_WEBAPP_SOURCES_DIR } from 'generator-jhipster';
 import BaseApplicationGenerator from 'generator-jhipster/generators/base-application';
+import { getEnumReferencesToWrite } from 'generator-jhipster/generators/base-application/support';
 import { createNeedleCallback } from 'generator-jhipster/generators/base-core/support';
 import { createKeyStore, formatDocAsApiDescription, formatDocAsJavaDoc } from 'generator-jhipster/generators/java/support';
 import { createBase64Secret, createReproducibleBase64Secret, mutateData, mutateDefaults } from 'generator-jhipster/utils';
@@ -13,6 +14,7 @@ import {
   addYamlProperties,
   columnTransformer,
   commentMergedProperties,
+  entityEnums,
   fieldColumnOptions,
   fieldColumnTypeImports,
   fieldIntegerDigits,
@@ -602,6 +604,8 @@ export default class extends BaseApplicationGenerator {
       prepareColumnTransformers({ application, entities }) {
         // The transformers the columns of an entity use, imported by its entity.
         for (const entity of entities.filter(entity => !entity.skipServer)) {
+          // The enums of the fields of the entity, imported by its entity and its DTO.
+          entity.nodejsEnums = entityEnums(entity);
           entity.nodejsColumnTransformers = [...new Set(entity.fields.map(field => field.nodejsColumnTransformer).filter(Boolean))];
           // The helpers of the column types chosen at runtime the columns of an entity use.
           entity.nodejsColumnTypeImports = [...new Set(entity.fields.flatMap(field => field.nodejsColumnTypeImports ?? []))];
@@ -813,24 +817,33 @@ export default class extends BaseApplicationGenerator {
             sections: entityFiles,
             context: { ...application, ...entity },
           });
-
-          const webappEnumerationsDir = `${SERVER_NODEJS_SRC_DIR}/src/entities/enumeration/`;
-          for (const field of entity.fields.filter(field => field.fieldIsEnum)) {
-            const enumInfo = serverEnumInfo(field, entity.clientRootFolder);
-            await this.writeFile(
-              this.fetchFromInstalledJHipster(
-                `client/templates/${TEMPLATES_WEBAPP_SOURCES_DIR}app/entities/enumerations/enum.model.ts.ejs`,
-              ),
-              `${webappEnumerationsDir}${field.enumFileName}.ts`,
-              enumInfo,
-            );
-          }
         }
       },
       async writeCriteriaFiles({ application, entities }) {
         // The criteria shared by the entities whose lists are filtered.
         if (entities.some(entity => !entity.skipServer && entity.nodejsCriteria)) {
           await this.writeFiles({ sections: criteriaFiles, context: application });
+        }
+      },
+    });
+  }
+
+  get [BaseApplicationGenerator.WRITING_OBJECTS]() {
+    return this.asWritingObjectsTaskGroup({
+      async writeEnumFiles({ enums }) {
+        // The enums of the application (the enums custom object of JHipster), each one written once for the entities of
+        // the server using it: the ones written, every entity without the entities option.
+        const { entities: entitiesToWrite } = this.options;
+        for (const applicationEnum of enums) {
+          const reference = getEnumReferencesToWrite(applicationEnum, entitiesToWrite).find(
+            ({ entity }) => !entity.skipServer && entity.entityDomainLayer,
+          );
+          if (!reference) continue;
+          await this.writeFile(
+            this.fetchFromInstalledJHipster(`client/templates/${TEMPLATES_WEBAPP_SOURCES_DIR}app/entities/enumerations/enum.model.ts.ejs`),
+            `${SERVER_NODEJS_SRC_DIR}/src/entities/enumeration/${applicationEnum.enumFileName}.ts`,
+            serverEnumInfo(applicationEnum, reference.entity.clientRootFolder),
+          );
         }
       },
     });

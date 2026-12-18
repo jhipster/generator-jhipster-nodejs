@@ -316,6 +316,11 @@ export class BookDTO {
             @ApiProperty({ enum: Genre, description: "genre enum field", required: false })
         genre?: Genre;
 
+            @IsOptional()
+    @IsEnum(Genre)
+            @ApiProperty({ enum: Genre, description: "secondGenre enum field", required: false })
+        secondGenre?: Genre;
+
             @IsNotEmpty()
     @IsEnum(BookFormat)
             @ApiProperty({ enum: BookFormat, description: "format enum field" })

@@ -125,6 +125,10 @@ describe('fieldColumn', () => {
         fieldType: 'Kind',
         fieldIsEnum: true,
         fieldValues: "BIG,SMALL (it's small)",
+        enumValues: [
+          { name: 'BIG', value: 'BIG' },
+          { name: 'SMALL', value: "it's small" },
+        ],
       }),
     );
     expect(column.enum).toEqual(['BIG', 'SMALL']);
