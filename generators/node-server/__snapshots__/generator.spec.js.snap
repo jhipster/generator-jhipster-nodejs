@@ -726,6 +726,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/orm.config.ts": {
     "stateCleared": "modified",
   },
+  "server/src/registry/consul.module.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/registry/consul.service.ts": {
     "stateCleared": "modified",
   },

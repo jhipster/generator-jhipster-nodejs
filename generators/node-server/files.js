@@ -186,7 +186,7 @@ export const serverFiles = {
     {
       path: SERVER_NODEJS_DIR,
       condition: ctx => ctx.serviceDiscoveryConsul,
-      templates: ['src/registry/consul.service.ts'],
+      templates: ['src/registry/consul.module.ts', 'src/registry/consul.service.ts'],
     },
     {
       path: SERVER_NODEJS_DIR,

@@ -2,7 +2,11 @@
 
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { <%- UserEntity %> } from '../users/user.entity.ts';
-import { config } from '../config.ts';
+<%_ if (nodejsSeedAdminProfile) { _%>
+import { randomBytes } from 'node:crypto';
+
+<%_ } _%>
+import { config<%- nodejsSeedAdminProfile ? ', isProfileActive' : '' %> } from '../config.ts';
 import { encodePassword } from '../auth/password-util.ts';
 import { Authority } from '../users/authority.entity.ts';
 
@@ -14,17 +18,23 @@ export class SeedUsersRoles1570200490072 implements MigrationInterface {
   // The users of the JHipster reference application: an administrator and a user, in the native language of the application.
   user1: <%- UserEntity %> = {
     login: 'admin',
+<%_ if (nodejsSeedAdminProfile) { _%>
+    // Its known password, and its activation, with the <%- nodejsSeedAdminProfile %> profile only: a password nobody knows without it.
+    password: isProfileActive('<%- nodejsSeedAdminProfile %>') ? 'admin' : randomBytes(32).toString('hex'),
+<%_ } else { _%>
     password: 'admin',
+<%_ } _%>
     firstName: 'Administrator',
     lastName: 'Administrator',
     email: 'admin@localhost',
     imageUrl: '',
-    activated: true,
+    activated: <%- nodejsSeedAdminProfile ? `isProfileActive('${nodejsSeedAdminProfile}')` : 'true' %>,
     langKey: '<%- nativeLanguage %>',
     createdBy: 'system',
     lastModifiedBy: 'system',
   };
 
+<%_ if (nodejsSeedUser) { _%>
   user2: <%- UserEntity %> = {
     login: 'user',
     password: 'user',
@@ -37,6 +47,7 @@ export class SeedUsersRoles1570200490072 implements MigrationInterface {
     createdBy: 'system',
     lastModifiedBy: 'system',
   };
+<%_ } _%>
 
   public async up(queryRunner: QueryRunner): Promise<void> {
 
@@ -48,12 +59,14 @@ export class SeedUsersRoles1570200490072 implements MigrationInterface {
     const userRepository = queryRunner.manager.getRepository("<%- jhiTablePrefix %>_user");
 
     this.user1.authorities= [adminRole, userRole];
+<%_ if (nodejsSeedUser) { _%>
     this.user2.authorities= [userRole];
+<%_ } _%>
 
     // The migrations run outside of the dependency injection: the rounds of the configuration, like the PasswordService.
     const rounds = Number(config.get('<%- nodejsPasswordRoundsProperty %>'));
     const users = await Promise.all(
-      [this.user1, this.user2].map(async user => ({ ...user, password: await encodePassword(user.password, rounds) })),
+      [this.user1<%- nodejsSeedUser ? ', this.user2' : '' %>].map(async user => ({ ...user, password: await encodePassword(user.password, rounds) })),
     );
 
     await userRepository.save(users);

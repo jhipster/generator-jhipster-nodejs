@@ -13,6 +13,16 @@ export type NodejsSource = {
   addJsonMigrationToNodeConfig(migration: { fileName: string }): void;
   /** A module imported by the application module: moduleClass of src/<modulePath>, like entities/foo/foo.module.ts. */
   addModuleToAppModule(module: { moduleClass: string; modulePath: string }): void;
+  /**
+   * Code of src/main.ts run once the server listens, with `app` (the application) and `listeningPort` (its port) in scope,
+   * and the import it needs.
+   */
+  addMainListeningCode(code: { importStatement: string; code: string }): void;
+  /**
+   * Properties merged into the configuration of a profile (src/config/application-<profile>.yml), of every profile
+   * (src/config/application.yml) without one. The comment is written before the first of them, when it is a new one.
+   */
+  addNodeConfig(properties: { profile?: string; config: Record<string, unknown>; comment?: string }): void;
 };
 
 /** The properties of the application the Node.js blueprint prepares. */
@@ -28,6 +38,13 @@ export type NodejsApplication = {
    * default when the application has one of them, false for no limit, like a blueprint composing this one limiting them its way.
    */
   nodejsRateLimit: boolean;
+  /** Whether the first migration seeds the user `user`, with the administrator: true by default. */
+  nodejsSeedUser: boolean;
+  /**
+   * The only profile the seeded administrator has its known password and is activated with, like `test`: without it,
+   * with every profile.
+   */
+  nodejsSeedAdminProfile?: string;
   /** The folder of the docker compose files, from the root of the application: docker/. */
   dockerServicesDir: string;
 };

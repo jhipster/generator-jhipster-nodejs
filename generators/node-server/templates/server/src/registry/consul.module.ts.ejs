@@ -1,0 +1,10 @@
+import { Module } from '@nestjs/common';
+
+import { ConsulService } from './consul.service.ts';
+
+/** The registration of the application in Consul, started by main.ts once the application listens. */
+@Module({
+  providers: [ConsulService],
+  exports: [ConsulService],
+})
+export class ConsulModule {}
