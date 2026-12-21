@@ -2189,4 +2189,81 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       });
     });
   });
+
+  describe('with fields read only in the REST API', () => {
+    const stamped = fields => ({ name: 'Stamped', changelogDate: '20200101000100', fields });
+    const run = fields =>
+      helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true }, [stamped(fields)])
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint()
+        .withBlueprintConfig({});
+
+    describe('an entity with readonly fields', () => {
+      beforeAll(async function () {
+        await run([
+          { fieldName: 'title', fieldType: 'String', fieldValidateRules: ['required'] },
+          { fieldName: 'stampedAt', fieldType: 'Instant', options: { readonly: true } },
+          { fieldName: 'photo', fieldType: 'byte[]', fieldTypeBlobContent: 'image', options: { readonly: true } },
+        ]);
+      });
+
+      it('should leave them out of the bodies its routes read, the content type of a blob with its blob', () => {
+        const controller = 'server/src/entities/stamped/stamped.controller.ts';
+        result.assertFileContent(controller, /const READ_ONLY_FIELDS = \[\s*'stampedAt',\s*'photo',\s*'photoContentType',?\s*\] as const;/);
+        result.assertFileContent(controller, /async post\(@JsonBody\(\{ readOnly: READ_ONLY_FIELDS \}\)/);
+        result.assertFileContent(controller, /async patchId\([^)]*\) id: number,\s*@JsonBody\(\{ readOnly: READ_ONLY_FIELDS \}\)/);
+        result.assertNoFileContent(controller, '@JsonBody()');
+      });
+
+      it('should keep their stored values in a PUT, which clears the other fields it does not give', () => {
+        const controller = 'server/src/entities/stamped/stamped.controller.ts';
+        result.assertFileContent(controller, 'const existing = await this.validateIdForUpdate(id, stampedDTO);');
+        result.assertFileContent(controller, 'title: stampedDTO.title ?? null,');
+        result.assertFileContent(controller, 'stampedAt: existing.stampedAt,');
+        result.assertFileContent(controller, 'photoContentType: existing.photoContentType,');
+        result.assertNoFileContent(controller, 'stampedAt: stampedDTO.stampedAt ?? null');
+      });
+
+      it('should document them as read only, and test them without sending them in the other tests', () => {
+        result.assertFileContent(
+          'server/src/entities/stamped/dto/stamped.dto.ts',
+          /description: ["']stampedAt field["'], required: false, readOnly: true/,
+        );
+        result.assertNoFileContent('server/src/entities/stamped/dto/stamped.dto.ts', /description: ["']title field["'][^\n]*readOnly/);
+        const databaseTest = result.fs.read(join(result.cwd, 'server/e2e/stamped.database.e2e-spec.ts'));
+        expect(databaseTest).toContain('should ignore the fields read only a create gives');
+        expect(databaseTest).toContain(
+          'should keep the fields read only the application stored when a PUT or a PATCH gives or clears them',
+        );
+        expect(databaseTest).toMatch(/const createdValues: Record<string, any> = \{\s*title: [^\n]*\n\s*\};/);
+        result.assertFileContent('server/e2e/stamped.e2e-spec.ts', 'ignores the fields read only, an invalid value too');
+      });
+    });
+
+    describe('an entity without readonly fields', () => {
+      beforeAll(async function () {
+        await run([{ fieldName: 'title', fieldType: 'String' }]);
+      });
+
+      it('should read the whole body, as before', () => {
+        const controller = 'server/src/entities/stamped/stamped.controller.ts';
+        result.assertNoFileContent(controller, 'READ_ONLY_FIELDS');
+        result.assertFileContent(controller, 'async post(@JsonBody() stampedDTO: StampedDTO)');
+        result.assertFileContent(
+          controller,
+          /async putId\([^)]*\) id: number, @JsonBody\(\) stampedDTO: StampedDTO\): Promise<StampedDTO>\s*\{\s*await this\.validateIdForUpdate/,
+        );
+        result.assertNoFileContent('server/e2e/stamped.database.e2e-spec.ts', 'read only');
+      });
+    });
+
+    it('should refuse a required readonly field, which the create cannot fill', async () => {
+      await expect(
+        run([{ fieldName: 'code', fieldType: 'String', fieldValidateRules: ['required'], options: { readonly: true } }]),
+      ).rejects.toThrow("The create can't fill the readonly field code of Stamped, so it can't be required");
+    });
+  });
 });

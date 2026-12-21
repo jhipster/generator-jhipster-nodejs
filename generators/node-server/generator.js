@@ -521,9 +521,23 @@ export default class extends BaseApplicationGenerator {
 
   get [BaseApplicationGenerator.PREPARING_EACH_ENTITY_FIELD]() {
     return this.asPreparingEachEntityFieldTaskGroup({
-      async preparingEachEntityTemplateTask({ application, field }) {
+      async preparingEachEntityTemplateTask({ application, entity, field }) {
         const { fieldType } = field;
         if (field.skipServer) return;
+
+        // A readonly field (@readonly of the JDL) is read only in the REST API, based on the JHipster reference application:
+        // the create ignores its value, the updates keep the stored one. The content type of a blob is readonly like its
+        // blob, and a built-in entity has its own APIs.
+        const readonly = field.contentTypeOf
+          ? entity.fields.find(other => other.fieldName === field.contentTypeOf)?.readonly
+          : field.readonly;
+        mutateDefaults(field, {
+          nodejsRestReadOnly: !entity.builtIn && Boolean(readonly) && !field.id && !field.autoGenerate && !field.transient,
+        });
+        // A read only or an embedded entity has no create.
+        if (field.nodejsRestReadOnly && !entity.readOnly && !entity.embedded && field.fieldValidateRules?.includes('required')) {
+          throw new Error(`The create can't fill the readonly field ${field.fieldName} of ${entity.name}, so it can't be required`);
+        }
 
         if (field.fieldValues) {
           mutateData(field, {

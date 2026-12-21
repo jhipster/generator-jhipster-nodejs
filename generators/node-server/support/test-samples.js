@@ -127,7 +127,10 @@ export const mutateTestSamples = ({ databaseTypeSql }) => ({
     const invalidId = faker.lorem.word({ length: { min: 5, max: 10 } });
     const patcher = faker.internet.username();
     entity.resetFakerSeed('nodejs-e2e');
-    const validatedFields = fields.filter(field => !field.id && field.fieldValidate && field.fieldType !== 'byte[]');
+    // The fields a request gives: one read only in the REST API is left out of its body, its value never validated.
+    const validatedFields = fields.filter(
+      field => !field.id && field.fieldValidate && field.fieldType !== 'byte[]' && !field.nodejsRestReadOnly,
+    );
     // A number under the min of a field, and the code of its field error: the @DecimalMin of a decimal, like Bean Validation.
     const minField = validatedFields.find(field => field.fieldTypeNumeric && field.fieldValidationMin);
     const belowMin = minField && {

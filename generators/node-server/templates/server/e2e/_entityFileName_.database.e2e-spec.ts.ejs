@@ -11,6 +11,8 @@
     const literal = value => JSON.stringify(value);
     // The references of the required relationships from the test samples (e2e/samples), by entity instance name.
     const { spreads } = nodejsRequiredSamples;
+    // The fields read only in the REST API with a value, which the service of the entity sets.
+    const readOnlyFields = fields.filter(field => field.fieldName in created.readOnlyValues);
 _%>
 <%_ // The id of a record in the path of a request: a text id the client gives can have a character the path reserves, like ?.
     const pathId = (id, key = primaryKey) => key.typeString && !key.autoGenerate ? `encodeURIComponent(${id})` : id;
@@ -23,8 +25,16 @@ import request from '<%- authenticationTypeSession ? './csrf-request.ts' : 'supe
 import { DataSource } from 'typeorm';
 <%_ } _%>
 
+<%_ if (readOnlyFields.length > 0 && updatableEntity) { _%>
+import { plainToInstance } from 'class-transformer';
+
+<%_ } _%>
 import { AppModule } from '../src/app.module.ts';
 import { configureApp } from '../src/app.config.ts';
+<%_ if (readOnlyFields.length > 0 && updatableEntity) { _%>
+import { <%- dtoClass %> } from '../src/entities/<%- entityFileName %>/dto/<%- entityFileName %>.dto.ts';
+import { <%- entityClass %>Service } from '../src/entities/<%- entityFileName %>/<%- entityFileName %>.service.ts';
+<%_ } _%>
 <%_ if (anyUserRelationship) { _%>
 import { <%- user.persistClass %> } from '../src/users/user.entity.ts';
 <%_ } _%>
@@ -114,6 +124,68 @@ _%>
     await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
     await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(404);
   });
+<%_ if (readOnlyFields.length > 0) { _%>
+
+  // The values of the fields read only in the REST API (@readonly of the JDL), which a request gives in vain.
+  const readOnlyValues: Record<string, any> = {
+  <%_ for (const [name, value] of Object.entries(created.readOnlyValues)) { _%>
+    <%- name %>: <%- literal(value) %>,
+  <%_ } _%>
+  };
+  /** The values of the fields read only read back, a Float approximate. */
+  const expectedReadOnly = {
+    ...readOnlyValues,
+  <%_ for (const field of readOnlyFields.filter(field => field.fieldType === 'Float')) { _%>
+    <%- field.fieldName %>: expect.closeTo(readOnlyValues.<%- field.fieldName %>, 1),
+  <%_ } _%>
+  };
+
+  it('should ignore the fields read only a create gives, based on the JHipster reference application', async () => {
+    const server = app.getHttpServer();
+    const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send({ ...createdValues, ...readOnlyValues<%- spreads[entityInstance] ?? '' %> }).expect(201);
+    const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(200);
+    expect(read).toMatchObject(expected(createdValues));
+  <%_ for (const field of readOnlyFields) { _%>
+    expect(read.<%- field.fieldName %> ?? null).toBeNull();
+  <%_ } _%>
+
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
+  });
+  <%_ if (updatableEntity) { _%>
+
+  it('should keep the fields read only the application stored when a PUT or a PATCH gives or clears them', async () => {
+    const server = app.getHttpServer();
+    const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
+    const path = `/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`;
+    // The application sets them by its service, as a request gives a record.
+    await app.get(<%- entityClass %>Service).update(plainToInstance(<%- dtoClass %>, { ...stored, ...readOnlyValues }));
+    expect((await request(server).get(path).expect(200)).body).toMatchObject(expectedReadOnly);
+
+    // A PUT without them, which clears the other fields it does not give.
+    const { body: updated } = await request(server)
+      .put(path)
+      .send({ ...updatedValues<%- spreads[entityInstance] ?? '' %>, <%- primaryKey.name %>: stored.<%- primaryKey.name %> })
+      .expect(200);
+    expect(updated).toMatchObject(expectedReadOnly);
+    expect((await request(server).get(path).expect(200)).body).toMatchObject({ ...expected(updatedValues), ...expectedReadOnly });
+
+    // A PATCH clearing them.
+    const cleared = {
+    <%_ for (const field of readOnlyFields) { _%>
+      <%- field.fieldName %>: null,
+    <%_ } _%>
+    };
+    await request(server)
+      .patch(path)
+      .set('Content-Type', 'application/merge-patch+json')
+      .send({ <%- primaryKey.name %>: stored.<%- primaryKey.name %>, ...cleared })
+      .expect(200);
+    expect((await request(server).get(path).expect(200)).body).toMatchObject(expectedReadOnly);
+
+    await request(server).delete(path).expect(204);
+  });
+  <%_ } _%>
+<%_ } _%>
 <%_ const optionalField = fields.find(field => !field.id && !field.transient && !field.fieldValidationRequired && field.fieldName in created.values); _%>
 <%_ if (optionalField) { _%>
 
@@ -159,7 +231,7 @@ _%>
 <%_ } _%>
 <%_ // A BigDecimal of the most digits its column stores before its point, which the validation accepts: 9 then zeros, a
     // double without rounding, below any max of the field.
-    const digitsField = fields.find(field => !field.id && field.nodejsIntegerDigits !== undefined && !(field.fieldValidateRules ?? []).includes('max'));
+    const digitsField = fields.find(field => !field.id && !field.nodejsRestReadOnly && field.nodejsIntegerDigits !== undefined && !(field.fieldValidateRules ?? []).includes('max'));
 _%>
 <%_ if (digitsField) { _%>
 

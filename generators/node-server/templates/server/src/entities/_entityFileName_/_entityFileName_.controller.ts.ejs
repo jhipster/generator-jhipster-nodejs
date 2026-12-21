@@ -5,6 +5,9 @@
     const eagerLoadFlag = !jpaMetamodelFiltering && implementsEagerLoadApis;
     // The filter of the list of the records without a relationship to one record, for the form of the other entity.
     const oneToOneFilter = nodejsMappedByRelationships.some(relationship => relationship.relationshipOneToOne);
+    // The fields read only in the REST API (@readonly of the JDL).
+    const readOnlyFields = fields.filter(field => field.nodejsRestReadOnly);
+    const jsonBody = readOnlyFields.length > 0 ? '@JsonBody({ readOnly: READ_ONLY_FIELDS })' : '@JsonBody()';
 _%>
 import { Controller, Delete, Get, HttpCode, NotFoundException, Param,<%- updatableEntity ? ' Patch,' : '' %> Post as PostMethod,<%- eagerLoadFlag || oneToOneFilter ? ' Query,' : '' %><%- updatableEntity ? ' Put' : '' %> } from '@nestjs/common';
 import { 
@@ -42,6 +45,18 @@ import { BadRequestAlertException<%- updatableEntity ? ', NotFoundAlertException
 import { AlertHeaders } from '../../common/interceptors/response-headers.interceptor.ts';
 
 const ENTITY_NAME = '<%- entityAlertName %>';
+<%_ if (readOnlyFields.length > 0) { _%>
+
+/**
+ * The fields read only in the REST API, based on the JHipster reference application: the create ignores their values and
+ * the updates keep the stored ones, an invalid value ignored too. The application sets them by its services.
+ */
+const READ_ONLY_FIELDS = [
+  <%_ for (const field of readOnlyFields) { _%>
+  '<%- field.fieldName %>',
+  <%_ } _%>
+] as const;
+<%_ } _%>
 
 @Controller('api/<%- entityApiUrl %>')
 <%_ if (authenticationType === 'jwt') { _%>
@@ -146,7 +161,7 @@ export class <%- entityClass %>Controller {
   })
   @ApiResponse({ status: 400, description: 'The record already has an id.' })
   @ApiResponse({ status: 403, description: 'Forbidden.' })
-  async post(@JsonBody() <%- entityInstance %>DTO: <%- dtoClass %>): Promise<<%- dtoClass %>>  {
+  async post(<%- jsonBody %> <%- entityInstance %>DTO: <%- dtoClass %>): Promise<<%- dtoClass %>>  {
 <%_ if (primaryKey.autoGenerate) { _%>
     if (<%- entityInstance %>DTO.<%- primaryKey.name %> !== undefined && <%- entityInstance %>DTO.<%- primaryKey.name %> !== null) {
       // Based on the JHipster reference application, a new record cannot have an id: it would update an existing one.
@@ -193,21 +208,24 @@ export class <%- entityClass %>Controller {
   })
   @ApiResponse({ status: 400, description: 'Invalid id.' })
   @ApiResponse({ status: 404, description: 'The record does not exist.' })
-  async putId(<%- idParam %>, @JsonBody() <%- entityInstance %>DTO: <%- dtoClass %>): Promise<<%- dtoClass %>>  {
-    await this.validateIdForUpdate(id, <%- entityInstance %>DTO);
+  async putId(<%- idParam %>, <%- jsonBody %> <%- entityInstance %>DTO: <%- dtoClass %>): Promise<<%- dtoClass %>>  {
+    <%- readOnlyFields.length > 0 ? 'const existing = ' : '' %>await this.validateIdForUpdate(id, <%- entityInstance %>DTO);
   <%_ // The fields and the stored relationships, the properties of the entity the JHipster reference application
       // deserializes from the body.
       const replacedProperties = [
-        ...fields.filter(field => !field.id && !field.transient).map(field => [field.fieldName, 'null']),
+        ...fields.filter(field => !field.id && !field.transient && !field.nodejsRestReadOnly).map(field => [field.fieldName, 'null']),
         ...persistableRelationships.map(relationship => [relationship.propertyName, relationship.collection ? '[]' : 'null']),
       ];
   _%>
-  <%_ if (replacedProperties.length > 0) { _%>
+  <%_ if (replacedProperties.length > 0 || readOnlyFields.length > 0) { _%>
     // Based on the JHipster reference application, a PUT replaces the record: a field or a relationship the body does not
-    // give is cleared.
+    // give is cleared<%- readOnlyFields.length > 0 ? ', and a field read only keeps its stored value' : '' %>.
     Object.assign(<%- entityInstance %>DTO, {
     <%_ for (const [property, cleared] of replacedProperties) { _%>
       <%- property %>: <%- entityInstance %>DTO.<%- property %> ?? <%- cleared %>,
+    <%_ } _%>
+    <%_ for (const field of readOnlyFields) { _%>
+      <%- field.fieldName %>: existing.<%- field.fieldName %>,
     <%_ } _%>
     });
   <%_ } _%>
@@ -227,7 +245,7 @@ export class <%- entityClass %>Controller {
   })
   @ApiResponse({ status: 400, description: 'Invalid id or values.' })
   @ApiResponse({ status: 404, description: 'The record does not exist.' })
-  async patchId(<%- idParam %>, @JsonBody() <%- entityInstance %>DTO: Partial<<%- dtoClass %>>): Promise<<%- dtoClass %>>  {
+  async patchId(<%- idParam %>, <%- jsonBody %> <%- entityInstance %>DTO: Partial<<%- dtoClass %>>): Promise<<%- dtoClass %>>  {
     const existing = await this.validateIdForUpdate(id, <%- entityInstance %>DTO);
     // Based on the JHipster reference application, a JSON merge patch: the given fields replace the ones of the record, a
     // null clears one, and the record is transformed and validated as the global ValidationPipe does for a PUT. The
