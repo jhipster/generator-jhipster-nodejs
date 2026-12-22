@@ -78,4 +78,24 @@ cloud:
       'server:\n  port: 8081\n\n# The info.\ninfo:\n  name: app\n',
     );
   });
+
+  it('should write the new properties with the indentation of the ones of the file', () => {
+    expect(addYamlProperties('cloud:\n\n    # the host\n    host: localhost\n', { cloud: { consul: { enabled: true } } }, 'Consul.')).toBe(
+      'cloud:\n    # Consul.\n    consul:\n      enabled: true\n\n    # the host\n    host: localhost\n',
+    );
+    expect(addYamlProperties('cloud:\n', { cloud: { enabled: true } })).toBe('cloud:\n  enabled: true\n');
+    expect(addYamlProperties('cloud:\n  { host: localhost }\n', { cloud: { enabled: true } })).toBeUndefined();
+  });
+
+  it('should match the name of a property literally', () => {
+    expect(addYamlProperties('cloudXconsul:\n  id: a\ncloud.consul:\n  id: b\n', { 'cloud.consul': { enabled: true } })).toBe(
+      'cloudXconsul:\n  id: a\ncloud.consul:\n  enabled: true\n  id: b\n',
+    );
+  });
+
+  it('should write the comment before the first property added', () => {
+    expect(addYamlProperties('server:\n  port: 8081\n', { server: {}, cloud: { enabled: true }, info: { id: 1 } }, 'The cloud.')).toBe(
+      'server:\n  port: 8081\n\n# The cloud.\ncloud:\n  enabled: true\n\ninfo:\n  id: 1\n',
+    );
+  });
 });

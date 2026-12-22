@@ -2,7 +2,13 @@
 import { parse, stringify } from 'yaml';
 
 /** The line of a top-level property of a YAML configuration, its value in the next lines. */
-const topLevel = key => new RegExp(`^${key}:[ \\t]*(?:#.*)?$`, 'm');
+const topLevel = key => new RegExp(`^${key.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}:[ \\t]*(?:#.*)?$`, 'm');
+
+/** The indentation of the first property below a top-level one, undefined when the next line with a value is not a property. */
+const childIndent = (content, key) => {
+  const line = topLevel(key).exec(content);
+  return line ? /^(?:[ \t]*(?:#.*)?\r?\n)*( +)[\w'"]/.exec(content.slice(line.index + line[0].length))?.[1] : undefined;
+};
 
 /** The banner before the properties of the application, which the properties added are written before. */
 const APPLICATION_PROPERTIES_BANNER = /^# =+\n# Application specific properties$/m;
@@ -40,8 +46,14 @@ const definedOf = properties =>
  */
 export const addYamlProperties = (content, config, comment) => {
   let result = content;
-  for (const [index, [key, value]] of Object.entries(definedOf(config)).entries()) {
-    const commentLines = indent => (index === 0 && comment ? comment.split('\n').map(line => `${indent}# ${line}\n`) : []).join('');
+  let pendingComment = comment;
+  // The comment, written once: before the first property added.
+  const commentLines = indent => {
+    const lines = pendingComment ? pendingComment.split('\n').map(line => `${indent}# ${line}\n`) : [];
+    pendingComment = undefined;
+    return lines.join('');
+  };
+  for (const [key, value] of Object.entries(definedOf(config))) {
     const properties = parse(result) ?? {};
     if (Object.hasOwn(properties, key)) {
       const current = properties[key] ?? {};
@@ -49,7 +61,9 @@ export const addYamlProperties = (content, config, comment) => {
       const children = Object.keys(value);
       if (children.some(child => Object.hasOwn(current, child))) return undefined;
       if (children.length > 0) {
-        result = result.replace(topLevel(key), line => `${line}\n${commentLines('  ')}${yamlOf(value, '  ')}`);
+        const indent = Object.keys(current).length > 0 ? childIndent(result, key) : '  ';
+        if (!indent) return undefined;
+        result = result.replace(topLevel(key), line => `${line}\n${commentLines(indent)}${yamlOf(value, indent)}`);
       }
     } else {
       const block = `${commentLines('')}${yamlOf({ [key]: value })}\n`;
