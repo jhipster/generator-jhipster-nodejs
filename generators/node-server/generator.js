@@ -410,6 +410,9 @@ export default class extends BaseApplicationGenerator {
         // (src/config/application.yml) without one: comment is written before the first of them, when it is a new one.
         source.addNodeConfig = ({ profile, config, comment }) => {
           const file = `${nodeServerRootDir}src/config/application${profile ? `-${profile}` : ''}.yml`;
+          if (!this.existsDestination(file)) {
+            throw new Error(`Unable to add properties to ${file}: the server has no configuration of the profile ${profile ?? 'default'}.`);
+          }
           // Written as text, the other lines and their comments kept: else merged as a YAML document.
           const current = this.readDestination(file).toString();
           const content = addYamlProperties(current, config, comment);

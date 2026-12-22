@@ -21,6 +21,7 @@ export type NodejsSource = {
   /**
    * Properties merged into the configuration of a profile (src/config/application-<profile>.yml), of every profile
    * (src/config/application.yml) without one. The comment is written before the first of them that is new: a top-level property, or the properties added to one the file has.
+   * The file has to exist: an error is thrown without it.
    */
   addNodeConfig(properties: { profile?: string; config: Record<string, unknown>; comment?: string }): void;
 };

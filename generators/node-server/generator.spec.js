@@ -822,6 +822,22 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     });
   });
 
+  describe('with the source API used for a profile the server does not have', () => {
+    it('should refuse the properties of a profile without configuration, telling its file', async () => {
+      await expect(
+        helpers
+          .run(SUB_GENERATOR_NAMESPACE)
+          .withJHipsterConfig({ skipClient: true })
+          .withOptions({ ignoreNeedlesError: true })
+          .withJHipsterGenerators()
+          .withConfiguredBlueprint()
+          .withTask('postWriting', function ({ source }) {
+            source.addNodeConfig({ profile: 'staging', config: { cloud: { enabled: true } } });
+          }),
+      ).rejects.toThrow('Unable to add properties to server/src/config/application-staging.yml');
+    });
+  });
+
   describe('with the source API used by a blueprint composing the server', () => {
     beforeAll(async function () {
       await helpers
