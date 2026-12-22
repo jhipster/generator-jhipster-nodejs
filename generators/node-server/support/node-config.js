@@ -1,7 +1,7 @@
 // @ts-check
-import { stringify } from 'yaml';
+import { parse, stringify } from 'yaml';
 
-/** The line of a top-level property of a YAML configuration. */
+/** The line of a top-level property of a YAML configuration, its value in the next lines. */
 const topLevel = key => new RegExp(`^${key}:[ \\t]*(?:#.*)?$`, 'm');
 
 /** The banner before the properties of the application, which the properties added are written before. */
@@ -15,13 +15,15 @@ const yamlOf = (properties, indent = '') =>
     .map(line => `${indent}${line}`)
     .join('\n');
 
-/** The lines of the block of a top-level property: from its line to the next top-level property. */
-const blockOf = (content, key) => {
-  const start = content.search(topLevel(key));
-  const rest = content.slice(start).split('\n');
-  const end = rest.findIndex((line, index) => index > 0 && /^[^\s#]/.test(line));
-  return (end === -1 ? rest : rest.slice(0, end)).join('\n');
-};
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** The properties without the undefined ones, at every depth, which a merge ignores too. */
+const definedOf = properties =>
+  Object.fromEntries(
+    Object.entries(properties)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => [key, isObject(value) ? definedOf(value) : value]),
+  );
 
 /**
  * The content of a YAML configuration file with properties added, its other lines and their comments left as they are:
@@ -29,8 +31,8 @@ const blockOf = (content, key) => {
  *   end without it);
  * - the properties of a top-level property the file has are written right after its line, with the comment at their
  *   indentation, when it has none of them yet.
- * The properties of a property the file already has deeper are not merged as text: undefined is returned, for the file to
- * be merged as a YAML document.
+ * The properties of a property the file already has deeper, or of one with its value in its line, are not merged as text:
+ * undefined is returned, for the file to be merged as a YAML document.
  * @param {string} content
  * @param {Record<string, any>} config
  * @param {string} [comment]
@@ -38,12 +40,17 @@ const blockOf = (content, key) => {
  */
 export const addYamlProperties = (content, config, comment) => {
   let result = content;
-  for (const [index, [key, value]] of Object.entries(config).entries()) {
+  for (const [index, [key, value]] of Object.entries(definedOf(config)).entries()) {
     const commentLines = indent => (index === 0 && comment ? comment.split('\n').map(line => `${indent}# ${line}\n`) : []).join('');
-    if (topLevel(key).test(result)) {
-      const mergeable = value !== null && typeof value === 'object' && !Array.isArray(value);
-      if (!mergeable || Object.keys(value).some(child => new RegExp(`^  ${child}:`, 'm').test(blockOf(result, key)))) return undefined;
-      result = result.replace(topLevel(key), line => `${line}\n${commentLines('  ')}${yamlOf(value, '  ')}`);
+    const properties = parse(result) ?? {};
+    if (Object.hasOwn(properties, key)) {
+      const current = properties[key] ?? {};
+      if (!isObject(value) || !isObject(current) || !topLevel(key).test(result)) return undefined;
+      const children = Object.keys(value);
+      if (children.some(child => Object.hasOwn(current, child))) return undefined;
+      if (children.length > 0) {
+        result = result.replace(topLevel(key), line => `${line}\n${commentLines('  ')}${yamlOf(value, '  ')}`);
+      }
     } else {
       const block = `${commentLines('')}${yamlOf({ [key]: value })}\n`;
       result = APPLICATION_PROPERTIES_BANNER.test(result)

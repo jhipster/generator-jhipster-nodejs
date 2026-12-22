@@ -60,4 +60,22 @@ cloud:
     expect(addYamlProperties(content, { jhipster: { mail: { from: 'other@localhost' } } })).toBeUndefined();
     expect(addYamlProperties(content, { server: 8080 })).toBeUndefined();
   });
+
+  it('should leave to a merge of the document the properties of a property with its value in its line, or of a list', () => {
+    expect(addYamlProperties('cloud: {}\n', { cloud: { enabled: true } })).toBeUndefined();
+    expect(addYamlProperties('port: 8080\n', { port: 9090 })).toBeUndefined();
+    expect(addYamlProperties('server:\n  - a\n', { server: { port: 8081 } })).toBeUndefined();
+    expect(addYamlProperties("logging:\n  'level': 1\n", { logging: { level: 2 } })).toBeUndefined();
+  });
+
+  it('should leave the file as it is for an empty object of a property it has', () => {
+    expect(addYamlProperties(content, { server: {} }, 'The server.')).toBe(content);
+  });
+
+  it('should ignore the undefined properties', () => {
+    expect(addYamlProperties(content, { cloud: undefined, server: { host: undefined } })).toBe(content);
+    expect(addYamlProperties('server:\n  port: 8081\n', { cloud: undefined, info: { name: 'app', id: undefined } }, 'The info.')).toBe(
+      'server:\n  port: 8081\n\n# The info.\ninfo:\n  name: app\n',
+    );
+  });
 });
