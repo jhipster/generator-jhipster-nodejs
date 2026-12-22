@@ -12,6 +12,7 @@ import {
   MIGRATION_TIMESTAMP_OFFSET,
   addYamlProperties,
   columnTransformer,
+  commentMergedProperties,
   fieldColumnOptions,
   fieldColumnTypeImports,
   fieldIntegerDigits,
@@ -410,9 +411,11 @@ export default class extends BaseApplicationGenerator {
         source.addNodeConfig = ({ profile, config, comment }) => {
           const file = `${nodeServerRootDir}src/config/application${profile ? `-${profile}` : ''}.yml`;
           // Written as text, the other lines and their comments kept: else merged as a YAML document.
-          const content = addYamlProperties(this.readDestination(file).toString(), config, comment);
+          const current = this.readDestination(file).toString();
+          const content = addYamlProperties(current, config, comment);
           if (content === undefined) {
             this.mergeDestinationYaml(file, config);
+            this.editFile(file, merged => commentMergedProperties(merged, current, config, comment));
           } else {
             this.writeDestination(file, content);
           }

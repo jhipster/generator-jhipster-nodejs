@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'expect-node';
 
-import { addYamlProperties } from './node-config.js';
+import { addYamlProperties, commentMergedProperties } from './node-config.js';
 
 const content = `server:
   port: 8081
@@ -97,5 +97,51 @@ cloud:
     expect(addYamlProperties('server:\n  port: 8081\n', { server: {}, cloud: { enabled: true }, info: { id: 1 } }, 'The cloud.')).toBe(
       'server:\n  port: 8081\n\n# The cloud.\ncloud:\n  enabled: true\n\ninfo:\n  id: 1\n',
     );
+  });
+
+  it('should write the new properties next to ones whose names start with a symbol', () => {
+    expect(addYamlProperties('cloud:\n  /health: localhost\n', { cloud: { enabled: true } }, 'The cloud.')).toBe(
+      'cloud:\n  # The cloud.\n  enabled: true\n  /health: localhost\n',
+    );
+  });
+
+  it('should write a value that is not a plain object as it is', () => {
+    const startedAt = new Date(0);
+    expect(addYamlProperties('server:\n  port: 8081\n', { cloud: { startedAt } })).toBe(
+      'server:\n  port: 8081\n\ncloud:\n  startedAt: 1970-01-01T00:00:00.000Z\n',
+    );
+    expect(addYamlProperties('server:\n  port: 8081\n', { server: startedAt })).toBeUndefined();
+  });
+});
+
+describe('commentMergedProperties', () => {
+  const before = 'jhipster:\n  mail:\n    from: app@localhost\n';
+
+  it('should write the comment before the first top-level property added', () => {
+    expect(
+      commentMergedProperties(
+        'jhipster:\n  mail:\n    from: x\ncloud:\n  enabled: true\n',
+        before,
+        { jhipster: { mail: { from: 'x' } }, cloud: { enabled: true } },
+        'The cloud,\nits registration.',
+      ),
+    ).toBe('jhipster:\n  mail:\n    from: x\n\n# The cloud,\n# its registration.\ncloud:\n  enabled: true\n');
+  });
+
+  it('should write the comment before the first property added to one of the file', () => {
+    expect(
+      commentMergedProperties(
+        'jhipster:\n  mail:\n    from: x\n  security:\n    csp: none\n',
+        before,
+        { jhipster: { mail: { from: 'x' }, security: { csp: 'none' } } },
+        'The scripts.',
+      ),
+    ).toBe('jhipster:\n  mail:\n    from: x\n  # The scripts.\n  security:\n    csp: none\n');
+  });
+
+  it('should leave the content as it is without a comment, or without a property added', () => {
+    const merged = 'jhipster:\n  mail:\n    from: x\n';
+    expect(commentMergedProperties(merged, before, { jhipster: { mail: { from: 'x' } } }, 'The mail.')).toBe(merged);
+    expect(commentMergedProperties(merged, before, { cloud: {} })).toBe(merged);
   });
 });

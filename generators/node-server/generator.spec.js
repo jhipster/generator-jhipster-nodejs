@@ -836,7 +836,19 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
             profile: 'prod',
             config: { jhipster: { security: { 'content-security-policy': "default-src 'self'" } } },
           });
+          // One property of the file replaced, which merges it as a document, and a new one.
+          source.addNodeConfig({
+            profile: 'dev',
+            config: { jhipster: { mail: { from: 'desktop@localhost' } }, desktop: { enabled: true } },
+            comment: 'The desktop application.',
+          });
         });
+    });
+
+    it('should write the comment of the properties merged into a configuration that has one of them', () => {
+      const dev = 'server/src/config/application-dev.yml';
+      result.assertFileContent(dev, 'from: desktop@localhost');
+      result.assertFileContent(dev, '\n\n# The desktop application.\ndesktop:\n  enabled: true\n');
     });
 
     it('should run the code of a blueprint once the server listens, with its import', () => {

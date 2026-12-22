@@ -1,5 +1,5 @@
 // @ts-check
-import { parse, stringify } from 'yaml';
+import { isMap, isScalar, parse, parseDocument, stringify } from 'yaml';
 
 /** The line of a top-level property of a YAML configuration, its value in the next lines. */
 const topLevel = key => new RegExp(`^${key.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}:[ \\t]*(?:#.*)?$`, 'm');
@@ -7,7 +7,7 @@ const topLevel = key => new RegExp(`^${key.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'
 /** The indentation of the first property below a top-level one, undefined when the next line with a value is not a property. */
 const childIndent = (content, key) => {
   const line = topLevel(key).exec(content);
-  return line ? /^(?:[ \t]*(?:#.*)?\r?\n)*( +)[\w'"]/.exec(content.slice(line.index + line[0].length))?.[1] : undefined;
+  return line ? /^(?:[ \t]*(?:#.*)?\r?\n)*( +)[^\s#&*!|>?%@`,[\]{}-]/.exec(content.slice(line.index + line[0].length))?.[1] : undefined;
 };
 
 /** The banner before the properties of the application, which the properties added are written before. */
@@ -21,7 +21,8 @@ const yamlOf = (properties, indent = '') =>
     .map(line => `${indent}${line}`)
     .join('\n');
 
-const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+/** A plain object, the only value merged by its properties: another one, like a date, is a value written as it is. */
+const isObject = value => value !== null && typeof value === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 
 /** The properties without the undefined ones, at every depth, which a merge ignores too. */
 const definedOf = properties =>
@@ -73,4 +74,35 @@ export const addYamlProperties = (content, config, comment) => {
     }
   }
   return result;
+};
+
+/**
+ * The content of a YAML configuration file merged with properties as a document, with the comment before the first property
+ * it did not have, as addYamlProperties writes it: a top-level one, or one of a top-level property it had.
+ * @param {string} merged the content after the merge
+ * @param {string} content the content before it
+ * @param {Record<string, any>} config the properties merged
+ * @param {string} [comment]
+ * @returns {string}
+ */
+export const commentMergedProperties = (merged, content, config, comment) => {
+  if (!comment) return merged;
+  const before = parse(content) ?? {};
+  const document = parseDocument(merged);
+  for (const [key, value] of Object.entries(definedOf(config))) {
+    const isNew = !Object.hasOwn(before, key);
+    const current = isObject(before[key]) ? before[key] : {};
+    const added = isNew ? key : isObject(value) && Object.keys(value).find(child => !Object.hasOwn(current, child));
+    const map = isNew ? document.contents : document.get(key, true);
+    const node = added && isMap(map) ? map.items.find(item => isScalar(item.key) && String(item.key.value) === added)?.key : undefined;
+    if (isScalar(node)) {
+      node.commentBefore = comment
+        .split('\n')
+        .map(line => ` ${line}`)
+        .join('\n');
+      node.spaceBefore = isNew;
+      return document.toString({ lineWidth: 0 });
+    }
+  }
+  return merged;
 };
