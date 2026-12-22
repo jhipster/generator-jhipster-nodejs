@@ -14,3 +14,4 @@ export * from './criteria.js';
 export * from './sort.js';
 export * from './path-rules.js';
 export * from './workspaces.js';
+export * from './node-config.js';

@@ -13,6 +13,17 @@ export type NodejsSource = {
   addJsonMigrationToNodeConfig(migration: { fileName: string }): void;
   /** A module imported by the application module: moduleClass of src/<modulePath>, like entities/foo/foo.module.ts. */
   addModuleToAppModule(module: { moduleClass: string; modulePath: string }): void;
+  /**
+   * Code of src/main.ts run once the server listens, with `app` (the application) and `listeningPort` (its port) in scope,
+   * and the import it needs.
+   */
+  addMainListeningCode(code: { importStatement: string; code: string }): void;
+  /**
+   * Properties merged into the configuration of a profile (src/config/application-<profile>.yml), of every profile
+   * (src/config/application.yml) without one. The comment is written before the first of them that is new: a top-level property, or the properties added to one the file has.
+   * The file has to exist: an error is thrown without it.
+   */
+  addNodeConfig(properties: { profile?: string; config: Record<string, unknown>; comment?: string }): void;
 };
 
 /** The properties of the application the Node.js blueprint prepares. */

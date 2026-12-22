@@ -14,11 +14,9 @@ import { httpsOptions } from './tls.ts';
 <%_ if (serviceDiscoveryEureka) { _%>
 import { EurekaService } from './registry/eureka.service.ts';
 <%_ } _%>
-<%_ if (serviceDiscoveryConsul) { _%>
-import { ConsulService } from './registry/consul.service.ts';
-<%_ } _%>
 import { Logger } from '@nestjs/common';
 import { LevelsConsoleLogger, loggerLevels } from './common/logging.ts';
+// jhipster-needle-add-main-import - JHipster will add imports here, do not remove
 <%_ if (!skipClient) { _%>
 import * as fs from 'fs';
 <%_ } _%>
@@ -77,10 +75,7 @@ async function bootstrap(): Promise<void> {
   // Registered once it listens, so a gateway routes to the application once it answers.
   app.get(EurekaService).register(listeningPort);
 <%_ } _%>
-<%_ if (serviceDiscoveryConsul) { _%>
-  // Registered once it listens, so a gateway routes to the application once it answers.
-  await app.get(ConsulService).register(listeningPort);
-<%_ } _%>
+  // jhipster-needle-add-main-listening - JHipster will add code run once the server listens, do not remove
 }
 
 <%_ if (serviceDiscoveryEureka) { _%>
