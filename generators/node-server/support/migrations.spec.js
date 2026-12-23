@@ -20,7 +20,6 @@ import {
   primaryKeyColumn,
   typeormCamelCase,
   typescriptColumnType,
-  updateOfRows,
   updatedConstraintsMigration,
   updatedEntityMigration,
   updatedFakeDataMigration,
@@ -1046,6 +1045,8 @@ describe('the required fields an update adds', () => {
     expect(updatedRequiredFieldsMigration({ entity, changelogDate, addedFields: [phone, level, note] })).toMatchObject({
       className: `UpdatedEntityRequiredFieldsPatient${timestamp + 500}`,
       fileName: '20231215172515-UpdatedEntityRequiredFieldsPatient',
+      // The one without a default value.
+      columnsToFill: ['phone'],
       changes: [{ addNotNullConstraint: { tableName: 'patient', columns: [{ name: 'phone' }, { name: 'level' }] } }],
       rollback: [],
     });
@@ -1053,33 +1054,5 @@ describe('the required fields an update adds', () => {
     expect(migrationOfFile('20231215172515-UpdatedEntityRequiredFieldsPatient').className).toBe(
       `UpdatedEntityRequiredFieldsPatient${timestamp + 500}`,
     );
-  });
-
-  it('tells the columns to fill, without a default value, and the data the update drops', () => {
-    const changelog = {
-      addedFields: ['phone', 'level', 'note'],
-      removedFields: ['old'],
-      addedRelationships: [],
-      recreatedRelationships: [],
-      removedRelationships: ['doctor', 'tags'],
-      previousEntity: {
-        fields: [{ fieldName: 'old', columnName: 'old' }],
-        relationships: [
-          { relationshipName: 'doctor', relationshipType: 'many-to-one', ownerSide: true, otherEntityName: 'doctor' },
-          {
-            relationshipName: 'tags',
-            relationshipType: 'many-to-many',
-            ownerSide: true,
-            otherEntityName: 'tag',
-            joinTable: { name: 'rel_patient__tags' },
-          },
-        ],
-      },
-    };
-    expect(updateOfRows(changelog, { ...entity, fields: [phone, level, note] }, [])).toEqual({
-      droppedColumns: ['old', 'doctorId'],
-      droppedJoinTables: ['rel_patient__tags'],
-      columnsToFill: ['phone'],
-    });
   });
 });

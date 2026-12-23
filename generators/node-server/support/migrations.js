@@ -313,7 +313,7 @@ export const jsonColumn = ({ name, type, length, precision, scale, enum: values,
  * relationship (createJoinTable), which TypeORM creates with its indices and its foreign keys. The tables, the columns and
  * the foreign keys are the ones TypeORM maps the entities to: a foreign key is known by its column, like TypeORM names it.
  */
-const migrationChanges = {
+const changes = {
   /** The table of an entity, with the unique constraints of the join columns of its one-to-one relationships (relationUniques). */
   createTable: (tableName, columns, relationUniques = []) => ({
     createTable: { tableName, columns: columns.map(jsonColumn), ...(relationUniques.length > 0 ? { relationUniques } : {}) },
@@ -372,7 +372,7 @@ export const entityMigration = (entity, changelogDate = entity.changelogDate, re
     ),
     comment: `Added the entity ${entity.entityClass}.`,
     changes: [
-      migrationChanges.createTable(
+      changes.createTable(
         tableName,
         [
           primaryKeyColumn(entity),
@@ -386,7 +386,7 @@ export const entityMigration = (entity, changelogDate = entity.changelogDate, re
         relationUniques,
       ),
     ],
-    rollback: [migrationChanges.dropTable(tableName)],
+    rollback: [changes.dropTable(tableName)],
   };
 };
 
@@ -408,12 +408,12 @@ export const constraintsMigration = (entity, changelogDate = entity.changelogDat
     ),
     comment: `Added the constraints of the entity ${entity.entityClass}: its foreign keys and its join tables, after the tables they reference.`,
     changes: [
-      ...joinColumns.map(relationship => migrationChanges.addForeignKeyConstraint(tableName, foreignKey(relationship))),
-      ...joinTables.map(migrationChanges.createJoinTable),
+      ...joinColumns.map(relationship => changes.addForeignKeyConstraint(tableName, foreignKey(relationship))),
+      ...joinTables.map(changes.createJoinTable),
     ],
     rollback: [
-      ...joinTables.map(({ name }) => migrationChanges.dropTable(name)),
-      ...joinColumns.map(relationship => migrationChanges.dropForeignKeyConstraint(tableName, joinColumnName(relationship))),
+      ...joinTables.map(({ name }) => changes.dropTable(name)),
+      ...joinColumns.map(relationship => changes.dropForeignKeyConstraint(tableName, joinColumnName(relationship))),
     ],
   };
 };
@@ -698,7 +698,7 @@ export const removedEntityMigration = ({ entityName, changelogDate, previousEnti
     entityName,
     tableName,
     joinTables,
-    changes: [...joinTables.map(migrationChanges.dropTable), migrationChanges.dropTable(tableName)],
+    changes: [...joinTables.map(changes.dropTable), changes.dropTable(tableName)],
     rollback: [],
   };
 };
@@ -779,32 +779,22 @@ const existingRowsValue = field => {
   return { value, ...(field.nodejsColumnTransformer === 'duration' && String(value).startsWith('P') ? { valueType: 'duration' } : {}) };
 };
 
-/** The required columns an update adds to an entity, whose constraints come after its rows have a value. */
-const requiredAddedFields = ({ addedFields }) => addedFields.filter(field => field.fieldValidationRequired);
-
-/**
- * The columns of a table the rows of which have no value after an update: the ones of its required added fields without a
- * default value, to fill before their constraints (updatedRequiredFieldsMigration).
- */
-const columnsToFill = changes =>
-  requiredAddedFields(changes)
-    .filter(field => existingRowsValue(field) === undefined)
-    .map(field => fieldColumn(field).name);
-
 /**
  * The migration of the not null constraints of the required fields an update changelog adds to an entity, apart from the one adding
  * their columns, which a table with rows would refuse: like the constraints changelog of Liquibase, it stops while a row has no
- * value. None without a required added field.
+ * value. The columns of the fields without a default value are the ones to fill before it (columnsToFill). None without a
+ * required added field.
  * @param {{ entity: any, changelogDate: string, addedFields: any[] }} changes the changes of the changelog (changelogChanges)
  */
-export const updatedRequiredFieldsMigration = changes => {
-  const { entity, changelogDate } = changes;
-  const columnNames = requiredAddedFields(changes).map(field => fieldColumn(field).name);
-  if (columnNames.length === 0) return undefined;
+export const updatedRequiredFieldsMigration = ({ entity, changelogDate, addedFields }) => {
+  const requiredFields = addedFields.filter(field => field.fieldValidationRequired);
+  if (requiredFields.length === 0) return undefined;
+  const columnNames = fields => fields.map(field => fieldColumn(field).name);
   return {
     ...migrationName('UpdatedEntityRequiredFields', entity.entityClass, changelogDate),
     comment: `Added the not null constraints of the required fields added to the entity ${entity.entityClass}, refused while a row has no value: fill the rows before it. Kept on the rollback, the one of the migration adding the columns dropping them.`,
-    changes: [migrationChanges.addNotNullConstraint(entity.entityTableName, columnNames)],
+    columnsToFill: columnNames(requiredFields.filter(field => existingRowsValue(field) === undefined)),
+    changes: [changes.addNotNullConstraint(entity.entityTableName, columnNames(requiredFields))],
     rollback: [],
   };
 };
@@ -825,13 +815,13 @@ export const updatedEntityMigration = ({ entity, changelogDate, addedFields, rem
     ...migrationName('UpdatedEntity', entity.entityClass, changelogDate),
     comment: `Updated the fields of the entity ${entity.entityClass}: the columns of its added fields, the ones of its removed fields dropped, not restored on the rollback, nor their values.`,
     changes: [
-      ...(addedColumns.length > 0 ? [migrationChanges.addColumn(tableName, addedColumns)] : []),
-      ...(removedColumnNames.length > 0 ? [migrationChanges.dropColumn(tableName, removedColumnNames)] : []),
+      ...(addedColumns.length > 0 ? [changes.addColumn(tableName, addedColumns)] : []),
+      ...(removedColumnNames.length > 0 ? [changes.dropColumn(tableName, removedColumnNames)] : []),
     ],
     rollback:
       addedColumns.length > 0
         ? [
-            migrationChanges.dropColumn(
+            changes.dropColumn(
               tableName,
               addedColumns.map(column => column.name),
             ),
@@ -883,22 +873,20 @@ export const updatedConstraintsMigration = ({
   }));
   const replaceForeignKeys = foreignKeys =>
     foreignKeys.flatMap(each => [
-      migrationChanges.dropForeignKeyConstraint(tableName, each.columnName),
-      migrationChanges.addForeignKeyConstraint(tableName, each),
+      changes.dropForeignKeyConstraint(tableName, each.columnName),
+      changes.addForeignKeyConstraint(tableName, each),
     ]);
   const up = [
-    ...removedJoinTables.map(migrationChanges.dropTable),
-    ...(removedJoinColumns.length > 0 ? [migrationChanges.dropColumn(tableName, removedJoinColumns)] : []),
+    ...removedJoinTables.map(changes.dropTable),
+    ...(removedJoinColumns.length > 0 ? [changes.dropColumn(tableName, removedJoinColumns)] : []),
     ...(addedJoinColumns.length > 0
       ? [
-          migrationChanges.addColumn(tableName, addedJoinColumns, relationUniques),
-          ...addedJoinColumnRelationships.map(relationship =>
-            migrationChanges.addForeignKeyConstraint(tableName, foreignKey(relationship)),
-          ),
+          changes.addColumn(tableName, addedJoinColumns, relationUniques),
+          ...addedJoinColumnRelationships.map(relationship => changes.addForeignKeyConstraint(tableName, foreignKey(relationship))),
         ]
       : []),
     ...replaceForeignKeys(changedForeignKeys),
-    ...addedJoinTables.map(migrationChanges.createJoinTable),
+    ...addedJoinTables.map(changes.createJoinTable),
   ];
   if (up.length === 0) return undefined;
   return {
@@ -912,31 +900,16 @@ export const updatedConstraintsMigration = ({
     changes: up,
     rollback: [
       ...replaceForeignKeys(previousForeignKeys),
-      ...addedJoinTables.map(({ name }) => migrationChanges.dropTable(name)),
+      ...addedJoinTables.map(({ name }) => changes.dropTable(name)),
       ...(addedJoinColumns.length > 0
         ? [
-            migrationChanges.dropColumn(
+            changes.dropColumn(
               tableName,
               addedJoinColumns.map(column => column.name),
             ),
           ]
         : []),
     ],
-  };
-};
-
-/**
- * What an update changelog does to the rows of the table of its entity, which the generation warns of: the columns and the
- * join tables its migrations drop with their data, and the required columns they add without a value for the rows
- * (columnsToFill), to fill before the migration of their constraints.
- */
-export const updateOfRows = (changelog, entity, entities) => {
-  const changes = changelogChanges(changelog, entity, entities);
-  const { removedFields, removedRelationships } = changes;
-  return {
-    droppedColumns: [...removedFields.map(field => field.columnName), ...removedRelationships.filter(hasJoinColumn).map(joinColumnName)],
-    droppedJoinTables: removedRelationships.filter(hasJoinTable).map(relationship => relationship.joinTable.name),
-    columnsToFill: columnsToFill(changes),
   };
 };
 

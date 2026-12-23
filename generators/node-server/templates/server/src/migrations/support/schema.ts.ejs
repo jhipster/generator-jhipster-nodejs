@@ -162,6 +162,16 @@ const uniqueColumns = (queryRunner: QueryRunner, tableName: string, columns: Mig
   };
 };
 
+/** The number of rows of a table, or of the ones meeting a condition. */
+const countRows = async (queryRunner: QueryRunner, tableName: string, condition?: string, parameters: unknown[] = []): Promise<number> => {
+  const { driver } = queryRunner.connection;
+  const [{ count }] = (await queryRunner.query(
+    `SELECT COUNT(*) AS ${driver.escape('count')} FROM ${driver.escape(tableName)}${condition ? ` WHERE ${condition}` : ''}`,
+    parameters,
+  )) as [{ count: unknown }];
+  return Number(count);
+};
+
 /** The table of a migration, which the database has. */
 const existingTable = async (queryRunner: QueryRunner, tableName: string): Promise<Table> => {
   const table = await queryRunner.getTable(tableName);
@@ -225,14 +235,10 @@ export const addNotNullConstraints = async (queryRunner: QueryRunner, tableName:
   const table = await existingTable(queryRunner, tableName);
   const nullable = table.columns.filter(column => columnNames.includes(column.name) && column.isNullable);
   if (nullable.length === 0) return;
-  const { driver } = queryRunner.connection;
-  const escape = (name: string): string => driver.escape(name);
   const empty: string[] = [];
   for (const { name } of nullable) {
-    const [{ count }] = (await queryRunner.query(
-      `SELECT COUNT(*) AS ${escape('count')} FROM ${escape(tableName)} WHERE ${escape(name)} IS NULL`,
-    )) as { count: unknown }[];
-    if (Number(count) > 0) empty.push(`${name} (${String(count)} rows)`);
+    const count = await countRows(queryRunner, tableName, `${queryRunner.connection.driver.escape(name)} IS NULL`);
+    if (count > 0) empty.push(`${name} (${count} rows)`);
   }
   if (empty.length > 0) {
     throw new Error(`Fill ${empty.join(', ')} of the existing rows of ${tableName} before adding their not null constraints`);
@@ -385,8 +391,7 @@ export const loadData = async (
 ): Promise<number> => {
   const { driver } = queryRunner.connection;
   const escape = (name: string): string => driver.escape(name);
-  const [{ count }] = (await queryRunner.query(`SELECT COUNT(*) AS ${escape('count')} FROM ${escape(tableName)}`)) as [{ count: unknown }];
-  if (Number(count) > 0) return 0;
+  if ((await countRows(queryRunner, tableName)) > 0) return 0;
   // The primary keys of the rows of the tables referenced, in their order.
   const referenced = new Map<string, unknown[]>();
   for (const { name, referencedTableName, referencedColumnName } of columns) {
@@ -451,11 +456,10 @@ export const loadUpdateData = async (
     if (index >= keys.length) break;
     const given = columns.filter(column => row[column.name] !== undefined && row[column.name] !== null);
     if (given.length === 0) continue;
-    const exists = (await queryRunner.query(
-      `SELECT COUNT(*) AS ${escape('count')} FROM ${escape(tableName)} WHERE ${escape(primaryKey)} = ${driver.createParameter('id', 0)} AND ${empty}`,
-      [keys[index].id],
-    )) as [{ count: unknown }];
-    if (Number(exists[0].count) === 0) continue;
+    const unfilled = await countRows(queryRunner, tableName, `${escape(primaryKey)} = ${driver.createParameter('id', 0)} AND ${empty}`, [
+      keys[index].id,
+    ]);
+    if (unfilled === 0) continue;
     await queryRunner.query(
       `UPDATE ${escape(tableName)} SET ${given
         .map((column, parameter) => `${escape(column.name)} = ${driver.createParameter(column.name, parameter)}`)
