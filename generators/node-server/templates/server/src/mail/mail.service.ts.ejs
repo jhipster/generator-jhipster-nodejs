@@ -44,6 +44,10 @@ interface MailConnection {
   transporterName: string;
 }
 
+/** The MailError of a mail that could not be sent, of an error telling why. */
+const mailNotSent = (error: unknown): MailError =>
+  new MailError('error.mail.sendfailed', 'The mail could not be sent', (error as Error).message, { cause: error });
+
 /** The defined values of an object, without the empty texts: the ones that replace the values of the settings in use. */
 const definedValues = <T extends object>(values: T): Partial<T> =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined && value !== null && value !== '')) as Partial<T>;
@@ -144,7 +148,11 @@ export class MailService {
    */
   async sendCreationEmail(user: <%- user.dtoClass %>): Promise<void> {
     this.logger.debug(`Sending creation email to '${user.email}'`);
-    await this.sendTemplate(user, 'creationEmail', 'email.activation.title', { retry: false });
+    try {
+      await this.sendTemplate(user, 'creationEmail', 'email.activation.title', { retry: false });
+    } catch (error) {
+      throw error instanceof MailError ? error : mailNotSent(error);
+    }
   }
   <%_ if (enableTranslation) { _%>
 
@@ -271,7 +279,7 @@ export class MailService {
     try {
       await this.mailerService.sendMail({ ...options, from: settings.from, transporterName, failover: false });
     } catch (error) {
-      throw new MailError('error.mail.sendfailed', 'The mail could not be sent', (error as Error).message, { cause: error });
+      throw mailNotSent(error);
     }
   }
 }

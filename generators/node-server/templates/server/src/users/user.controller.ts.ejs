@@ -14,7 +14,7 @@ import {
 <%_ } _%> ApiTags, ApiResponse, ApiOperation } from '@nestjs/swagger';
 import { LoginPathPipe } from './login-path.pipe.ts';
 import { UserService } from './user.service.ts';
-import { MailError } from '../mail/mail-settings.provider.ts';
+import type { MailError } from '../mail/mail-settings.provider.ts';
 import { MailService } from '../mail/mail.service.ts';
 import { HeaderUtil } from '../common/header-util.ts';
 import { randomBytes } from 'crypto';
@@ -121,8 +121,8 @@ export class UserController {
       } catch (error) {
           // Based on the JHipster reference application, the user is created all the same: the administrator is told that its
           // mail was not sent, and why.
-          this.logger.warn(`Creation email of user '${created.login}' not sent: ${(error as Error).message}`);
-          const mailError = error instanceof MailError ? error : new MailError('error.mail.sendfailed', 'The mail could not be sent');
+          const mailError = error as MailError;
+          this.logger.warn(`Creation email of user '${created.login}' not sent: ${mailError.message}`);
 <%_ if (enableTranslation) { _%>
           const reason = this.mailService.failureReason(mailError, languages => request.acceptsLanguages(languages));
           // Encoded, like the clients read it: a header has no letter out of Latin-1.

@@ -219,6 +219,12 @@ describe('MailService', () => {
   <%_ } _%>
   });
 
+  it('should reject with a MailError for a creation mail that could not be prepared', async () => {
+    vi.spyOn(mailService as unknown as { sendTemplate: () => Promise<void> }, 'sendTemplate').mockRejectedValue(new Error('EACCES'));
+
+    await expect(mailService.sendCreationEmail(user)).rejects.toMatchObject({ name: 'MailError', messageKey: 'error.mail.sendfailed' });
+  });
+
   it('should tell the reason of a creation mail that could not be sent', async () => {
     sendMail.mockRejectedValue(new Error('Connection refused'));
 
@@ -234,12 +240,9 @@ describe('MailService', () => {
     expect(reason).not.toContain('Connection refused');
     expect(mailService.failureReason(new MailError('error.mail.unknown', 'Unknown'), () => false)).toBe(reason);
     // English is a language of the application, the one of its default messages; the languages not read are told by them too.
-    expect(
-      mailService.failureReason(error as MailError, languages => {
-        expect(languages.filter(language => language === 'en')).toEqual(['en']);
-        return 'en';
-      }),
-    ).toBe(reason);
+    const acceptsLanguages = vi.fn((_languages: string[]) => 'en');
+    expect(mailService.failureReason(error as MailError, acceptsLanguages)).toBe(reason);
+    expect(acceptsLanguages.mock.calls[0][0].filter(language => language === 'en')).toEqual(['en']);
     expect(
       mailService.failureReason(error as MailError, () => {
         throw new Error('EACCES: permission denied');
