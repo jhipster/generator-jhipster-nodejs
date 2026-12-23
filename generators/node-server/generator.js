@@ -607,11 +607,25 @@ export default class extends BaseApplicationGenerator {
     return this.asDefaultTaskGroup({
       prepareTestCredentials({ application }) {
         // The administrator the end-to-end tests of the server log in with, one of the initial users in the test profile.
-        const { defaultAdminUsername: username, defaultAdminPassword: password } = getInitialUsersCredentials(
-          application.initialUsers,
-          application,
-          { loginProfiles: ['test'] },
-        );
+        // The test profile activates the secret-samples one (its group in application.yml): the access of both, in their order.
+        const initialUsers = application.initialUsers.map(({ profiles = {}, ...initialUser }) => ({
+          ...initialUser,
+          profiles: {
+            test: Object.entries(profiles)
+              .filter(([profile]) => ['test', 'secret-samples'].includes(profile))
+              .reduce(
+                (values, [, access]) => ({
+                  ...values,
+                  ...(access.password || access.passwordHash ? { password: undefined, passwordHash: undefined } : {}),
+                  ...access,
+                }),
+                {},
+              ),
+          },
+        }));
+        const { defaultAdminUsername: username, defaultAdminPassword: password } = getInitialUsersCredentials(initialUsers, application, {
+          loginProfiles: ['test'],
+        });
         application.nodejsTestAdmin = username
           ? { username, password, email: application.initialUsers.find(({ login }) => login === username).email }
           : undefined;

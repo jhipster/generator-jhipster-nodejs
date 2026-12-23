@@ -1,8 +1,12 @@
 <%_ const UserEntity = user.persistClass;
     const anyProfile = initialUsers.some(({ profiles }) => profiles);
     // The access of an initial user, the hash of a password only when it is not known: a known one is encoded with the rounds
-    // of the configuration.
-    const access = ({ activated, password, passwordHash }) => ({ activated, password, passwordHash: password ? undefined : passwordHash });
+    // of the configuration. A $2y$ hash, the same as a $2b$ one, has the prefix the bcrypt of Node.js reads.
+    const access = ({ activated, password, passwordHash }) => ({
+      activated,
+      password,
+      passwordHash: password ? undefined : passwordHash?.replace(/^\$2y\$/, () => '$2b$'),
+    });
 _%>
 import { randomBytes } from 'crypto';
 

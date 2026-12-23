@@ -1524,14 +1524,14 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
               email: 'owner@example.com',
               activated: false,
               roles: ['ADMIN', 'OWNER'],
-              profiles: { test: { activated: true, password: 'known' } },
+              profiles: { 'secret-samples': { password: 'known' }, test: { activated: true } },
             },
             {
               login: 'hashed',
               firstName: 'A',
               lastName: 'Hash',
               email: 'hashed@example.com',
-              passwordHash: '$2a$10$hash',
+              passwordHash: '$2y$10$hash',
               roles: ['USER'],
             },
           ],
@@ -1543,8 +1543,8 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
 
     it('should create the application with them, their access in the active profiles', () => {
       result.assertFileContent(migration, /login: "owner",[^}]*"activated":false,\n\s+authorities: \["ROLE_ADMIN","ROLE_OWNER"\],/);
-      result.assertFileContent(migration, 'profiles: {"test":{"activated":true,"password":"known"}},');
-      result.assertFileContent(migration, '"passwordHash":"$2a$10$hash",');
+      result.assertFileContent(migration, 'profiles: {"secret-samples":{"password":"known"},"test":{"activated":true}},');
+      result.assertFileContent(migration, '"passwordHash":"$2b$10$hash",');
       result.assertFileContent(migration, 'initialUsers.map(inActiveProfiles).map(');
       result.assertNoFileContent(migration, 'login: "admin"');
     });

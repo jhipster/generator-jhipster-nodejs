@@ -233,6 +233,18 @@ describe('MailService', () => {
     expect(reason).toBeTruthy();
     expect(reason).not.toContain('Connection refused');
     expect(mailService.failureReason(new MailError('error.mail.unknown', 'Unknown'), () => false)).toBe(reason);
+    // English is a language of the application, the one of its default messages; the languages not read are told by them too.
+    expect(
+      mailService.failureReason(error as MailError, languages => {
+        expect(languages.filter(language => language === 'en')).toEqual(['en']);
+        return 'en';
+      }),
+    ).toBe(reason);
+    expect(
+      mailService.failureReason(error as MailError, () => {
+        throw new Error('EACCES: permission denied');
+      }),
+    ).toBe(reason);
   <%_ } _%>
   });
 

@@ -150,11 +150,18 @@ export class MailService {
 
   /**
    * The reason of a mail not sent, without the error of the mail server, in the first of the languages of a request
-   * (acceptsLanguages of Express) the application has the messages of, else in its default one.
+   * (acceptsLanguages of Express) the application has the messages of, English among them, else in its default one. It never
+   * fails, as the user it tells the mail of is created.
    */
   failureReason({ messageKey }: MailError, acceptsLanguages: (languages: string[]) => string | false): string {
-    const languages = readdirSync(i18nFolder).flatMap(fileName => /^messages_(.+)\.properties$/.exec(fileName)?.[1] ?? []);
-    const messages = { ...this.defaultMessages, ...this.messages(acceptsLanguages(languages) || undefined) };
+    let messages = this.defaultMessages;
+    try {
+      const languages = readdirSync(i18nFolder).flatMap(fileName => /^messages_(.+)\.properties$/.exec(fileName)?.[1] ?? []);
+      // The default messages are the English ones.
+      messages = { ...messages, ...this.messages(acceptsLanguages([...new Set([...languages, 'en'])]) || undefined) };
+    } catch (error) {
+      this.logger.warn(`The messages of the language of the request could not be read: ${(error as Error).message}`);
+    }
     return messages[messageKey] ?? messages['error.mail.sendfailed'];
   }
   <%_ } _%>
