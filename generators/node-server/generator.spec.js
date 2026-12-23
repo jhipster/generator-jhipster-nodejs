@@ -943,6 +943,44 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     });
   });
 
+  describe('with a text id the client gives and a readonly text', () => {
+    beforeAll(async function () {
+      await helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true }, [
+          {
+            name: 'Country',
+            changelogDate: '20240101000001',
+            fields: [
+              { fieldName: 'code', fieldType: 'String', options: { id: true } },
+              { fieldName: 'region', fieldType: 'String', options: { readonly: true } },
+            ],
+          },
+          { name: 'City', changelogDate: '20240101000002', fields: [{ fieldName: 'title', fieldType: 'String' }] },
+        ])
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint();
+    });
+
+    it('should encode the text id in the paths of the generated tests, a number as it is', () => {
+      const country = 'server/e2e/country.e2e-spec.ts';
+      result.assertFileContent(country, '`/api/countries/${encodeURIComponent(entityMock.code)}`');
+      result.assertFileContent(country, '`/api/countries/${encodeURIComponent(unknownId)}`');
+      result.assertFileContent(country, 'expect(decodeURI(response.headers.location)).toBe(`/api/countries/${entityMock.code}`)');
+      result.assertFileContent('server/e2e/country.database.e2e-spec.ts', '`/api/countries/${encodeURIComponent(stored.code)}`');
+      result.assertFileContent('server/e2e/city.e2e-spec.ts', '`/api/cities/${entityMock.id}`');
+      result.assertNoFileContent('server/e2e/city.e2e-spec.ts', 'encodeURIComponent');
+    });
+
+    it('should validate the length of the readonly text', () => {
+      result.assertFileContent(
+        'server/src/entities/country/dto/country.dto.ts',
+        /@IsOptional\(\)\s+@MaxLength\(255\)\s+@ApiProperty\([^\n]*region field/,
+      );
+    });
+  });
+
   describe('with the authorities of the entities', () => {
     const entities = [
       {

@@ -26,6 +26,22 @@ const typeValidators = {
   Duration: [`@Matches(${ISO_DURATION}, UNREADABLE)`],
 };
 
+/** The max length of a readonly String that declares none: the length of the column the relational databases store it in. */
+const DEFAULT_STRING_MAX_LENGTH = 255;
+
+/**
+ * Whether a String takes the default max length here: a readonly one without a maxlength of its own, which JHipster gives no
+ * default one (defaultMaxlength). The REST API writes it, so a longer value is a validation error of the field (400) on
+ * every database, never the error of a column it does not fit in.
+ */
+const hasReadonlyDefaultMaxlength = field =>
+  field.fieldType === 'String' &&
+  Boolean(field.readonly) &&
+  !field.transient &&
+  !field.nodejsColumnType &&
+  !field.fieldValidateRules?.includes('maxlength') &&
+  !(Number(field.fieldValidateRulesMinlength) > DEFAULT_STRING_MAX_LENGTH);
+
 /**
  * The digits a field takes before its decimal point, the ones its column stores, else undefined: a BigDecimal stored in a
  * decimal column of a SQL database, like the contract of the backends, a larger value being a validation error (400)
@@ -43,7 +59,8 @@ export const fieldIntegerDigits = (field, application = {}) =>
 const isBinaryBlob = field => field.fieldTypeBinary && field.fieldTypeBlobContent !== 'text';
 
 /**
- * The class-validator decorators of the type of a field: none for a text, a TextBlob or an enum (@IsEnum). A binary blob is
+ * The class-validator decorators of the type of a field: none for a text (but the default max length of a readonly one), a
+ * TextBlob or an enum (@IsEnum). A binary blob is
  * base64, the text of another value a body that is not read, like Jackson refuses it.
  * @param {any} field
  * @param {{ databaseTypeSql?: boolean }} [application]
@@ -51,6 +68,7 @@ const isBinaryBlob = field => field.fieldTypeBinary && field.fieldTypeBlobConten
 export const fieldTypeValidators = (field, application = {}) => {
   if (field.fieldIsEnum) return [];
   if (isBinaryBlob(field)) return ['@IsBase64({}, UNREADABLE)'];
+  if (hasReadonlyDefaultMaxlength(field)) return [`@MaxLength(${DEFAULT_STRING_MAX_LENGTH})`];
   const validators = typeValidators[field.fieldType] ?? [];
   const integerDigits = fieldIntegerDigits(field, application);
   return integerDigits === undefined ? validators : [...validators, `@IntegerDigits(${integerDigits})`];

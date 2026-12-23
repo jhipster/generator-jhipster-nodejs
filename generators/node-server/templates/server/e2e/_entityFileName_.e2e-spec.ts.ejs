@@ -2,6 +2,9 @@
     const idField = primaryKey.fields[0];
     const { entityId, unknownId, anotherId, fakeFields, invalidId, patcher, validatedFields, belowMin, validValues } = nodejsMockE2e;
 _%>
+<%_ // The id of a record in the path of a request: a text id the client gives can have a character the path reserves, like ?.
+    const pathId = (id, key = primaryKey) => key.typeString && !key.autoGenerate ? `encodeURIComponent(${id})` : id;
+_%>
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from '<%- authenticationTypeSession ? './csrf-request.ts' : 'supertest' %>';
@@ -263,7 +266,7 @@ _%>
 
 
         const getEntity: <%- dtoClass %> = (await request(app.getHttpServer())
-            .get(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`)
+            .get(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
             .expect(200)).body;
 
         expect(getEntity).toEqual(entityMock);
@@ -273,7 +276,7 @@ _%>
 
     it('/GET <%- entityApiUrl %> by an unknown id', async () => {
         await request(app.getHttpServer())
-            .get(`/api/<%- entityApiUrl %>/${unknownId}`)
+            .get(`/api/<%- entityApiUrl %>/${<%- pathId('unknownId') %>}`)
             .expect(404);
     });
 <%_ if (numericId || primaryKey.typeUUID) { _%>
@@ -297,7 +300,7 @@ _%>
             .expect(201);
 
         expect(response.body).toEqual(entityMock);
-        expect(response.headers.location).toBe(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`);
+        expect(<%- primaryKey.typeString && !primaryKey.autoGenerate ? 'decodeURI(response.headers.location)' : 'response.headers.location' %>).toBe(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`);
         expect(alertHeader(response.headers, '-alert')).toMatch(<%- enableTranslation ? `/^${nodejsClientAppName}\\.${entityAlertName}\\.created$/` : `/^A new ${entityAlertName} is created with identifier /` %>);
     });
 
@@ -530,7 +533,7 @@ _%>
 
     it('/PATCH partial update <%- entityApiUrl %> with <%- numericField.fieldName %> as a text of a number, the number', async () => {
         const response = await request(app.getHttpServer())
-            .patch(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`)
+            .patch(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
             .send({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %>, <%- numericField.fieldName %>: String(validEntity.<%- numericField.fieldName %>) })
             .expect(200);
 
@@ -553,7 +556,7 @@ _%>
 <%_ if (updatableEntity) { _%>
     it('/PUT update <%- entityApiUrl %> from id', async () => {
         const response = await request(app.getHttpServer())
-            .put(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`)
+            .put(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
             .send(validEntity)
             .expect(200);
 
@@ -565,7 +568,7 @@ _%>
     );
 <%_ } else { _%>
     it('/PUT and /PATCH <%- entityApiUrl %> are methods not supported, based on the JHipster reference application for an entity with nothing to update', async () => {
-        const path = `/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`;
+        const path = `/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`;
         const response = await request(app.getHttpServer()).put(path).send(entityMock).expect(405);
         expect(response.headers.allow.split(', ').sort()).toEqual(['DELETE', 'GET']);
         expect(response.body).toMatchObject({ message: 'error.http.405' });
@@ -624,7 +627,7 @@ _%>
 <%_ if (updatableEntity) { _%>
     it('/PATCH partial update <%- entityApiUrl %> reads a merge patch, not another content type, based on the JHipster reference application', async () => {
         const patch = JSON.stringify({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %> });
-        const path = `/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`;
+        const path = `/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`;
         await request(app.getHttpServer()).patch(path).type('application/merge-patch+json').send(patch).expect(200);
         await request(app.getHttpServer()).patch(path).type('text/plain').send(patch).expect(415);
     });
@@ -640,7 +643,7 @@ _%>
 <%_ if (updatableEntity) { _%>
     it('/PUT update <%- entityApiUrl %> from another id', async () => {
         const response = await request(app.getHttpServer())
-            .put(`/api/<%- entityApiUrl %>/${anotherId}`)
+            .put(`/api/<%- entityApiUrl %>/${<%- pathId('anotherId') %>}`)
             .send(validEntity)
             .expect(400);
 
@@ -653,7 +656,7 @@ _%>
         const update = vi.spyOn(serviceMock as any, 'update');
         try {
             await request(app.getHttpServer())
-                .put(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`)
+                .put(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
                 .send({ ...validEntity, <%- primaryKey.name %>: String(entityMock.<%- primaryKey.name %>) })
                 .expect(200);
 
@@ -670,7 +673,7 @@ _%>
         const update = vi.spyOn(serviceMock as any, 'update');
         try {
             const error = (await request(app.getHttpServer())
-                .put(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`)
+                .put(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
                 .send({ ...validEntity, <%- primaryKey.name %>: <%- primaryKey.jsonTypeNumber ? `String(entityMock.${primaryKey.name})` : "'not-a-uuid'" %> })
                 .expect(400)).body;
 
@@ -686,7 +689,7 @@ _%>
   <%_ if (!idField.fieldValidationRequired) { _%>
     it('/PUT update <%- entityApiUrl %> without id', async () => {
         const response = await request(app.getHttpServer())
-            .put(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`)
+            .put(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
             .send({ ...validEntity, <%- primaryKey.name %>: undefined })
             .expect(400);
 
@@ -697,7 +700,7 @@ _%>
   <%_ } _%>
     it('/PUT update an unknown <%- entityApiUrl %>', async () => {
         const response = await request(app.getHttpServer())
-            .put(`/api/<%- entityApiUrl %>/${unknownId}`)
+            .put(`/api/<%- entityApiUrl %>/${<%- pathId('unknownId') %>}`)
             .send({ ...validEntity, <%- primaryKey.name %>: unknownId })
             .expect(404);
 
@@ -708,7 +711,7 @@ _%>
   <%_ const clearedField = fields.find(field => !field.id && !field.transient && !field.fieldValidationRequired && field.fieldType !== 'byte[]' && fakeFields.some(([propertyName]) => propertyName === field.propertyName)); _%>
     it('/PATCH partial update <%- entityApiUrl %> from id', async () => {
         const response = await request(app.getHttpServer())
-            .patch(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`)
+            .patch(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
             .send({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %>,<% if (clearedField) { %> <%- clearedField.propertyName %>: null,<% } %> lastModifiedBy: '<%- patcher %>' })
             .expect(200);
 
@@ -721,7 +724,7 @@ _%>
   <%_ if (requiredField) { _%>
     it('/PATCH partial update <%- entityApiUrl %> clearing <%- requiredField.fieldName %> is a validation error', async () => {
         const error = (await request(app.getHttpServer())
-            .patch(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`)
+            .patch(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
             .send({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %>, <%- requiredField.fieldName %>: null })
             .expect(400)).body;
 
@@ -735,7 +738,7 @@ _%>
   <%_ } _%>
     it('/PATCH partial update <%- entityApiUrl %> from another id', async () => {
         const response = await request(app.getHttpServer())
-            .patch(`/api/<%- entityApiUrl %>/${anotherId}`)
+            .patch(`/api/<%- entityApiUrl %>/${<%- pathId('anotherId') %>}`)
             .send({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %> })
             .expect(400);
 
@@ -744,7 +747,7 @@ _%>
 
     it('/PATCH partial update an unknown <%- entityApiUrl %>', async () => {
         const response = await request(app.getHttpServer())
-            .patch(`/api/<%- entityApiUrl %>/${unknownId}`)
+            .patch(`/api/<%- entityApiUrl %>/${<%- pathId('unknownId') %>}`)
             .send({ <%- primaryKey.name %>: unknownId })
             .expect(404);
 
@@ -763,7 +766,7 @@ _%>
 
     it('/DELETE <%- entityApiUrl %>', async () => {
         const response = await request(app.getHttpServer())
-            .delete(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`)
+            .delete(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
             .expect(204);
 
         expect(response.body).toEqual({});
@@ -802,11 +805,11 @@ _%>
             rolesApp = await appOfUser(['ROLE_OTHER']);
   <%_ if (nodejsReadRoles) { _%>
             await request(rolesApp.getHttpServer()).get('/api/<%- entityApiUrl %>').expect(403);
-            await request(rolesApp.getHttpServer()).get(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`).expect(403);
+            await request(rolesApp.getHttpServer()).get(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`).expect(403);
   <%_ } _%>
   <%_ if (nodejsWriteRoles) { _%>
             await request(rolesApp.getHttpServer()).post('/api/<%- entityApiUrl %>').send(newEntity).expect(403);
-            await request(rolesApp.getHttpServer()).delete(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`).expect(403);
+            await request(rolesApp.getHttpServer()).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`).expect(403);
   <%_ } _%>
         });
   <%_ if (nodejsWriteRoles) { _%>
@@ -827,7 +830,7 @@ _%>
     <%_ if (nodejsWriteRoles) { _%>
             await request(rolesApp.getHttpServer()).post('/api/<%- entityApiUrl %>').send(newEntity).expect(403);
       <%_ if (updatableEntity) { _%>
-            await request(rolesApp.getHttpServer()).patch(`/api/<%- entityApiUrl %>/${validEntity.<%- primaryKey.name %>}`).send({ <%- primaryKey.name %>: validEntity.<%- primaryKey.name %> }).expect(403);
+            await request(rolesApp.getHttpServer()).patch(`/api/<%- entityApiUrl %>/${<%- pathId(`validEntity.${primaryKey.name}`) %>}`).send({ <%- primaryKey.name %>: validEntity.<%- primaryKey.name %> }).expect(403);
       <%_ } _%>
     <%_ } _%>
         });
