@@ -39,9 +39,7 @@ export class HeaderUtil {
     // The translation key of the alert, translated by the client, based on the userManagement keys of the JHipster reference application.
     this.createAlert(res, entityName ? `${this.applicationName}.${entityName}.${action}` : `userManagement.${action}`, param);
 <%_ } else { _%>
-    const subject = entityName
-      ? { created: `A new ${entityName} is created`, updated: `A ${entityName} is updated`, deleted: `A ${entityName} is deleted` }[action]
-      : `A user is ${action}`;
+    const subject = entityName ? { created: `A new ${entityName} is created`, updated: `A ${entityName} is updated`, deleted: `A ${entityName} is deleted` }[action] : `A user is ${action}`;
     this.createAlert(res, `${subject} with identifier ${param}`, param);
 <%_ } _%>
   }
@@ -59,7 +57,7 @@ export class HeaderUtil {
    * links of the next, previous, last and first pages.
    */
   addPaginationHeaders<T>(res: Response, page: Page<T>): void {
-    const { url } = res.req;
+    const url = res.req.url;
     res.set('X-Total-Count', page.total.toString());
     const pageNumber = page.pageable.page;
     const pageSize = page.pageable.size;

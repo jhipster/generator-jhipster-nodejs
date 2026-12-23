@@ -1,13 +1,8 @@
 <%_ const UserEntity = user.persistClass;
-    // The values of an initial user, its access in each profile among them.
-    const anyPasswordHash = initialUsers.some(({ password, passwordHash, profiles = {} }) => !password && passwordHash || Object.values(profiles).some(access => !access.password && access.passwordHash));
     const anyProfile = initialUsers.some(({ profiles }) => profiles);
-    const access = ({ activated, password, passwordHash }) => Object.fromEntries(Object.entries({
-      activated,
-      password,
-      // The hash of a password not known: a known one is encoded with the rounds of the configuration.
-      passwordHash: password ? undefined : passwordHash,
-    }).filter(([, value]) => value !== undefined));
+    // The access of an initial user, the hash of a password only when it is not known: a known one is encoded with the rounds
+    // of the configuration.
+    const access = ({ activated, password, passwordHash }) => ({ activated, password, passwordHash: password ? undefined : passwordHash });
 _%>
 import { randomBytes } from 'crypto';
 
@@ -17,13 +12,11 @@ import { config<%- anyProfile ? ', isProfileActive' : '' %> } from '../config.ts
 import { encodePassword } from '../auth/password-util.ts';
 import { Authority } from '../users/authority.entity.ts';
 
-/** The access of an initial user: its password as a text, encoded once stored<%- anyPasswordHash ? ', or its BCrypt hash' : '' %>. A user without one cannot log in. */
+/** The access of an initial user: its password as a text, encoded once stored, or its BCrypt hash. A user without one cannot log in. */
 interface InitialUserAccess {
   activated: boolean;
   password?: string;
-<%_ if (anyPasswordHash) { _%>
   passwordHash?: string;
-<%_ } _%>
 }
 
 /** A user the application is created with. */
@@ -61,7 +54,7 @@ const inActiveProfiles = ({ profiles = {}, ...user }: InitialUser): InitialUser 
     .reduce<InitialUser>(
       (values, [, access]) => ({
         ...values,
-        ...(access.password<%- anyPasswordHash ? ' || access.passwordHash' : '' %> ? { password: undefined<%- anyPasswordHash ? ', passwordHash: undefined' : '' %> } : {}),
+        ...(access.password || access.passwordHash ? { password: undefined, passwordHash: undefined } : {}),
         ...access,
       }),
       user,
@@ -81,10 +74,10 @@ export class SeedUsersRoles1570200490072 implements MigrationInterface {
     // The migrations run outside of the dependency injection: the rounds of the configuration, like the PasswordService.
     const rounds = Number(config.get('<%- nodejsPasswordRoundsProperty %>'));
     const users = await Promise.all(
-      initialUsers<%- anyProfile ? '.map(inActiveProfiles)' : '' %>.map(async ({ password, <%- anyPasswordHash ? 'passwordHash, ' : '' %>authorities: roles, ...user }): Promise<<%- UserEntity %>> => ({
+      initialUsers<%- anyProfile ? '.map(inActiveProfiles)' : '' %>.map(async ({ password, passwordHash, authorities: roles, ...user }): Promise<<%- UserEntity %>> => ({
         ...user,
         // Without a password, the one of nobody.
-        password: <%- anyPasswordHash ? 'passwordHash ?? ' : '' %>(await encodePassword(password ?? randomBytes(32).toString('hex'), rounds)),
+        password: passwordHash ?? (await encodePassword(password ?? randomBytes(32).toString('hex'), rounds)),
         authorities: roles.map(name => authorities.get(name)!),
         imageUrl: '',
         createdBy: 'system',

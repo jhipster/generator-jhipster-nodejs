@@ -1571,7 +1571,7 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         /login: "admin",[^}]*"activated":true,"password":"admin",\n\s+authorities: \["ROLE_ADMIN","ROLE_USER"\],/,
       );
       result.assertFileContent(migration, /login: "user",[^}]*"password":"user",\n\s+authorities: \["ROLE_USER"\],/);
-      result.assertNoFileContent(migration, /passwordHash|isProfileActive/);
+      result.assertNoFileContent(migration, /"passwordHash"|isProfileActive/);
     });
 
     it('should tell the administrator that the mail of a created user was not sent, without translation', () => {

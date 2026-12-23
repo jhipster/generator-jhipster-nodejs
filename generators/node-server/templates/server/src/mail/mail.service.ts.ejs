@@ -250,9 +250,7 @@ export class MailService {
     try {
       return await this.mailSettingsProvider.get();
     } catch (error) {
-      throw new MailError('error.mail.settingsunavailable', 'The mail settings are not available', (error as Error).message, {
-        cause: error,
-      });
+      throw new MailError('error.mail.settingsunavailable', 'The mail settings are not available', (error as Error).message, { cause: error });
     }
   }
 
@@ -262,11 +260,7 @@ export class MailService {
   }
 
   /** Sends a mail by a transport, from the sender of its settings, without the failover to another transport. */
-  private async send(
-    options: Omit<ISendMailOptions, 'from' | 'transporterName'>,
-    settings: MailSettings,
-    transporterName: string,
-  ): Promise<void> {
+  private async send(options: Omit<ISendMailOptions, 'from' | 'transporterName'>, settings: MailSettings, transporterName: string): Promise<void> {
     try {
       await this.mailerService.sendMail({ ...options, from: settings.from, transporterName, failover: false });
     } catch (error) {

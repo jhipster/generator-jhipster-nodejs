@@ -36,20 +36,14 @@ describe('MailService', () => {
 <%_ } _%>
 
   /** The mail the JSON transport of nodemailer gives back instead of sending it. */
-  const sentMail = async (
-    index = 0,
-  ): Promise<{ from: { address: string }; to: { address: string }[]; subject: string; text: string; html: string }> =>
+  const sentMail = async (index = 0): Promise<{ from: { address: string }; to: { address: string }[]; subject: string; text: string; html: string }> =>
     JSON.parse(((await sendMail.mock.results[index].value) as { message: string }).message);
 
   beforeEach(async () => {
     settings = { host: 'localhost', port: 25, from: '<%- baseName %>@localhost', baseUrl: 'http://127.0.0.1:<%- serverPort %>' };
     mailSettingsProvider.get.mockClear();
     moduleRef = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({})] }),
-        MailSettingsModule,
-        MailModule.forRoot(),
-      ],
+      imports: [ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({})] }), MailSettingsModule, MailModule.forRoot()],
     }).compile();
     mailService = moduleRef.get(MailService);
     mailerService = moduleRef.get(MailerService);
@@ -134,10 +128,7 @@ describe('MailService', () => {
   it('should send a test mail with the settings given over the ones in use, without keeping them', async () => {
     settings = { ...settings, auth: { type: 'password', username: 'smtpuser', password: 'secret' } };
 
-    await mailService.sendTestEmail('someone@localhost.it', {
-      host: 'smtp.localhost',
-      auth: { type: 'password', username: 'other', password: '' },
-    });
+    await mailService.sendTestEmail('someone@localhost.it', { host: 'smtp.localhost', auth: { type: 'password', username: 'other', password: '' } });
 
     expect(addTransporter).toHaveBeenCalledWith(expect.any(String), expect.anything());
     const [, transport] = addTransporter.mock.calls[0];
@@ -150,11 +141,7 @@ describe('MailService', () => {
   });
 
   it('should send a test mail with the subject and the text given', async () => {
-    await mailService.sendTestEmail(
-      'someone@localhost.it',
-      {},
-      { subject: 'E-mail de teste', text: 'As configurações de e-mail estão certas.' },
-    );
+    await mailService.sendTestEmail('someone@localhost.it', {}, { subject: 'E-mail de teste', text: 'As configurações de e-mail estão certas.' });
 
     const mail = await sentMail();
     expect(mail.subject).toBe('E-mail de teste');
