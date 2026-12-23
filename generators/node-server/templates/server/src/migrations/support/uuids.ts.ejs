@@ -20,7 +20,10 @@ export const lowerCaseUuids = async (queryRunner: QueryRunner, columns: UuidColu
   const { driver } = queryRunner.dataSource;
   if (!CASE_SENSITIVE_DATABASES.includes(driver.options.type)) return;
   const escape = (name: string): string => driver.escape(name);
-  const tables = await queryRunner.getTables();
+  // On Oracle TypeORM would read the tables of the system too, and fails: the ones of the user are given by their names.
+  const userTables: { name: string }[] | undefined =
+    driver.options.type === 'oracle' ? await queryRunner.query('SELECT "TABLE_NAME" AS "name" FROM "USER_TABLES"') : undefined;
+  const tables = await queryRunner.getTables(userTables?.map(({ name }) => name));
   // The name of a table without its schema.
   const nameOf = (name: string): string => name.split('.').at(-1)!;
   for (const { table: tableName, column: columnName, unique } of columns) {
@@ -42,19 +45,29 @@ export const lowerCaseUuids = async (queryRunner: QueryRunner, columns: UuidColu
     // SQLite does not check the foreign keys in a migration; the other databases check them at each statement.
     const checked = driver.options.type === 'better-sqlite3' ? [] : references;
     for (const { referencing, key } of checked) await queryRunner.dropForeignKey(referencing, key);
-    // The UUIDs the column has in different cases, read once.
-    const twins = `SELECT LOWER(${uuid}) FROM ${table} WHERE ${uuid} IS NOT NULL GROUP BY LOWER(${uuid}) HAVING COUNT(*) > 1`;
-    await queryRunner.query(
-      `UPDATE ${table} SET ${uuid} = LOWER(${uuid}) WHERE ${upperCase}${unique ? ` AND LOWER(${uuid}) NOT IN (${twins})` : ''}`,
-    );
-    for (const { referencing, key } of references) {
-      const child = escape(nameOf(referencing.name));
-      const reference = escape(key.columnNames[0]);
-      // The rows whose related record changed: the UUID they have is no longer the one of a record. The table may be its own.
+    try {
+      // The UUIDs the column has in different cases, read once.
+      const twins = `SELECT LOWER(${uuid}) FROM ${table} WHERE ${uuid} IS NOT NULL GROUP BY LOWER(${uuid}) HAVING COUNT(*) > 1`;
       await queryRunner.query(
-        `UPDATE ${child} SET ${reference} = LOWER(${reference}) WHERE ${reference} <> LOWER(${reference}) ` +
-          `AND NOT EXISTS (SELECT 1 FROM ${table} related WHERE related.${uuid} = ${child}.${reference})`,
+        `UPDATE ${table} SET ${uuid} = LOWER(${uuid}) WHERE ${upperCase}${unique ? ` AND LOWER(${uuid}) NOT IN (${twins})` : ''}`,
       );
+      for (const { referencing, key } of references) {
+        const child = escape(nameOf(referencing.name));
+        const reference = escape(key.columnNames[0]);
+        // The rows whose related record changed: the UUID they have is no longer the one of a record. The table may be its own.
+        await queryRunner.query(
+          `UPDATE ${child} SET ${reference} = LOWER(${reference}) WHERE ${reference} <> LOWER(${reference}) ` +
+            `AND NOT EXISTS (SELECT 1 FROM ${table} related WHERE related.${uuid} = ${child}.${reference})`,
+        );
+      }
+    } catch (error) {
+      // Oracle commits each change of a table, out of the transaction of the migration: the rows of this column as they were,
+      // then its foreign keys, which the migration run again reads. The other databases roll them back with the migration.
+      if (driver.options.type === 'oracle') {
+        await queryRunner.query('ROLLBACK');
+        for (const { referencing, key } of checked) await queryRunner.createForeignKey(referencing, key);
+      }
+      throw error;
     }
     for (const { referencing, key } of checked) await queryRunner.createForeignKey(referencing, key);
     const kept: unknown[] = await queryRunner.query(`SELECT ${uuid} FROM ${table} WHERE ${upperCase}`);
