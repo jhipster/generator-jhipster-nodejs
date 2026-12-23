@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'expect-node';
 
-import { entityRoles, readersWithoutRelatedEntity, relatedEntityReaders } from './entity-authorities.js';
+import { entityRoles, relatedEntityReaders } from './entity-authorities.js';
 
 describe('entityRoles', () => {
   it('should leave an entity without authorities to any authenticated user', () => {
@@ -57,37 +57,6 @@ describe('entityRoles', () => {
   });
 });
 
-describe('readersWithoutRelatedEntity', () => {
-  const byDefault = { entityAuthority: 'ROLE_USER', entityAuthorityFromDefault: true };
-  const adminOnly = { entityAuthority: 'ROLE_ADMIN' };
-
-  it('should tell the roles that cannot read the related entity, the default one too', () => {
-    expect(readersWithoutRelatedEntity(byDefault, adminOnly)).toBe('ROLE_USER');
-    expect(readersWithoutRelatedEntity({ ...adminOnly, entityReadAuthority: 'ROLE_USER, ROLE_NURSE' }, adminOnly)).toBe(
-      'ROLE_USER, ROLE_NURSE',
-    );
-  });
-
-  it('should tell any authenticated user', () => {
-    expect(readersWithoutRelatedEntity({ entityAuthority: '' }, adminOnly)).toBe('any authenticated user');
-    expect(readersWithoutRelatedEntity({ ...adminOnly, entityReadAuthority: '' }, adminOnly)).toBe('any authenticated user');
-  });
-
-  it('should tell nobody when every reader reads both, or the related entity is open to the users', () => {
-    expect(readersWithoutRelatedEntity(adminOnly, adminOnly)).toBeUndefined();
-    expect(readersWithoutRelatedEntity(byDefault, { ...adminOnly, entityReadAuthority: 'ROLE_USER' })).toBeUndefined();
-    expect(readersWithoutRelatedEntity(byDefault, { ...adminOnly, entityReadAuthority: '' })).toBeUndefined();
-    expect(readersWithoutRelatedEntity({ ...byDefault, entityReadAuthority: 'ROLE_VIEWER' }, byDefault)).toBeUndefined();
-  });
-
-  it('should tell the anonymous users of a related entity open to the authenticated ones only', () => {
-    const anonymous = { ...adminOnly, entityReadAuthority: 'ROLE_USER,ROLE_ANONYMOUS' };
-    expect(readersWithoutRelatedEntity(anonymous, byDefault)).toBe('ROLE_ANONYMOUS');
-    expect(readersWithoutRelatedEntity(anonymous, { entityAuthority: '' })).toBe('ROLE_ANONYMOUS');
-    expect(readersWithoutRelatedEntity(anonymous, anonymous)).toBeUndefined();
-  });
-});
-
 describe('relatedEntityReaders', () => {
   const otherEntity = { entityAuthority: 'ROLE_ADMIN', primaryKey: { name: 'id' } };
   const entity = { entityAuthority: 'ROLE_ADMIN', entityReadAuthority: 'ROLE_USER' };
@@ -110,6 +79,13 @@ describe('relatedEntityReaders', () => {
       nodejsReadersWithoutRelated: 'ROLE_USER',
       nodejsRelatedRestricted: false,
     });
+  });
+
+  it('should ignore the spaces around the roles', () => {
+    const readBySome = { entityAuthority: 'ROLE_ADMIN', entityReadAuthority: 'ROLE_USER, ROLE_NURSE' };
+    const relatedEntity = { ...otherEntity, entityReadAuthority: 'ROLE_NURSE , ROLE_USER' };
+    expect(relatedEntityReaders(readBySome, { otherEntity: relatedEntity }).nodejsReadersWithoutRelated).toBeUndefined();
+    expect(relatedEntityReaders(readBySome, { otherEntity }).nodejsReadersWithoutRelated).toBe('ROLE_USER, ROLE_NURSE');
   });
 
   it('should leave the built-in entities as they are', () => {
