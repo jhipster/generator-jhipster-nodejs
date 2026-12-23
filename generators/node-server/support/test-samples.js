@@ -75,7 +75,7 @@ export const mutateRequiredReference = {
 };
 
 /**
- * The mutations of an entity, delayed until the relationships of the entities are prepared.
+ * The mutations of an entity, once the entities, their fields and their relationships are prepared.
  * @param {{ databaseTypeSql?: boolean }} application
  */
 export const mutateTestSamples = ({ databaseTypeSql }) => ({
@@ -83,8 +83,7 @@ export const mutateTestSamples = ({ databaseTypeSql }) => ({
   // The test samples of the entity: the values of a new record, the references of its required relationships (the stored
   // sample, a new one for a one-to-one relationship, whose join column is unique, a new user for the built-in User), and
   // the samples of the other entities they import.
-  nodejsTestSample: (entity, { delayMarker }) => {
-    if (delayMarker) return delayMarker;
+  nodejsTestSample: entity => {
     entity.resetFakerSeed('nodejs-test-samples');
     const relationships = entity.relationships.filter(isSampleRelationship);
     const { values } = apiFakeEntity(entity);
@@ -107,8 +106,7 @@ export const mutateTestSamples = ({ databaseTypeSql }) => ({
   // of the primary key, as TypeScript literals, a value for each field as the API exchanges it, an id the pipe of the path
   // rejects (neither a number nor a UUID), the user a partial update sets as the last modifier, and the valid values of the
   // validated fields, for the global ValidationPipe, and a value under the min of a field.
-  nodejsMockE2e: (entity, { delayMarker }) => {
-    if (delayMarker) return delayMarker;
+  nodejsMockE2e: entity => {
     if (!entity.entityRestLayer) return undefined;
     const { faker, fields, primaryKey } = entity;
     const definedValues = (items, name) =>
@@ -129,7 +127,7 @@ export const mutateTestSamples = ({ databaseTypeSql }) => ({
     entity.resetFakerSeed('nodejs-e2e');
     // The fields a request gives: one read only in the REST API is left out of its body, its value never validated.
     const validatedFields = fields.filter(
-      field => !field.id && field.fieldValidate && field.fieldType !== 'byte[]' && !field.nodejsRestReadOnly,
+      field => !field.id && field.fieldValidate && field.fieldType !== 'byte[]' && !field.restAccessReadOnly,
     );
     // A number under the min of a field, and the code of its field error: the @DecimalMin of a decimal, like Bean Validation.
     const minField = validatedFields.find(field => field.fieldTypeNumeric && field.fieldValidationMin);
@@ -151,16 +149,14 @@ export const mutateTestSamples = ({ databaseTypeSql }) => ({
     };
   },
   // The values of a creation and of an update of the database end-to-end tests, as the API exchanges them.
-  nodejsDatabaseE2e: (entity, { delayMarker }) => {
-    if (delayMarker) return delayMarker;
+  nodejsDatabaseE2e: entity => {
     if (!entity.entityRestLayer) return undefined;
     entity.resetFakerSeed('nodejs-database-e2e');
     return { created: apiFakeEntity(entity), updated: apiFakeEntity(entity) };
   },
   // The samples the database end-to-end tests read the required references from: the entity, the related records of its
   // relationship tests (on a SQL database) and the owners of its mappedBy one-to-one relationships.
-  nodejsRequiredSamples: (entity, { delayMarker }) => {
-    if (delayMarker) return delayMarker;
+  nodejsRequiredSamples: entity => {
     const related = entity.relationships.filter(
       relationship =>
         relationship.relationshipOneToOne ||

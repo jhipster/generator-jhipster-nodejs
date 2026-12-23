@@ -74,7 +74,7 @@ export class <%- dtoClass %> {
   <%_ } else { _%>
             @Allow()
   <%_ } _%>
-            @ApiProperty({ <%- field.fieldIsEnum ? `enum: ${fieldType}, ` : '' %>description: "<%- field.fieldApiDescription ?? `${fieldName} ${field.fieldIsEnum ? 'enum ' : ''}field` %>"<%- required ? '' : ', required: false' %><%- field.nodejsRestReadOnly ? ', readOnly: true' : '' %> })
+            @ApiProperty({ <%- field.fieldIsEnum ? `enum: ${fieldType}, ` : '' %>description: "<%- field.fieldApiDescription ?? `${fieldName} ${field.fieldIsEnum ? 'enum ' : ''}field` %>"<%- required ? '' : ', required: false' %><%- field.restAccessReadOnly ? ', readOnly: true' : '' %> })
         <%- fieldName %><%- field.fieldValidationRequired ? '!' : '?' %>: <%- field.nodejsFieldType %>;
 
 <%_ } _%>

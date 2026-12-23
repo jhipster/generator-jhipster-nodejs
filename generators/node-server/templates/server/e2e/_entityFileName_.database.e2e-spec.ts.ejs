@@ -167,7 +167,7 @@ _%>
       .send({ ...updatedValues<%- spreads[entityInstance] ?? '' %>, <%- primaryKey.name %>: stored.<%- primaryKey.name %> })
       .expect(200);
     expect(updated).toMatchObject(expectedReadOnly);
-    expect((await request(server).get(path).expect(200)).body).toMatchObject({ ...expected(updatedValues), ...expectedReadOnly });
+    expect((await request(server).get(path).expect(200)).body).toMatchObject({ ...expected({ ...updatedValues, <%- primaryKey.name %>: stored.<%- primaryKey.name %> }), ...expectedReadOnly });
 
     // A PATCH clearing them.
     const cleared = {
@@ -231,7 +231,7 @@ _%>
 <%_ } _%>
 <%_ // A BigDecimal of the most digits its column stores before its point, which the validation accepts: 9 then zeros, a
     // double without rounding, below any max of the field.
-    const digitsField = fields.find(field => !field.id && !field.nodejsRestReadOnly && field.nodejsIntegerDigits !== undefined && !(field.fieldValidateRules ?? []).includes('max'));
+    const digitsField = fields.find(field => !field.id && !field.restAccessReadOnly && field.nodejsIntegerDigits !== undefined && !(field.fieldValidateRules ?? []).includes('max'));
 _%>
 <%_ if (digitsField) { _%>
 

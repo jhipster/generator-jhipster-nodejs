@@ -6,7 +6,7 @@
     // The filter of the list of the records without a relationship to one record, for the form of the other entity.
     const oneToOneFilter = nodejsMappedByRelationships.some(relationship => relationship.relationshipOneToOne);
     // The fields read only in the REST API (@readonly of the JDL).
-    const readOnlyFields = fields.filter(field => field.nodejsRestReadOnly);
+    const readOnlyFields = fields.filter(field => field.restAccessReadOnly);
     const jsonBody = readOnlyFields.length > 0 ? '@JsonBody({ readOnly: READ_ONLY_FIELDS })' : '@JsonBody()';
 _%>
 import { Controller, Delete, Get, HttpCode, NotFoundException, Param,<%- updatableEntity ? ' Patch,' : '' %> Post as PostMethod,<%- eagerLoadFlag || oneToOneFilter ? ' Query,' : '' %><%- updatableEntity ? ' Put' : '' %> } from '@nestjs/common';
@@ -213,7 +213,7 @@ export class <%- entityClass %>Controller {
   <%_ // The fields and the stored relationships, the properties of the entity the JHipster reference application
       // deserializes from the body.
       const replacedProperties = [
-        ...fields.filter(field => !field.id && !field.transient && !field.nodejsRestReadOnly).map(field => [field.fieldName, 'null']),
+        ...fields.filter(field => !field.id && !field.transient && !field.restAccessReadOnly).map(field => [field.fieldName, 'null']),
         ...persistableRelationships.map(relationship => [relationship.propertyName, relationship.collection ? '[]' : 'null']),
       ];
   _%>

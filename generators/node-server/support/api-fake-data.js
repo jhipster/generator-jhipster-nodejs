@@ -40,7 +40,7 @@ export const apiFakeEntity = entity => {
   for (const field of entity.fields.filter(field => !field.transient && !field.autoGenerate)) {
     const value = apiFakeValue(field);
     if (value === undefined || value === null) continue;
-    (field.nodejsRestReadOnly ? readOnlyValues : values)[field.fieldName] = value;
+    (field.restAccessReadOnly ? readOnlyValues : values)[field.fieldName] = value;
   }
   const approximateFields = entity.fields
     .filter(field => field.fieldType === 'Float' && field.fieldName in values)

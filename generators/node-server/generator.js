@@ -3,6 +3,7 @@ import BaseApplicationGenerator from 'generator-jhipster/generators/base-applica
 import { getEnumReferencesToWrite } from 'generator-jhipster/generators/base-application/support';
 import { createNeedleCallback } from 'generator-jhipster/generators/base-core/support';
 import { createKeyStore, formatDocAsApiDescription, formatDocAsJavaDoc } from 'generator-jhipster/generators/java/support';
+import { checkRequiredReadOnlyFields } from 'generator-jhipster/generators/server/support';
 import { createBase64Secret, createReproducibleBase64Secret, mutateData, mutateDefaults } from 'generator-jhipster/utils';
 
 import { SERVER_NODEJS_SRC_DIR } from '../generator-nodejs-constants.js';
@@ -481,10 +482,6 @@ export default class extends BaseApplicationGenerator {
         // The files of the entity in its feature module (support/entity-paths.js).
         entityDefaults(mutateEntityPaths);
       },
-      prepareTestSamples({ application, entityDefaults }) {
-        // The test samples of the entity and the ones its database end-to-end tests read (support/test-samples.js).
-        entityDefaults(mutateTestSamples(application));
-      },
       prepareCriteria({ application, entityDefaults }) {
         // The properties the lists of the entity filter on, with filter (support/criteria.js).
         entityDefaults(mutateCriteria(application));
@@ -512,32 +509,14 @@ export default class extends BaseApplicationGenerator {
         // The reference of a required relationship in the mocked controller tests (support/test-samples.js).
         relationshipDefaults(mutateRequiredReference);
       },
-      prepareRelatedValues({ entity, relationshipDefaults }) {
-        // The values of the related record of the relationship tests (support/api-fake-data.js).
-        relationshipDefaults(mutateRelatedValues(entity));
-      },
     });
   }
 
   get [BaseApplicationGenerator.PREPARING_EACH_ENTITY_FIELD]() {
     return this.asPreparingEachEntityFieldTaskGroup({
-      async preparingEachEntityTemplateTask({ application, entity, field }) {
+      async preparingEachEntityTemplateTask({ application, field }) {
         const { fieldType } = field;
         if (field.skipServer) return;
-
-        // A readonly field (@readonly of the JDL) is read only in the REST API, based on the JHipster reference application:
-        // the create ignores its value, the updates keep the stored one. The content type of a blob is readonly like its
-        // blob, and a built-in entity has its own APIs.
-        const readonly = field.contentTypeOf
-          ? entity.fields.find(other => other.fieldName === field.contentTypeOf)?.readonly
-          : field.readonly;
-        mutateDefaults(field, {
-          nodejsRestReadOnly: !entity.builtIn && Boolean(readonly) && !field.id && !field.autoGenerate && !field.transient,
-        });
-        // A read only or an embedded entity has no create.
-        if (field.nodejsRestReadOnly && !entity.readOnly && !entity.embedded && field.fieldValidateRules?.includes('required')) {
-          throw new Error(`The create can't fill the readonly field ${field.fieldName} of ${entity.name}, so it can't be required`);
-        }
 
         if (field.fieldValues) {
           mutateData(field, {
@@ -576,6 +555,20 @@ export default class extends BaseApplicationGenerator {
       prepareEntityAuthorities({ entity }) {
         // The roles of the endpoints of the entity (support/entity-authorities.js), once JHipster prepared its authorities.
         mutateDefaults(entity, entityRoles(entity));
+      },
+      checkReadOnlyFields({ entity }) {
+        // The fields read only in the REST API (restAccessReadOnly of JHipster): the create ignores their values and the updates
+        // keep the stored ones, so a required one could never be filled.
+        checkRequiredReadOnlyFields(entity);
+      },
+      prepareTestSamples({ application, entity }) {
+        // The values of the related record of the relationship tests (support/api-fake-data.js), then the test samples of the
+        // entity and the ones its database end-to-end tests read (support/test-samples.js), once JHipster told the fields read
+        // only in the REST API, which they do not send.
+        for (const relationship of entity.relationships) {
+          mutateDefaults(relationship, mutateRelatedValues(entity));
+        }
+        mutateDefaults(entity, mutateTestSamples(application));
       },
     });
   }

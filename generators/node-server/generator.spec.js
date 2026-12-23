@@ -979,11 +979,10 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertNoFileContent('server/src/entities/city/city.controller.ts', '.test(cityDTO.');
     });
 
-    it('should validate the length of the readonly text', () => {
-      result.assertFileContent(
-        'server/src/entities/country/dto/country.dto.ts',
-        /@IsOptional\(\)\s+@MaxLength\(255\)\s+@ApiProperty\([^\n]*region field/,
-      );
+    it('should not validate the length of the readonly text, which a request does not write', () => {
+      result.assertFileContent('server/src/entities/country/dto/country.dto.ts', /@Allow\(\)\s+@ApiProperty\([^\n]*region field/);
+      // The one of a text a request writes.
+      result.assertFileContent('server/src/entities/city/dto/city.dto.ts', /@MaxLength\(255\)\s+@ApiProperty\([^\n]*title field/);
     });
   });
 
