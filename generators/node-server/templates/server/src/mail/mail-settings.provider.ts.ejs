@@ -122,7 +122,13 @@ export class MailError extends Error {
   }
 }
 
-/** The SMTP transport of nodemailer of the settings: the TLS of its security, its authentication. */
+/**
+ * The milliseconds the SMTP server has to take the connection, to greet and to answer each command, based on the JHipster
+ * reference application: a request sending a mail does not wait for a server that does not answer.
+ */
+const SMTP_TIMEOUT = 5_000;
+
+/** The SMTP transport of nodemailer of the settings: the TLS of its security, its authentication, its timeouts. */
 export function mailTransport({ host, port, security, auth }: MailSettings) {
   const tls = security ?? (port === 465 ? 'TLS' : undefined);
   if (auth?.type === 'oauth2') {
@@ -138,5 +144,9 @@ export function mailTransport({ host, port, security, auth }: MailSettings) {
     requireTLS: tls === 'STARTTLS',
     ignoreTLS: tls === 'NONE',
     auth: auth ? { user: auth.username, pass: auth.password } : undefined,
+    dnsTimeout: SMTP_TIMEOUT,
+    connectionTimeout: SMTP_TIMEOUT,
+    greetingTimeout: SMTP_TIMEOUT,
+    socketTimeout: SMTP_TIMEOUT,
   };
 }

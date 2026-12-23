@@ -1,4 +1,5 @@
-import { Controller, NotFoundException, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { Controller, NotFoundException, Delete, Get, HttpCode, Logger, Param, Post, Put, <%- enableTranslation ? 'Req, ' : '' %>Res } from '@nestjs/common';
+import type { <%- enableTranslation ? 'Request, ' : '' %>Response } from 'express';
 import { JsonBody } from '../common/errors/json-body.interceptor.ts';
 import { Roles, RoleType } from '../auth/index.ts';
 import { Pageable } from '../common/database/pageable.ts';
@@ -13,7 +14,9 @@ import {
 <%_ } _%> ApiTags, ApiResponse, ApiOperation } from '@nestjs/swagger';
 import { LoginPathPipe } from './login-path.pipe.ts';
 import { UserService } from './user.service.ts';
+import { MailError } from '../mail/mail-settings.provider.ts';
 import { MailService } from '../mail/mail.service.ts';
+import { HeaderUtil } from '../common/header-util.ts';
 import { randomBytes } from 'crypto';
 import { BadRequestAlertException, EmailAlreadyUsedException, LoginAlreadyUsedException } from '../common/errors/problem.exception.ts';
 
@@ -26,9 +29,12 @@ import { BadRequestAlertException, EmailAlreadyUsedException, LoginAlreadyUsedEx
 @ApiTags('user-resource')
 export class UserController {
 
+  private readonly logger = new Logger(UserController.name);
+
   constructor(
     private readonly userService: UserService,
     private readonly mailService: MailService,
+    private readonly headerUtil: HeaderUtil,
   ) {}
 
   @Get('/')
@@ -45,12 +51,12 @@ export class UserController {
     // Based on the JHipster reference application, a column of the user but the ones marked @NotSortable (its password and its keys).
     @Pageable({ defaultSort: '<%- user.primaryKey.name %>,ASC', entity: <%- user.persistClass %>, entityName: 'userManagement' }) pageRequest: PageRequest,
   ): Promise<Page<<%- user.dtoClass %>>> {
-      const [results, count] = await this.userService.findAndCount({
-          skip: +pageRequest.page * pageRequest.size,
-          take: +pageRequest.size,
-          order: pageRequest.asOrder(),
-      });
-      return new Page(results, count, pageRequest);
+    const [results, count] = await this.userService.findAndCount({
+      skip: +pageRequest.page * pageRequest.size,
+      take: +pageRequest.size,
+      order: pageRequest.asOrder(),
+    });
+    return new Page(results, count, pageRequest);
   }
 
   @Post('/')
@@ -65,7 +71,14 @@ export class UserController {
   })
   @ApiResponse({ status: 403, description: 'Forbidden.' })
   @ApiResponse({ status: 400, description: 'The user already has an id, or its login or mail is already used.' })
-  async createUser(@AuthUser() auditor: <%- userLoginVmClass %>, @JsonBody() userDTO: <%- user.dtoClass %>): Promise<<%- user.dtoClass %>> {
+  async createUser(
+    @AuthUser() auditor: <%- userLoginVmClass %>,
+    @JsonBody() userDTO: <%- user.dtoClass %>,
+<%_ if (enableTranslation) { _%>
+    @Req() request: Request,
+<%_ } _%>
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<<%- user.dtoClass %>> {
       if (userDTO.<%- user.primaryKey.name %> !== undefined && userDTO.<%- user.primaryKey.name %> !== null) {
           // Based on the JHipster reference application, a new user cannot have an id: it would update an existing one.
           throw new BadRequestAlertException('A new user cannot already have an ID', 'userManagement', 'idexists');
@@ -103,7 +116,21 @@ export class UserController {
 <%_ } _%>
         auditor.login,
       );
-      void this.mailService.sendCreationEmail(created);
+      try {
+          await this.mailService.sendCreationEmail(created);
+      } catch (error) {
+          // Based on the JHipster reference application, the user is created all the same: the administrator is told that its
+          // mail was not sent, and why.
+          this.logger.warn(`Creation email of user '${created.login}' not sent: ${(error as Error).message}`);
+          const mailError = error instanceof MailError ? error : new MailError('error.mail.sendfailed', 'The mail could not be sent');
+<%_ if (enableTranslation) { _%>
+          const reason = this.mailService.failureReason(mailError, languages => request.acceptsLanguages(languages));
+          // Encoded, like the clients read it: a header has no letter out of Latin-1.
+          this.headerUtil.createAlert(response, 'userManagement.createdWithoutEmail', encodeURIComponent(reason));
+<%_ } else { _%>
+          this.headerUtil.createAlert(response, `The user is created, but its creation email was not sent. ${mailError.detail}.`, created.login);
+<%_ } _%>
+      }
       return created;
   }
 
@@ -180,14 +207,14 @@ export class UserController {
   @Roles([RoleType.ADMIN])
   @ApiOperation({ summary: 'Delete user' })
   @ApiResponse({
-      status: 204,
-      description: 'The record has been successfully deleted.',
+    status: 204,
+    description: 'The record has been successfully deleted.',
   })
   async deleteUser(@Param('login', LoginPathPipe) loginValue: string): Promise<void> {
-      // Based on the JHipster reference application, the same answer for a login without a user.
-      const userToDelete = await this.userService.find({ where: { login: loginValue } });
-      if (userToDelete) {
-        await this.userService.delete(userToDelete);
-      }
+    // Based on the JHipster reference application, the same answer for a login without a user.
+    const userToDelete = await this.userService.find({ where: { login: loginValue } });
+    if (userToDelete) {
+      await this.userService.delete(userToDelete);
+    }
   }
 }

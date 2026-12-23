@@ -1,5 +1,5 @@
 <%_ if (generateUserManagement) { _%>
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, <%- enableTranslation ? 'readdirSync, ' : '' %>readFileSync } from 'fs';
 import * as path from 'path';
 
 <%_ } _%>
@@ -55,8 +55,8 @@ const definedValues = <T extends object>(values: T): Partial<T> =>
  *
  * The account mails, based on the JHipster reference application: the activation mail of a registered user, the creation
  * mail of a user created by an administrator and the password reset mail, in the language of the user (its langKey).
- * Like the reference application, an account mail is sent without failing the request: a mail that could not be sent is
- * logged, with its reason.
+ * Like the reference application, the activation and the password reset mails are sent without failing the request: one that
+ * could not be sent is logged, with its reason. The creation mail rejects instead: the administrator is told it was not sent.
 <%_ } _%>
  */
 @Injectable()
@@ -138,21 +138,52 @@ export class MailService {
   }
 
   <%_ } _%>
+  /**
+   * The creation mail of a user: rejects with a MailError telling its reason when it could not be sent. Sent once, as the
+   * request of the administrator waits for it: the other mails, sent after their request, are tried again by the mailer.
+   */
   async sendCreationEmail(user: <%- user.dtoClass %>): Promise<void> {
     this.logger.debug(`Sending creation email to '${user.email}'`);
-    await this.sendEmailFromTemplate(user, 'creationEmail', 'email.activation.title');
+    await this.sendTemplate(user, 'creationEmail', 'email.activation.title', { retry: false });
   }
+  <%_ if (enableTranslation) { _%>
+
+  /**
+   * The reason of a mail not sent, without the error of the mail server, in the first of the languages of a request
+   * (acceptsLanguages of Express) the application has the messages of, else in its default one.
+   */
+  failureReason({ messageKey }: MailError, acceptsLanguages: (languages: string[]) => string | false): string {
+    const languages = readdirSync(i18nFolder).flatMap(fileName => /^messages_(.+)\.properties$/.exec(fileName)?.[1] ?? []);
+    const messages = { ...this.defaultMessages, ...this.messages(acceptsLanguages(languages) || undefined) };
+    return messages[messageKey] ?? messages['error.mail.sendfailed'];
+  }
+  <%_ } _%>
 
   async sendPasswordResetMail(user: <%- user.dtoClass %>): Promise<void> {
     this.logger.debug(`Sending password reset email to '${user.email}'`);
     await this.sendEmailFromTemplate(user, 'passwordResetEmail', 'email.reset.title');
   }
 
+  /** The mail of a template of templates/mail (sendTemplate): one that could not be sent is logged, with its reason. */
+  async sendEmailFromTemplate(user: <%- user.dtoClass %>, template: string, titleKey: string): Promise<void> {
+    try {
+      await this.sendTemplate(user, template, titleKey);
+    } catch (error) {
+      this.logger.warn(`Email could not be sent to user '${user.email}': ${(error as Error).message}`);
+    }
+  }
+
   /**
    * The mail of a template of templates/mail, based on the JHipster reference application: rendered with the
    * user, the base URL of the client and the messages of the language of the user (the message helper of the templates).
+   * Rejects with a MailError telling its reason.
    */
-  async sendEmailFromTemplate(user: <%- user.dtoClass %>, template: string, titleKey: string): Promise<void> {
+  private async sendTemplate(
+    user: <%- user.dtoClass %>,
+    template: string,
+    titleKey: string,
+    options: Pick<ISendMailOptions, 'retry'> = {},
+  ): Promise<void> {
     if (!user.email) {
       this.logger.debug(`Email doesn't exist for user '${user.login}'`);
       return;
@@ -162,27 +193,24 @@ export class MailService {
       (messages[key] ?? this.defaultMessages[key] ?? key).replace(/\{(\d+)\}/g, (_, index: string) => args[Number(index)] ?? '');
     const subject = message(titleKey);
     this.logger.debug(`Send email to '${user.email}' with subject '${subject}'`);
-    try {
-      const { settings, transporterName } = await this.connect();
-      await this.send(
-        {
-          to: user.email,
-          subject,
-          template,
-          context: {
-            user,
-            baseUrl: settings.baseUrl,
-            langKey: user.langKey ?? 'en',
-            messages: { ...this.defaultMessages, ...messages },
-          },
+    const { settings, transporterName } = await this.connect();
+    await this.send(
+      {
+        ...options,
+        to: user.email,
+        subject,
+        template,
+        context: {
+          user,
+          baseUrl: settings.baseUrl,
+          langKey: user.langKey ?? 'en',
+          messages: { ...this.defaultMessages, ...messages },
         },
-        settings,
-        transporterName,
-      );
-      this.logger.debug(`Sent email to User '${user.email}'`);
-    } catch (error) {
-      this.logger.warn(`Email could not be sent to user '${user.email}': ${(error as Error).message}`);
-    }
+      },
+      settings,
+      transporterName,
+    );
+    this.logger.debug(`Sent email to User '${user.email}'`);
   }
 
   /**
@@ -222,7 +250,9 @@ export class MailService {
     try {
       return await this.mailSettingsProvider.get();
     } catch (error) {
-      throw new MailError('error.mail.settingsunavailable', 'The mail settings are not available', (error as Error).message, { cause: error });
+      throw new MailError('error.mail.settingsunavailable', 'The mail settings are not available', (error as Error).message, {
+        cause: error,
+      });
     }
   }
 
@@ -232,7 +262,11 @@ export class MailService {
   }
 
   /** Sends a mail by a transport, from the sender of its settings, without the failover to another transport. */
-  private async send(options: Omit<ISendMailOptions, 'from' | 'transporterName'>, settings: MailSettings, transporterName: string): Promise<void> {
+  private async send(
+    options: Omit<ISendMailOptions, 'from' | 'transporterName'>,
+    settings: MailSettings,
+    transporterName: string,
+  ): Promise<void> {
     try {
       await this.mailerService.sendMail({ ...options, from: settings.from, transporterName, failover: false });
     } catch (error) {
