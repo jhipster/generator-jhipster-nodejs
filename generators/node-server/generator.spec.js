@@ -1814,6 +1814,17 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       expect(update.nodejsMigrations).toEqual([updatedMigration('UpdatedEntityCustomer'), `${update.changelogDate}-FakeDataCustomer`]);
     });
 
+    it('should warn of the data the migrations of an update delete', () => {
+      expect(warnings()).toContainEqual(
+        expect.stringMatching(
+          /The migrations of the update of the entity Customer drop the columns legacy, photo, photo_content_type of its table customer, deleting their data\./,
+        ),
+      );
+      expect(warnings()).toContainEqual(
+        expect.stringMatching(/of the entity Purchase drop .*sellerId.* and its join tables rel_purchase__gifts/),
+      );
+    });
+
     it('should warn of a change the migrations do not migrate, a field changed', () => {
       expect(
         warnings().filter(warning => warning.includes('The migrations of the entity Customer do not migrate the field original')),

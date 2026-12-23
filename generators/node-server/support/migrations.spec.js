@@ -20,9 +20,11 @@ import {
   primaryKeyColumn,
   typeormCamelCase,
   typescriptColumnType,
+  updateOfRows,
   updatedConstraintsMigration,
   updatedEntityMigration,
   updatedFakeDataMigration,
+  updatedRequiredFieldsMigration,
   userAuthorityJoinTable,
 } from './migrations.js';
 
@@ -993,6 +995,91 @@ describe('changelogMigrations', () => {
         changes: [{ dropTable: { tableName: 'rel_store__products' } }, { dropTable: { tableName: 'store' } }],
         rollback: [],
       },
+    });
+  });
+});
+
+describe('the required fields an update adds', () => {
+  const field = (fieldName, fieldType, options = {}) => ({
+    fieldName,
+    fieldNameAsDatabaseColumn: fieldName,
+    fieldType,
+    nodejsFieldType: 'string',
+    fieldValidationRequired: true,
+    ...options,
+  });
+  const entity = { name: 'Patient', entityClass: 'Patient', entityTableName: 'patient', relationships: [] };
+  const changelogDate = '20231215172515';
+  const timestamp = changelogDateToTimestamp(changelogDate) + MIGRATION_TIMESTAMP_OFFSET;
+  const phone = field('phone', 'String');
+  const level = field('level', 'Integer', { fieldTypeNumeric: true, options: { defaultValue: '3' } });
+  const active = field('active', 'Boolean', { fieldTypeBoolean: true, defaultValue: 'true' });
+  const stay = field('stay', 'Duration', { nodejsColumnType: 'bigint', nodejsColumnTransformer: 'duration', defaultValue: 'PT2H' });
+  const since = field('since', 'Instant', { nodejsFieldType: 'Date', defaultValueComputed: 'CURRENT_TIMESTAMP' });
+  const note = field('note', 'String', { fieldValidationRequired: false });
+
+  it('adds their columns nullable, with their default value for the rows of the table', () => {
+    const { changes } = updatedEntityMigration({
+      entity,
+      changelogDate,
+      addedFields: [phone, level, active, stay, since, note],
+      removedFields: [],
+    });
+    expect(changes).toEqual([
+      {
+        addColumn: {
+          tableName: 'patient',
+          columns: [
+            { name: 'phone', type: 'String' },
+            { name: 'level', type: 'String', value: 3 },
+            { name: 'active', type: 'String', value: true },
+            { name: 'stay', type: 'bigint', value: 'PT2H', valueType: 'duration' },
+            { name: 'since', type: 'Date', valueComputed: 'CURRENT_TIMESTAMP' },
+            { name: 'note', type: 'String' },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('adds their not null constraints in a migration of its own, after the fake data and with room for one filling the rows', () => {
+    expect(updatedRequiredFieldsMigration({ entity, changelogDate, addedFields: [phone, level, note] })).toMatchObject({
+      className: `UpdatedEntityRequiredFieldsPatient${timestamp + 500}`,
+      fileName: '20231215172515-UpdatedEntityRequiredFieldsPatient',
+      changes: [{ addNotNullConstraint: { tableName: 'patient', columns: [{ name: 'phone' }, { name: 'level' }] } }],
+      rollback: [],
+    });
+    expect(updatedRequiredFieldsMigration({ entity, changelogDate, addedFields: [note] })).toBeUndefined();
+    expect(migrationOfFile('20231215172515-UpdatedEntityRequiredFieldsPatient').className).toBe(
+      `UpdatedEntityRequiredFieldsPatient${timestamp + 500}`,
+    );
+  });
+
+  it('tells the columns to fill, without a default value, and the data the update drops', () => {
+    const changelog = {
+      addedFields: ['phone', 'level', 'note'],
+      removedFields: ['old'],
+      addedRelationships: [],
+      recreatedRelationships: [],
+      removedRelationships: ['doctor', 'tags'],
+      previousEntity: {
+        fields: [{ fieldName: 'old', columnName: 'old' }],
+        relationships: [
+          { relationshipName: 'doctor', relationshipType: 'many-to-one', ownerSide: true, otherEntityName: 'doctor' },
+          {
+            relationshipName: 'tags',
+            relationshipType: 'many-to-many',
+            ownerSide: true,
+            otherEntityName: 'tag',
+            joinTable: { name: 'rel_patient__tags' },
+          },
+        ],
+      },
+    };
+    expect(updateOfRows(changelog, { ...entity, fields: [phone, level, note] }, [])).toEqual({
+      droppedColumns: ['old', 'doctorId'],
+      droppedJoinTables: ['rel_patient__tags'],
+      columnsToFill: ['phone'],
     });
   });
 });

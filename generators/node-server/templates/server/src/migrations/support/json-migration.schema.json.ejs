@@ -33,6 +33,7 @@
       "oneOf": [
         { "$ref": "#/$defs/createTable" },
         { "$ref": "#/$defs/addColumn" },
+        { "$ref": "#/$defs/addNotNullConstraint" },
         { "$ref": "#/$defs/dropColumn" },
         { "$ref": "#/$defs/addForeignKeyConstraint" },
         { "$ref": "#/$defs/dropForeignKeyConstraint" },
@@ -75,7 +76,13 @@
             "nullable": { "type": "boolean" },
             "unique": { "type": "boolean" }
           }
-        }
+        },
+        "value": {
+          "description": "Of an added column, the value the rows of the table get, as the API exchanges it.",
+          "type": ["string", "number", "boolean"]
+        },
+        "valueType": { "description": "The type of the value when the database stores another one.", "const": "duration" },
+        "valueComputed": { "description": "The same as an expression of the database.", "type": "string", "minLength": 1 }
       }
     },
     "joinColumn": {
@@ -124,6 +131,32 @@
             "tableName": { "$ref": "#/$defs/name" },
             "columns": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/column" } },
             "relationUniques": { "$ref": "#/$defs/relationUniques" }
+          }
+        }
+      }
+    },
+    "addNotNullConstraint": {
+      "description": "Makes columns of a table required, refused while a row has no value in one of them.",
+      "type": "object",
+      "required": ["addNotNullConstraint"],
+      "additionalProperties": false,
+      "properties": {
+        "addNotNullConstraint": {
+          "type": "object",
+          "required": ["tableName", "columns"],
+          "additionalProperties": false,
+          "properties": {
+            "tableName": { "$ref": "#/$defs/name" },
+            "columns": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["name"],
+                "additionalProperties": false,
+                "properties": { "name": { "$ref": "#/$defs/name" } }
+              }
+            }
           }
         }
       }
