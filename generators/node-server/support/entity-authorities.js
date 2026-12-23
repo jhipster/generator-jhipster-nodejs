@@ -4,32 +4,23 @@
  * entityAuthority (@EntityAuthority of the JDL, ROLE_ADMIN for an admin entity, like the built-in User and Authority) write
  * and read, the roles of entityReadAuthority (@EntityReadAuthority) only read. Without them, any authenticated user.
  */
+import { getEntityAuthorities } from 'generator-jhipster/generators/base-application/support';
 
-/** The roles of a comma separated authority of JHipster, none for an empty one. */
-const rolesOf = authority =>
-  String(authority ?? '')
-    .split(',')
-    .map(role => role.trim())
-    .filter(Boolean);
+/** The roles of the authorities of JHipster: each one once, without the spaces around it. */
+const rolesOf = authorities => [...new Set(authorities.map(role => role.trim()).filter(Boolean))];
 
 /** The TypeScript of the roles of a @Roles decorator, the items of its list, undefined without roles. */
 const rolesLiteral = roles => (roles.length > 0 ? roles.map(role => `'${role}'`).join(', ') : undefined);
 
 /**
- * The roles writing and reading an entity, by the rules of JHipster:
- * - the writing ones are the ones of entityAuthority, which a JHipster defaulting it gives every entity;
- * - an empty entityReadAuthority asks no role of the reads, an authenticated user only;
- * - the writing ones read too, unless they are the default of JHipster (entityAuthorityFromDefault) and the entity declares
- *   the ones reading it, which then are the only ones.
+ * The roles writing and reading an entity, the authorities JHipster gives its REST resource (getEntityAuthorities), each
+ * one once and without the spaces around it.
  * @param {{ entityAuthority?: string, entityAuthorityFromDefault?: boolean, entityReadAuthority?: string }} entity
  * @returns {{ writeRoles: string[], readRoles: string[] }}
  */
-export const entityRoles = ({ entityAuthority, entityAuthorityFromDefault, entityReadAuthority }) => {
-  const writeRoles = rolesOf(entityAuthority);
-  const readingRoles = rolesOf(entityReadAuthority);
-  const writeRolesReading = entityAuthorityFromDefault && readingRoles.length > 0 ? [] : writeRoles;
-  const readRoles = entityReadAuthority === '' ? [] : [...new Set([...writeRolesReading, ...readingRoles])];
-  return { writeRoles, readRoles };
+export const entityRoles = entity => {
+  const { authorities, readAuthorities } = getEntityAuthorities(/** @type {any} */ (entity));
+  return { writeRoles: rolesOf(authorities), readRoles: rolesOf(readAuthorities) };
 };
 
 /**
