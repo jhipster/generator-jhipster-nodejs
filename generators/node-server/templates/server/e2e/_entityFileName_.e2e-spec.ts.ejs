@@ -309,7 +309,7 @@ _%>
             .expect(201);
 
         expect(response.body).toEqual(entityMock);
-        expect(<%- primaryKey.typeString && !primaryKey.autoGenerate ? 'decodeURI(response.headers.location)' : 'response.headers.location' %>).toBe(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`);
+        expect(<%- primaryKey.typeString && !primaryKey.autoGenerate ? 'decodeURI(response.headers.location)' : 'response.headers.location' %>).toBe(`/api/<%- entityApiUrl %>/${entityMock.<%- primaryKey.name %>}`);
         expect(alertHeader(response.headers, '-alert')).toMatch(<%- enableTranslation ? `/^${nodejsClientAppName}\\.${entityAlertName}\\.created$/` : `/^A new ${entityAlertName} is created with identifier /` %>);
     });
 
