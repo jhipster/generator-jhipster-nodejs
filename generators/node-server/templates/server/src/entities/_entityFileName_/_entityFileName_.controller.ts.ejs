@@ -51,11 +51,11 @@ const ENTITY_NAME = '<%- entityAlertName %>';
  * The fields read only in the REST API, based on the JHipster reference application: the create ignores their values and
  * the updates keep the stored ones, an invalid value ignored too. The application sets them by its services.
  */
-const READ_ONLY_FIELDS = [
+const READ_ONLY_FIELDS: readonly string[] = [
   <%_ for (const field of readOnlyFields) { _%>
   '<%- field.fieldName %>',
   <%_ } _%>
-] as const;
+];
 <%_ } _%>
 
 @Controller('api/<%- entityApiUrl %>')
@@ -254,7 +254,12 @@ export class <%- entityClass %>Controller {
     const stored: unknown = JSON.parse(JSON.stringify(existing));
     const patched = plainToInstance(<%- dtoClass %>, { ...(stored as object), ...<%- entityInstance %>DTO });
     // Without the properties the DTO does not declare, like the whitelist of the ValidationPipe.
+  <%_ if (readOnlyFields.length > 0) { _%>
+    // A field read only keeps its stored value, whatever it is: the request cannot correct it.
+    const errors = (await validate(patched, { whitelist: true, forbidUnknownValues: false })).filter(({ property }) => !READ_ONLY_FIELDS.includes(property));
+  <%_ } else { _%>
     const errors = await validate(patched, { whitelist: true, forbidUnknownValues: false });
+  <%_ } _%>
     if (errors.length > 0) {
       // The errors of the fields, or a value of another type, like the ValidationPipe of a PUT.
       throw validationException(errors);

@@ -48,7 +48,7 @@ describe('<%- entityClass %> Controller', () => {
     // A field whose type the DTO validates, with a value of another type.
     const typedField = writableFields.find(field => !field.transient && field.nodejsInvalidTypeValue !== undefined);
     // A text without a max length of its own, which takes the default one.
-    const defaultMaxlengthField = fields.find(field => !field.id && field.defaultMaxlength);
+    const defaultMaxlengthField = writableFields.find(field => field.defaultMaxlength);
     // A Long or BigDecimal field with a valid value, sent as a text.
     const validEntityValues = { ...Object.fromEntries(fakeFields), ...validValues };
     const numericField = writableFields.find(field => field.jsonTypeNumberOrText && typeof validEntityValues[field.fieldName] === 'number');
@@ -351,6 +351,25 @@ _%>
         expect(patched).toMatchObject(readOnlyValues);
     });
 
+    <%_ const limitedField = readOnlyFields.find(field => field.fieldTypeNumeric && field.fieldValidationMax); _%>
+    <%_ if (limitedField) { _%>
+    it('/PATCH <%- entityApiUrl %> of a record whose <%- limitedField.fieldName %>, read only, is over its max', async () => {
+        // The application stored it, the request cannot correct it.
+        const stored = { ...entityMock, <%- limitedField.fieldName %>: <%- limitedField.fieldValidateRulesMax %> + 1 };
+        const findById = vi.spyOn(serviceMock as any, 'findById').mockReturnValue(stored);
+        try {
+            const { body } = await request(app.getHttpServer())
+                .patch(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
+                .set('Content-Type', 'application/merge-patch+json')
+                .send({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %> })
+                .expect(200);
+            expect(body.<%- limitedField.fieldName %>).toBe(stored.<%- limitedField.fieldName %>);
+        } finally {
+            findById.mockRestore();
+        }
+    });
+
+    <%_ } _%>
   <%_ } _%>
 <%_ } _%>
     it('/POST create <%- entityApiUrl %> ignores the properties its DTO does not declare', async () => {

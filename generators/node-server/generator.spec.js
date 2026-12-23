@@ -2206,12 +2206,22 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
           { fieldName: 'title', fieldType: 'String', fieldValidateRules: ['required'] },
           { fieldName: 'stampedAt', fieldType: 'Instant', options: { readonly: true } },
           { fieldName: 'photo', fieldType: 'byte[]', fieldTypeBlobContent: 'image', options: { readonly: true } },
+          {
+            fieldName: 'level',
+            fieldType: 'Integer',
+            fieldValidateRules: ['max'],
+            fieldValidateRulesMax: '10',
+            options: { readonly: true },
+          },
         ]);
       });
 
       it('should leave them out of the bodies its routes read, the content type of a blob with its blob', () => {
         const controller = 'server/src/entities/stamped/stamped.controller.ts';
-        result.assertFileContent(controller, /const READ_ONLY_FIELDS = \[\s*'stampedAt',\s*'photo',\s*'photoContentType',?\s*\] as const;/);
+        result.assertFileContent(
+          controller,
+          /const READ_ONLY_FIELDS: readonly string\[\] = \[\s*'stampedAt',\s*'photo',\s*'photoContentType',\s*'level',?\s*\];/,
+        );
         result.assertFileContent(controller, /async post\(@JsonBody\(\{ readOnly: READ_ONLY_FIELDS \}\)/);
         result.assertFileContent(controller, /async patchId\([^)]*\) id: number,\s*@JsonBody\(\{ readOnly: READ_ONLY_FIELDS \}\)/);
         result.assertNoFileContent(controller, '@JsonBody()');
@@ -2224,6 +2234,11 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         result.assertFileContent(controller, 'stampedAt: existing.stampedAt,');
         result.assertFileContent(controller, 'photoContentType: existing.photoContentType,');
         result.assertNoFileContent(controller, 'stampedAt: stampedDTO.stampedAt ?? null');
+      });
+
+      it('should not validate their stored values in a PATCH, which cannot correct them', () => {
+        result.assertFileContent('server/src/entities/stamped/stamped.controller.ts', '!READ_ONLY_FIELDS.includes(property)');
+        result.assertFileContent('server/e2e/stamped.e2e-spec.ts', 'of a record whose level, read only, is over its max');
       });
 
       it('should document them as read only, and test them without sending them in the other tests', () => {
