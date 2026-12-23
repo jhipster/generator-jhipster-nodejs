@@ -80,6 +80,19 @@ export const mutateRequiredReference = {
  */
 export const mutateTestSamples = ({ databaseTypeSql }) => ({
   __override__: false,
+  // The TypeScript storing a record of the entity in the end-to-end tests, and removing the one of an id: by its REST API,
+  // or in the database for a read-only entity, whose REST API does not write (e2e/read-only-records.ts).
+  nodejsTestRecord: entity => ({
+    store: values =>
+      entity.readOnly
+        ? `storeReadOnly(app, ${entity.persistClass}, '/api/${entity.entityApiUrl}', ${values})`
+        : `request(app.getHttpServer()).post('/api/${entity.entityApiUrl}').send(${values}).expect(201)`,
+    remove: id =>
+      entity.readOnly
+        ? `removeReadOnly(app, ${entity.persistClass}, { ${entity.primaryKey.name}: ${id} })`
+        : // A text id the client gives can have a character the path reserves.
+          `request(app.getHttpServer()).delete(\`/api/${entity.entityApiUrl}/\${${entity.primaryKey.typeString && !entity.primaryKey.autoGenerate ? `encodeURIComponent(${id})` : id}}\`).expect(204)`,
+  }),
   // The test samples of the entity: the values of a new record, the references of its required relationships (the stored
   // sample, a new one for a one-to-one relationship, whose join column is unique, a new user for the built-in User), and
   // the samples of the other entities they import.

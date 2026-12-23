@@ -1210,7 +1210,7 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertFile(['server/src/common/database/criteria.ts', 'server/src/common/database/criteria.spec.ts']);
     });
 
-    it('should declare the properties of the criteria on the entity by their kind, a relationship to one by the id of the related record', () => {
+    it('should declare the properties of the criteria on the entity by their kind, a relationship by the id of the related record', () => {
       const entity = 'server/src/entities/region/region.entity.ts';
       result.assertFileContent(entity, "import { Filterable } from '../../common/database/criteria.ts';");
       result.assertFileContent(entity, /@Filterable\(\{ kind: 'range', type: 'number' \}\)\n\s+id\?: number;/);
@@ -1221,11 +1221,19 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       // A UUID, which the lists of JHipster do not sort by.
       result.assertFileContent(entity, /@Filterable\(\{ kind: 'equality', type: 'uuid' \}\)\n\s+@NotSortable\(\)\n\s+code\?: string;/);
       result.assertFileContent(entity, /@Filterable\(\{ kind: 'range', type: 'number' \}\)\n\s+country\?: Relation<Country>;/);
-      // Like JHipster Spring Boot, no filter of a binary blob nor of its content type; the relationships to many records are left out.
+      // Like JHipster Spring Boot, no filter of a binary blob nor of its content type.
       result.assertNoFileContent(entity, /@Filterable\([^)]*\)\n\s+flag\?/);
       result.assertFileContent(entity, /@Column\(\{ name: 'flag_content_type', nullable: true \}\)\n\s+flagContentType\?: string;/);
       result.assertNoFileContent(entity, /@Filterable\([^)]*\)\n\s+flagContentType\?/);
-      result.assertNoFileContent(entity, /@Filterable\([^)]*\)\n\s+neighbours\?/);
+      // A relationship to many records by the name of one of them, from both sides.
+      result.assertFileContent(entity, /@Filterable\(\{ kind: 'range', type: 'number', name: 'neighbourId' \}\)\n\s+neighbours\?/);
+      result.assertFileContent(entity, '@ManyToMany(() => Country, other => other.regionAsNeighbours)');
+      result.assertFileContent('server/src/entities/country/country.entity.ts', '@ManyToMany(() => Region, other => other.neighbours)');
+    });
+
+    it('should normalize a UUID in the requests', () => {
+      result.assertFileContent('server/src/entities/region/dto/region.dto.ts', /@Transform\(lowerCaseUuid\)\n\s+@IsUUID\(\)/);
+      result.assertFile(['server/src/common/uuid.ts', 'server/src/common/uuid.spec.ts']);
     });
 
     it('should filter the list by the criteria, without the count route no generated client calls', () => {
@@ -1244,6 +1252,54 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertNoFileContent('server/src/entities/city/city.controller.ts', 'criteriaWhere');
       result.assertNoFileContent('server/src/entities/city/city.entity.ts', 'Filterable');
       result.assertNoFileContent('server/src/entities/city/city.controller.ts', "@Get('/count')");
+    });
+  });
+
+  describe('with a read-only entity', () => {
+    const country = {
+      name: 'Country',
+      changelogDate: '20240101000000',
+      readOnly: true,
+      fields: [{ fieldName: 'name', fieldType: 'String', fieldValidateRules: ['required'] }],
+    };
+    const region = {
+      name: 'Region',
+      changelogDate: '20240101000001',
+      fields: [{ fieldName: 'name', fieldType: 'String' }],
+      relationships: [
+        { relationshipName: 'country', otherEntityName: 'country', relationshipType: 'many-to-one', relationshipValidateRules: 'required' },
+      ],
+    };
+
+    beforeAll(async function () {
+      await helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true }, [country, region])
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint();
+    });
+
+    it('should write no endpoint nor service method that writes', () => {
+      const controller = 'server/src/entities/country/country.controller.ts';
+      result.assertFileContent(controller, "@Get('/')");
+      result.assertFileContent(controller, "@Get('/:id')");
+      result.assertNoFileContent(controller, /PostMethod|@Put|@Patch|@Delete|JsonBody|ENTITY_NAME/);
+      const service = 'server/src/entities/country/country.service.ts';
+      result.assertFileContent(service, 'async findAndCount(');
+      result.assertNoFileContent(service, /async (save|update|deleteById)\(/);
+    });
+
+    it('should test that its methods that write are not supported, with its records stored in the database', () => {
+      result.assertFileContent('server/e2e/country.e2e-spec.ts', '/POST, /PUT, /PATCH and /DELETE countries are methods not supported');
+      result.assertFile('server/e2e/read-only-records.ts');
+      result.assertNoFileContent('server/e2e/country.database.e2e-spec.ts', '.post(');
+      result.assertFileContent('server/e2e/region.database.e2e-spec.ts', "storeReadOnly(app, Country, '/api/countries',");
+    });
+
+    it('should keep the ones of the other entities', () => {
+      result.assertFileContent('server/src/entities/region/region.controller.ts', "@PostMethod('/')");
+      result.assertFileContent('server/src/entities/region/region.service.ts', 'async save(');
     });
   });
 

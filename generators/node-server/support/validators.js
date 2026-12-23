@@ -67,6 +67,15 @@ export const fieldTypeValidators = (field, application = {}) => {
   return integerDigits === undefined ? validators : [...validators, `@IntegerDigits(${integerDigits})`];
 };
 
+/**
+ * The function of the @Transform of a field (src/common/dto/dto-support.ts), applied to its value before the validation: a
+ * Long or a BigDecimal given as a text is the number, and a UUID is in lower case, the same value whatever its case.
+ */
+export const fieldValueTransform = ({ fieldType, jsonTypeNumberOrText }) => {
+  if (jsonTypeNumberOrText) return 'numberFromString';
+  return fieldType === 'UUID' ? 'lowerCaseUuid' : undefined;
+};
+
 /** A value of another type than each validated field type, which its validators refuse: for the tests of the 400. */
 const invalidTypeValues = {
   Integer: 'abc',

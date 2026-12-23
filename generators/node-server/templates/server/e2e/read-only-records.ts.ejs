@@ -1,0 +1,27 @@
+import { INestApplication } from '@nestjs/common';
+import request from '<%- authenticationTypeSession ? './csrf-request.ts' : 'supertest' %>';
+import { DataSource, DeepPartial, EntityTarget, ObjectLiteral } from 'typeorm';
+
+/** A record of a read-only entity stored in the database, which its REST API does not create: the response reading it. */
+export const storeReadOnly = async <T extends ObjectLiteral>(
+  app: INestApplication,
+  entity: EntityTarget<T>,
+  apiUrl: string,
+  values: Record<string, any>,
+): Promise<{ body: any }> => {
+  const repository = app.get(DataSource).getRepository(entity);
+  const record = await repository.save(repository.create(values as DeepPartial<T>));
+  return request(app.getHttpServer())
+    .get(`${apiUrl}/${encodeURIComponent(String(repository.getId(record)))}`)
+    .expect(200);
+};
+
+/** Removes a record of a read-only entity from the database, with the rows of its join tables. */
+export const removeReadOnly = async <T extends ObjectLiteral>(
+  app: INestApplication,
+  entity: EntityTarget<T>,
+  values: Record<string, any>,
+): Promise<void> => {
+  const repository = app.get(DataSource).getRepository(entity);
+  await repository.remove(repository.create(values as DeepPartial<T>));
+};

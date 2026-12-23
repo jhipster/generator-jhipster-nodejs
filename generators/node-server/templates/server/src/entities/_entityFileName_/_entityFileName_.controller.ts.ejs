@@ -1,4 +1,7 @@
 <%_ const pkType = primaryKey.tsType;
+    // Like a read-only resource of the JHipster reference application, no method that writes (405).
+    const writable = !readOnly;
+    const updatable = writable && updatableEntity;
     const idPipe = (pkType === 'number' && 'ParseLongPipe') || (primaryKey.typeUUID && 'ParseUuidPipe');
     const idParam = `@Param('id'${idPipe ? `, ${idPipe}` : ''}) id: ${pkType}`;
     // The eagerload flag of the lists, based on the JHipster reference application.
@@ -6,12 +9,12 @@
     // The filter of the list of the records without a relationship to one record, for the form of the other entity.
     const oneToOneFilter = nodejsMappedByRelationships.some(relationship => relationship.relationshipOneToOne);
 _%>
-import { Controller, Delete, Get, HttpCode, NotFoundException, Param,<%- updatableEntity ? ' Patch,' : '' %> Post as PostMethod,<%- eagerLoadFlag || oneToOneFilter ? ' Query,' : '' %><%- updatableEntity ? ' Put' : '' %> } from '@nestjs/common';
+import { Controller,<%- writable ? ' Delete,' : '' %> Get,<%- writable ? ' HttpCode,' : '' %> NotFoundException, Param,<%- updatable ? ' Patch,' : '' %><%- writable ? ' Post as PostMethod,' : '' %><%- eagerLoadFlag || oneToOneFilter ? ' Query,' : '' %><%- updatable ? ' Put' : '' %> } from '@nestjs/common';
 import { 
 <%_ if (authenticationTypeJwt) { _%> ApiBearerAuth, 
 <%_ } else { _%> ApiSecurity, 
-<%_ } _%> ApiTags, ApiResponse, ApiOperation } from '@nestjs/swagger';
-<%_ if (updatableEntity) { _%>
+<%_ } _%> ApiTags, ApiResponse<%- writable ? ', ApiOperation' : '' %> } from '@nestjs/swagger';
+<%_ if (updatable) { _%>
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 <%_ } _%>
@@ -32,16 +35,23 @@ import { Roles } from '../../auth/index.ts';
 <%_ if (parameterImports.length > 0) { _%>
 import { <%- parameterImports.join(', ') %> } from '../../common/parse-id.pipe.ts';
 <%_ } _%>
+<%_ if (updatable && primaryKey.typeUUID) { _%>
+import { uuidOf } from '../../common/uuid.ts';
+<%_ } _%>
 <%_ if (nodejsCriteria) { _%>
 import { FindOptionsWhere } from 'typeorm';
 import { Criteria } from '../../common/database/criteria.ts';
 <%_ } _%>
 
+<%_ if (writable) { _%>
 import { JsonBody } from '../../common/errors/json-body.interceptor.ts';
-import { BadRequestAlertException<%- updatableEntity ? ', NotFoundAlertException, validationException' : '' %> } from '../../common/errors/problem.exception.ts';
+import { BadRequestAlertException<%- updatable ? ', NotFoundAlertException, validationException' : '' %> } from '../../common/errors/problem.exception.ts';
 import { AlertHeaders } from '../../common/interceptors/response-headers.interceptor.ts';
+<%_ } _%>
 
+<%_ if (writable || pagination !== 'no') { _%>
 const ENTITY_NAME = '<%- entityAlertName %>';
+<%_ } _%>
 
 @Controller('api/<%- entityApiUrl %>')
 <%_ if (authenticationType === 'jwt') { _%>
@@ -132,12 +142,13 @@ export class <%- entityClass %>Controller {
     }
     return <%- entityInstance %>DTO;
   }
+<%_ if (writable) { _%>
 
   @PostMethod('/')
   @AlertHeaders({ action: 'created', entityName: ENTITY_NAME, param: '<%- primaryKey.name %>', location: id => `/api/<%- entityApiUrl %>/${id}` })
-<%_ if (nodejsWriteRoles) { _%>
+  <%_ if (nodejsWriteRoles) { _%>
   @Roles([<%- nodejsWriteRoles %>])
-<%_ } _%>
+  <%_ } _%>
   @ApiOperation({ summary: 'Create <%- entityInstance %>' })
   @ApiResponse({
     status: 201,
@@ -147,12 +158,12 @@ export class <%- entityClass %>Controller {
   @ApiResponse({ status: 400, description: 'The record already has an id.' })
   @ApiResponse({ status: 403, description: 'Forbidden.' })
   async post(@JsonBody() <%- entityInstance %>DTO: <%- dtoClass %>): Promise<<%- dtoClass %>>  {
-<%_ if (primaryKey.autoGenerate) { _%>
+  <%_ if (primaryKey.autoGenerate) { _%>
     if (<%- entityInstance %>DTO.<%- primaryKey.name %> !== undefined && <%- entityInstance %>DTO.<%- primaryKey.name %> !== null) {
       // Based on the JHipster reference application, a new record cannot have an id: it would update an existing one.
       throw new BadRequestAlertException('A new <%- entityInstance %> cannot already have an ID', ENTITY_NAME, 'idexists');
     }
-<%_ } else { _%>
+  <%_ } else { _%>
     if (<%- entityInstance %>DTO.<%- primaryKey.name %> === undefined || <%- entityInstance %>DTO.<%- primaryKey.name %> === null) {
       throw new BadRequestAlertException('Invalid id', ENTITY_NAME, 'idnull');
     }
@@ -167,24 +178,24 @@ export class <%- entityClass %>Controller {
     if (await this.<%- entityInstance %>Service.findById(<%- entityInstance %>DTO.<%- primaryKey.name %>)) {
       throw new BadRequestAlertException('A new <%- entityInstance %> cannot already have an ID', ENTITY_NAME, 'idexists');
     }
-<%_ } _%>
-<%_ const derivedIdRelationship = primaryKey.derived ? relationships.find(relationship => relationship.id) : undefined; _%>
-<%_ if (derivedIdRelationship) { _%>
+  <%_ } _%>
+  <%_ const derivedIdRelationship = primaryKey.derived ? relationships.find(relationship => relationship.id) : undefined; _%>
+  <%_ if (derivedIdRelationship) { _%>
     // Based on the JHipster reference application, the record its id comes from is required.
     if (<%- entityInstance %>DTO.<%- derivedIdRelationship.propertyName %> === undefined || <%- entityInstance %>DTO.<%- derivedIdRelationship.propertyName %> === null) {
       throw new BadRequestAlertException('Invalid association value provided', ENTITY_NAME, 'null');
     }
-<%_ } _%>
+  <%_ } _%>
     return await this.<%- entityInstance %>Service.save(<%- entityInstance %>DTO);
   }
 
-<%_ if (updatableEntity) { _%>
+  <%_ if (updatable) { _%>
   // Based on the JHipster reference application, an entity with something to update: one without has no PUT nor PATCH (405).
   @Put('/:id')
   @AlertHeaders({ action: 'updated', entityName: ENTITY_NAME, param: '<%- primaryKey.name %>' })
-  <%_ if (nodejsWriteRoles) { _%>
+    <%_ if (nodejsWriteRoles) { _%>
   @Roles([<%- nodejsWriteRoles %>])
-  <%_ } _%>
+    <%_ } _%>
   @ApiOperation({ summary: 'Update <%- entityInstance %> with id' })
   @ApiResponse({
     status: 200,
@@ -195,30 +206,30 @@ export class <%- entityClass %>Controller {
   @ApiResponse({ status: 404, description: 'The record does not exist.' })
   async putId(<%- idParam %>, @JsonBody() <%- entityInstance %>DTO: <%- dtoClass %>): Promise<<%- dtoClass %>>  {
     await this.validateIdForUpdate(id, <%- entityInstance %>DTO);
-  <%_ // The fields and the stored relationships, the properties of the entity the JHipster reference application
-      // deserializes from the body.
-      const replacedProperties = [
-        ...fields.filter(field => !field.id && !field.transient).map(field => [field.fieldName, 'null']),
-        ...persistableRelationships.map(relationship => [relationship.propertyName, relationship.collection ? '[]' : 'null']),
-      ];
-  _%>
-  <%_ if (replacedProperties.length > 0) { _%>
+    <%_ // The fields and the stored relationships, the properties of the entity the JHipster reference application
+        // deserializes from the body.
+        const replacedProperties = [
+          ...fields.filter(field => !field.id && !field.transient).map(field => [field.fieldName, 'null']),
+          ...persistableRelationships.map(relationship => [relationship.propertyName, relationship.collection ? '[]' : 'null']),
+        ];
+    _%>
+    <%_ if (replacedProperties.length > 0) { _%>
     // Based on the JHipster reference application, a PUT replaces the record: a field or a relationship the body does not
     // give is cleared.
     Object.assign(<%- entityInstance %>DTO, {
-    <%_ for (const [property, cleared] of replacedProperties) { _%>
+      <%_ for (const [property, cleared] of replacedProperties) { _%>
       <%- property %>: <%- entityInstance %>DTO.<%- property %> ?? <%- cleared %>,
-    <%_ } _%>
+      <%_ } _%>
     });
-  <%_ } _%>
+    <%_ } _%>
     return await this.<%- entityInstance %>Service.update(<%- entityInstance %>DTO);
   }
 
   @Patch('/:id')
   @AlertHeaders({ action: 'updated', entityName: ENTITY_NAME, param: '<%- primaryKey.name %>' })
-  <%_ if (nodejsWriteRoles) { _%>
+    <%_ if (nodejsWriteRoles) { _%>
   @Roles([<%- nodejsWriteRoles %>])
-  <%_ } _%>
+    <%_ } _%>
   @ApiOperation({ summary: 'Partially update <%- entityInstance %> with id, the absent fields are kept and the null ones cleared' })
   @ApiResponse({
     status: 200,
@@ -243,14 +254,14 @@ export class <%- entityClass %>Controller {
     }
     return await this.<%- entityInstance %>Service.update(patched);
   }
-<%_ } _%>
+  <%_ } _%>
 
   @Delete('/:id')
   @HttpCode(204)
   @AlertHeaders({ action: 'deleted', entityName: ENTITY_NAME, param: 'id' })
-<%_ if (nodejsWriteRoles) { _%>
+  <%_ if (nodejsWriteRoles) { _%>
   @Roles([<%- nodejsWriteRoles %>])
-<%_ } _%>
+  <%_ } _%>
   @ApiOperation({ summary: 'Delete <%- entityInstance %>' })
   @ApiResponse({
     status: 204,
@@ -259,7 +270,7 @@ export class <%- entityClass %>Controller {
   async deleteById(<%- idParam %>): Promise<void>  {
     return await this.<%- entityInstance %>Service.deleteById(id);
   }
-<%_ if (updatableEntity) { _%>
+  <%_ if (updatable) { _%>
 
   /**
    * Checks the id of an update based on the JHipster reference application: the body must have the id of the path,
@@ -270,7 +281,12 @@ export class <%- entityClass %>Controller {
     if (<%- entityInstance %>DTO?.<%- primaryKey.name %> === undefined || <%- entityInstance %>DTO.<%- primaryKey.name %> === null) {
       throw new BadRequestAlertException('Invalid id', ENTITY_NAME, 'idnull');
     }
+    <%_ if (primaryKey.typeUUID) { _%>
+    // The id of the path is in lower case.
+    if (uuidOf(<%- entityInstance %>DTO.<%- primaryKey.name %>) !== id) {
+    <%_ } else { _%>
     if (String(<%- entityInstance %>DTO.<%- primaryKey.name %>) !== String(id)) {
+    <%_ } _%>
       throw new BadRequestAlertException('Invalid ID', ENTITY_NAME, 'idinvalid');
     }
     const existing = await this.<%- entityInstance %>Service.findById(id);
@@ -279,5 +295,6 @@ export class <%- entityClass %>Controller {
     }
     return existing;
   }
+  <%_ } _%>
 <%_ } _%>
 }

@@ -1,5 +1,10 @@
 import { INestApplication } from '@nestjs/common';
+<%_ if (readOnly) { _%>
+import { <%- persistClass %> } from '../../src/<%- nodejsEntityPath %>';
+import { storeReadOnly } from '../read-only-records.ts';
+<%_ } else { _%>
 import request from '<%- authenticationTypeSession ? '../csrf-request.ts' : 'supertest' %>';
+<%_ } _%>
 <%_ if (nodejsTestSample.user) { _%>
 import { DataSource } from 'typeorm';
 import { <%- user.persistClass %> } from '../../src/users/user.entity.ts';
@@ -48,10 +53,10 @@ let samples = 0;
 const newSample = (): Record<string, any> => ({ ...sampleWithNewData, ...uniqueSamples[samples++] });
 
 <%_ } _%>
-/** A new <%- entityClass %> of the sample, stored through the REST API with its required relationships. */
+/** A new <%- entityClass %> of the sample, stored <%- readOnly ? 'in the database' : 'through the REST API' %> with its required relationships. */
 export const storeSample = async (app: INestApplication): Promise<Record<string, any>> => {
   const values = { ...<%- nodejsTestSample.uniqueSamples ? 'newSample()' : 'sampleWithNewData' %>, ...(await requiredReferences(app)) };
-  return (await request(app.getHttpServer()).post('/api/<%- entityApiUrl %>').send(values).expect(201)).body;
+  return (await <%- nodejsTestRecord.store('values') %>).body;
 };
 
 const stored = new WeakMap<INestApplication, Promise<Record<string, any>>>();

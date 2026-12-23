@@ -1,12 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Allow<%- relationships.some(relationship => relationship.nodejsRequired && relationship.collection) ? ', ArrayNotEmpty' : '' %><%- (anyPropertyHasValidation || fields.some(field => field.fieldIsEnum || field.nodejsTypeValidators.length > 0)) ? ', IsNotEmpty, IsOptional, IsEnum, MinLength, MaxLength, Length, Min, Max, Matches, IsInt, IsNumber, IsBoolean, IsUUID, IsISO8601, IsBase64' : '' %> } from 'class-validator';
-<%_ const anyFieldNumeric = fields.some(field => (!field.id || !primaryKey.autoGenerate) && field.jsonTypeNumberOrText); _%>
-<%_ if (databaseTypeMongodb || anyFieldNumeric) { _%>
+<%_ const valueTransforms = [...new Set(fields.filter(field => !field.id || !primaryKey.autoGenerate).map(field => field.nodejsValueTransform).filter(Boolean))]; _%>
+<%_ if (databaseTypeMongodb || valueTransforms.length > 0) { _%>
 import { Transform } from 'class-transformer';
 <%_ } _%>
 <%_ const anyBinarySize = fields.some(field => field.fieldTypeBinary && field.fieldTypeBlobContent !== 'text' && field.fieldValidate === true && field.fieldValidateRules.some(rule => ['minbytes', 'maxbytes'].includes(rule))); _%>
 <%_ const anyIntegerDigits = fields.some(field => field.nodejsIntegerDigits !== undefined); _%>
-<%_ const baseImports = [anyBinarySize && 'ByteLength', anyIntegerDigits && 'IntegerDigits', primaryKey.autoGenerate && 'IsId', relationships.length > 0 && 'IsRelated', anyFieldNumeric && 'numberFromString', relationships.length > 0 && 'type RelatedDTO'].filter(Boolean); _%>
+<%_ const baseImports = [anyBinarySize && 'ByteLength', anyIntegerDigits && 'IntegerDigits', primaryKey.autoGenerate && 'IsId', relationships.length > 0 && 'IsRelated', ...valueTransforms, relationships.length > 0 && 'type RelatedDTO'].filter(Boolean); _%>
 <%_ if (baseImports.length > 0) { _%>
 import { <%- baseImports.join(', ') %> } from '../../../common/dto/dto-support.ts';
 <%_ } _%>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { And, EntityMetadata, Equal, ILike, In, IsNull, LessThan, LessThanOrEqual, MoreThan, MoreThanOrEqual, Not } from 'typeorm';
+import { And, EntityMetadata, Equal, FindOperator, ILike, In, IsNull, LessThan, LessThanOrEqual, MoreThan, MoreThanOrEqual, Not } from 'typeorm';
 
 import { ProblemException } from '../errors/problem.exception.ts';
 import { criteriaOf, criteriaWhere, CriteriaProperty, Filterable } from './criteria.ts';
@@ -40,6 +40,11 @@ describe('criteriaWhere', () => {
     expect(criteriaWhere({ 'id.notIn': '1,2' }, criteria)).toEqual({ id: Not(In([1, 2])) });
   });
 
+  it('filters a relationship to many records by the id of the entity, meeting its other conditions', () => {
+    const tagged = { ...criteria, tagId: { ...criteria.id, related: (operator: FindOperator<unknown>) => Not(operator) } };
+    expect(criteriaWhere({ 'id.greaterThan': '1', 'tagId.equals': '2' }, tagged)).toEqual({ id: And(MoreThan(1), Not(Equal(2))) });
+  });
+
   it('meets every condition of a property', () => {
     expect(criteriaWhere({ 'id.greaterThan': '1', 'id.lessThan': '5' }, criteria)).toEqual({ id: And(MoreThan(1), LessThan(5)) });
   });
@@ -56,6 +61,12 @@ describe('criteriaWhere', () => {
     expect(criteriaWhere({ 'createdAt.greaterThan': '2020-01-01T00:00:00Z' }, criteria)).toEqual({
       createdAt: MoreThan(new Date('2020-01-01T00:00:00Z')),
     });
+  });
+
+  it('compares a UUID in lower case, like it is stored', () => {
+    const uuid = '6f0e3c1a-9b7d-4e52-8a41-0c2d5b7e9f13';
+    expect(criteriaWhere({ 'token.equals': uuid.toUpperCase() }, typed)).toEqual({ token: Equal(uuid) });
+    expect(criteriaWhere({ 'token.in': `${uuid.toUpperCase()},${uuid}` }, typed)).toEqual({ token: In([uuid, uuid]) });
   });
 
   it('refuses a value of another type with the validation error of the JHipster reference application', () => {
@@ -102,12 +113,19 @@ describe('criteriaOf', () => {
 
     @Filterable({ kind: 'range', type: 'number' })
     country?: unknown;
+
+    @Filterable({ kind: 'equality', type: 'uuid', name: 'tagId' })
+    tags?: unknown[];
   }
   // The TypeORM metadata of the entity, its relationship to the country.
   const metadata = {
     name: 'Sample',
     target: Sample,
-    relations: [{ propertyName: 'country', inverseEntityMetadata: { primaryColumns: [{ propertyName: 'id' }] } }],
+    primaryColumns: [{ propertyName: 'id' }],
+    relations: [
+      { propertyName: 'country', inverseEntityMetadata: { primaryColumns: [{ propertyName: 'id' }] } },
+      { propertyName: 'tags', isManyToMany: true, inverseEntityMetadata: { primaryColumns: [{ propertyName: 'key' }] } },
+    ],
   } as unknown as EntityMetadata;
 
   it('reads the @Filterable properties, a relationship by the id of the related record', () => {
@@ -115,6 +133,7 @@ describe('criteriaOf', () => {
       id: { property: 'id', kind: 'range', type: 'number' },
       name: { property: 'name', kind: 'string', type: 'string' },
       countryId: { property: 'country.id', kind: 'range', type: 'number' },
+      tagId: { property: 'id', kind: 'equality', type: 'uuid', related: expect.any(Function) },
     });
   });
 
@@ -122,7 +141,9 @@ describe('criteriaOf', () => {
     expect(() => criteriaWhere({ 'id.equals': 'a' }, criteriaOf(metadata))).toThrow(
       expect.objectContaining({
         problem: expect.objectContaining({
-          fieldErrors: [{ objectName: 'sampleCriteria', field: 'id.equals', message: 'Failed to convert the value of id.equals', code: 'typeMismatch' }],
+          fieldErrors: [
+            { objectName: 'sampleCriteria', field: 'id.equals', message: 'Failed to convert the value of id.equals', code: 'typeMismatch' },
+          ],
         }),
       }),
     );
