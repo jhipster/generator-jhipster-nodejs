@@ -47,7 +47,7 @@
     "lint-fix": "npm run ejslint && npm run lint -- --fix",
     "prettier-check": "prettier --check \"{,**/}*.{md,json,yml,html,cjs,mjs,js,cts,mts,ts,tsx,css,scss,vue,java}\"",
     "prettier-format": "prettier --write \"{,**/}*.{md,json,yml,html,cjs,mjs,js,cts,mts,ts,tsx,css,scss,vue,java}\"",
-    "sonar:scanner": "sonar-scanner",
+    "sonar:scanner": "sonar-scanner-npm",
     "pretest": "npm run prettier-check && npm run lint",
     "test": "exnode --forbid-only",
     "update-snapshot": "exnode --update-snapshot"
