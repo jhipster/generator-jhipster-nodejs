@@ -4,7 +4,7 @@
  * entityAuthority (@EntityAuthority of the JDL, ROLE_ADMIN for an admin entity, like the built-in User and Authority) write
  * and read, the roles of entityReadAuthority (@EntityReadAuthority) only read. Without them, any authenticated user.
  */
-import { getEntityAuthorities } from 'generator-jhipster/generators/base-application/support';
+import { getEntityAuthorities, getReadersWithoutRelatedEntity } from 'generator-jhipster/generators/base-application/support';
 
 /** The roles of the authorities of JHipster: each one once, without the spaces around it. */
 const rolesOf = authorities => [...new Set(authorities.map(role => role.trim()).filter(Boolean))];
@@ -30,24 +30,12 @@ export const entityRoles = entity => {
   };
 };
 
-/** The role of a request without user, which an entity open to the authenticated users only does not answer. */
-const ANONYMOUS_ROLE = 'ROLE_ANONYMOUS';
-
-/**
- * Who reads an entity but cannot read an entity related to it, to tell it: the roles, or any authenticated user when the
- * entity asks for none. Undefined when every reader reads both. The default role of JHipster is the one of every user: a
- * related entity declaring none is closed to the anonymous ones only.
- */
-export const readersWithoutRelatedEntity = (entity, otherEntity) => {
-  const readRoles = rolesOf(getEntityAuthorities(entity).readAuthorities);
-  const otherReadRoles = rolesOf(getEntityAuthorities(otherEntity).readAuthorities);
-  const withoutRole = readRoles.filter(role => !otherReadRoles.includes(role));
-  if (otherReadRoles.length === 0 || (otherEntity.entityAuthorityFromDefault && !otherEntity.entityReadAuthority)) {
-    return withoutRole.find(role => role === ANONYMOUS_ROLE);
-  }
-  if (readRoles.length === 0) return 'any authenticated user';
-  return withoutRole.length > 0 ? withoutRole.join(', ') : undefined;
-};
+/** The authorities of an entity without the spaces around each role, which JHipster compares as they are written. */
+const trimmedAuthorities = ({ entityAuthority, entityReadAuthority, entityAuthorityFromDefault }) => ({
+  entityAuthority: entityAuthority && rolesOf(entityAuthority.split(',')).join(','),
+  entityReadAuthority: entityReadAuthority && rolesOf(entityReadAuthority.split(',')).join(','),
+  entityAuthorityFromDefault,
+});
 
 /**
  * The mutations of a relationship, by the readers of its entity: the properties of the related record it shows, its id and
@@ -58,7 +46,7 @@ export const readersWithoutRelatedEntity = (entity, otherEntity) => {
 export const relatedEntityReaders = (entity, { otherEntity, otherEntityField }) => {
   const nodejsShownProperties = [...new Set([otherEntity.primaryKey?.name, otherEntityField].filter(Boolean))];
   if (otherEntity.builtInUser || otherEntity.builtInAuthority || otherEntity.embedded) return { nodejsShownProperties };
-  const readers = readersWithoutRelatedEntity(entity, otherEntity);
+  const readers = getReadersWithoutRelatedEntity(trimmedAuthorities(entity), trimmedAuthorities(otherEntity));
   return {
     nodejsShownProperties,
     nodejsReadersWithoutRelated: readers,
