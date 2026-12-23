@@ -11,11 +11,18 @@
     const literal = value => JSON.stringify(value);
     // The references of the required relationships from the test samples (e2e/samples), by entity instance name.
     const { spreads } = nodejsRequiredSamples;
+    // The audit fields a response never gives, but the ones that are names of the entity or of its related records too.
+    const givenNames = [
+      ...relationships.map(relationship => relationship.propertyName),
+      ...[locals, ...storedRelationships.map(relationship => relationship.otherEntity).filter(otherEntity => !otherEntity.builtInUser)]
+        .flatMap(({ fields }) => fields.map(field => field.fieldName)),
+    ];
+    const auditNames = ['createdBy', 'createdDate', 'lastModifiedBy', 'lastModifiedDate'].filter(name => !givenNames.includes(name));
 _%>
 <%_ // The id of a record in the path of a request: a text id the client gives can have a character the path reserves, like ?.
     const pathId = (id, key = primaryKey) => key.typeString && !key.autoGenerate ? `encodeURIComponent(${id})` : id;
 _%>
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from '<%- authenticationTypeSession ? './csrf-request.ts' : 'supertest' %>';
@@ -97,10 +104,16 @@ _%>
   it('should store every field and read it back, then <%- updatableEntity ? 'update and ' : '' %>delete it', async () => {
     const server = app.getHttpServer();
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
+    // Not left to the next tests, which store the same values.
+    onTestFailed(async () => {
+      await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`);
+    });
     const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(200);
     expect(read).toMatchObject(expected(createdValues));
+<%_ if (auditNames.length > 0) { _%>
     // Based on the JHipster reference application, the entity is not audited: no audit field, of a related record neither.
-    expect(JSON.stringify(read)).not.toMatch(/"(createdBy|createdDate|lastModifiedBy|lastModifiedDate)"/);
+    expect(JSON.stringify(read)).not.toMatch(/"(<%- auditNames.join('|') %>)":/);
+<%_ } _%>
 <%_ if (updatableEntity) { _%>
 
     await request(server)
@@ -114,6 +127,16 @@ _%>
     await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
     await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(404);
   });
+<%_ if (primaryKey.autoGenerate) { _%>
+
+  it('should create a record with a null <%- primaryKey.name %>, the one the clients send', async () => {
+    const server = app.getHttpServer();
+    const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send({ ...createdValues<%- spreads[entityInstance] ?? '' %>, <%- primaryKey.name %>: null }).expect(201);
+    expect(stored.<%- primaryKey.name %>).toBeTruthy();
+
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
+  });
+<%_ } _%>
 <%_ const optionalField = fields.find(field => !field.id && !field.transient && !field.fieldValidationRequired && field.fieldName in created.values); _%>
 <%_ if (optionalField) { _%>
 

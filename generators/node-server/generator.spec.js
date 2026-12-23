@@ -1247,6 +1247,41 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     });
   });
 
+  describe('with a generated id, a given one and a relationship named like an audit field', () => {
+    beforeAll(async function () {
+      await helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true }, [
+          {
+            name: 'Made',
+            changelogDate: '20240101000000',
+            fields: [{ fieldName: 'id', fieldType: 'UUID', options: { id: true } }],
+            relationships: [{ relationshipName: 'createdBy', otherEntityName: 'user', relationshipType: 'many-to-one' }],
+          },
+          {
+            name: 'Given',
+            changelogDate: '20240101000001',
+            fields: [{ fieldName: 'code', fieldType: 'String', options: { id: true } }],
+          },
+        ])
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint();
+    });
+
+    it('should generate the id of a new record with a null one, and keep the one a client gives', () => {
+      result.assertFileContent('server/src/entities/made/made.service.ts', 'entity.id ??= undefined;');
+      result.assertNoFileContent('server/src/entities/given/given.service.ts', '??= undefined');
+      result.assertFileContent('server/e2e/made.database.e2e-spec.ts', 'should create a record with a null id');
+      result.assertNoFileContent('server/e2e/given.database.e2e-spec.ts', 'should create a record with a null');
+    });
+
+    it('should test the audit fields that are no name of the entity', () => {
+      result.assertFileContent('server/e2e/made.database.e2e-spec.ts', '/"(createdDate|lastModifiedBy|lastModifiedDate)":/');
+      result.assertFileContent('server/e2e/given.database.e2e-spec.ts', '/"(createdBy|createdDate|lastModifiedBy|lastModifiedDate)":/');
+    });
+  });
+
   describe('with the @NotSortable annotation of the JDL, like JHipster Spring Boot', () => {
     const country = { name: 'Country', changelogDate: '20240101000000', fields: [{ fieldName: 'name', fieldType: 'String' }] };
     const region = {
