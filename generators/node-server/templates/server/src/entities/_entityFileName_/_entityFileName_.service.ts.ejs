@@ -1,7 +1,4 @@
-<%_ // Like a read-only resource of the JHipster reference application, an entity with no method that writes.
-    const writable = !readOnly;
-_%>
-import { Injectable<%- writable ? ', HttpException, HttpStatus' : '' %> } from '@nestjs/common';
+import { Injectable<%- readOnly ? '' : ', HttpException, HttpStatus' %> } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindManyOptions, FindOneOptions, Repository } from 'typeorm';
 import { <%- entityClass %> } from './<%- entityFileName %>.entity.ts';
@@ -11,7 +8,7 @@ import { <%- entityClass %>Mapper }  from './<%- entityFileName %>.mapper.ts';
 import { ObjectId } from 'mongodb';
 import { documentOrder } from '../../common/sortable-properties.ts';
 <%_ } _%>
-<%_ if (writable && relationships.some(relationship => relationship.ownerSide)) { _%>
+<%_ if (!readOnly && relationships.some(relationship => relationship.ownerSide)) { _%>
 import { referenceById } from '../../common/reference-by-id.ts';
 <%_ } _%>
 
@@ -20,7 +17,7 @@ import { referenceById } from '../../common/reference-by-id.ts';
     const pkType = primaryKey.tsType;
     const pk = primaryKey.name;
 _%>
-<%_ if (writable && relationships.length > 0) { _%>
+<%_ if (!readOnly && relationships.length > 0) { _%>
 /**
  * The entity to store: based on the JHipster reference application, the relationships do not cascade, the related records
  * are referenced by their id and the inverse sides are not written.
@@ -96,7 +93,7 @@ export class <%- entityClass %>Service {
       }
 
 <%_ } _%>
-<%_ if (writable) { _%>
+<%_ if (!readOnly) { _%>
       async save(<%- entityInstance %>DTO: <%- dtoClass %>): Promise<<%- dtoClass %>> {
         const entity = <%- relationships.length > 0 ? 'toStored(' : '' %><%- entityClass %>Mapper.fromDTOtoEntity(<%- entityInstance %>DTO)<%- relationships.length > 0 ? ')' : '' %>;
         const result = await this.<%- entityInstance %>Repository.save(entity);

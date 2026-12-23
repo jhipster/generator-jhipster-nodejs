@@ -1,7 +1,4 @@
 <%_ const pkType = primaryKey.tsType;
-    // Like a read-only resource of the JHipster reference application, no method that writes (405).
-    const writable = !readOnly;
-    const updatable = writable && updatableEntity;
     const idPipe = (pkType === 'number' && 'ParseLongPipe') || (primaryKey.typeUUID && 'ParseUuidPipe');
     const idParam = `@Param('id'${idPipe ? `, ${idPipe}` : ''}) id: ${pkType}`;
     // The eagerload flag of the lists, based on the JHipster reference application.
@@ -9,12 +6,12 @@
     // The filter of the list of the records without a relationship to one record, for the form of the other entity.
     const oneToOneFilter = nodejsMappedByRelationships.some(relationship => relationship.relationshipOneToOne);
 _%>
-import { Controller,<%- writable ? ' Delete,' : '' %> Get,<%- writable ? ' HttpCode,' : '' %> NotFoundException, Param,<%- updatable ? ' Patch,' : '' %><%- writable ? ' Post as PostMethod,' : '' %><%- eagerLoadFlag || oneToOneFilter ? ' Query,' : '' %><%- updatable ? ' Put' : '' %> } from '@nestjs/common';
+import { Controller,<%- readOnly ? '' : ' Delete,' %> Get,<%- readOnly ? '' : ' HttpCode,' %> NotFoundException, Param,<%- nodejsUpdatable ? ' Patch,' : '' %><%- readOnly ? '' : ' Post as PostMethod,' %><%- eagerLoadFlag || oneToOneFilter ? ' Query,' : '' %><%- nodejsUpdatable ? ' Put' : '' %> } from '@nestjs/common';
 import { 
 <%_ if (authenticationTypeJwt) { _%> ApiBearerAuth, 
 <%_ } else { _%> ApiSecurity, 
-<%_ } _%> ApiTags, ApiResponse<%- writable ? ', ApiOperation' : '' %> } from '@nestjs/swagger';
-<%_ if (updatable) { _%>
+<%_ } _%> ApiTags, ApiResponse<%- readOnly ? '' : ', ApiOperation' %> } from '@nestjs/swagger';
+<%_ if (nodejsUpdatable) { _%>
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 <%_ } _%>
@@ -35,7 +32,7 @@ import { Roles } from '../../auth/index.ts';
 <%_ if (parameterImports.length > 0) { _%>
 import { <%- parameterImports.join(', ') %> } from '../../common/parse-id.pipe.ts';
 <%_ } _%>
-<%_ if (updatable && primaryKey.typeUUID) { _%>
+<%_ if (nodejsUpdatable && primaryKey.typeUUID) { _%>
 import { uuidOf } from '../../common/uuid.ts';
 <%_ } _%>
 <%_ if (nodejsCriteria) { _%>
@@ -43,13 +40,13 @@ import { FindOptionsWhere } from 'typeorm';
 import { Criteria } from '../../common/database/criteria.ts';
 <%_ } _%>
 
-<%_ if (writable) { _%>
+<%_ if (!readOnly) { _%>
 import { JsonBody } from '../../common/errors/json-body.interceptor.ts';
-import { BadRequestAlertException<%- updatable ? ', NotFoundAlertException, validationException' : '' %> } from '../../common/errors/problem.exception.ts';
+import { BadRequestAlertException<%- nodejsUpdatable ? ', NotFoundAlertException, validationException' : '' %> } from '../../common/errors/problem.exception.ts';
 import { AlertHeaders } from '../../common/interceptors/response-headers.interceptor.ts';
 <%_ } _%>
 
-<%_ if (writable || pagination !== 'no') { _%>
+<%_ if (!readOnly || pagination !== 'no') { _%>
 const ENTITY_NAME = '<%- entityAlertName %>';
 <%_ } _%>
 
@@ -142,7 +139,7 @@ export class <%- entityClass %>Controller {
     }
     return <%- entityInstance %>DTO;
   }
-<%_ if (writable) { _%>
+<%_ if (!readOnly) { _%>
 
   @PostMethod('/')
   @AlertHeaders({ action: 'created', entityName: ENTITY_NAME, param: '<%- primaryKey.name %>', location: id => `/api/<%- entityApiUrl %>/${id}` })
@@ -189,7 +186,7 @@ export class <%- entityClass %>Controller {
     return await this.<%- entityInstance %>Service.save(<%- entityInstance %>DTO);
   }
 
-  <%_ if (updatable) { _%>
+  <%_ if (nodejsUpdatable) { _%>
   // Based on the JHipster reference application, an entity with something to update: one without has no PUT nor PATCH (405).
   @Put('/:id')
   @AlertHeaders({ action: 'updated', entityName: ENTITY_NAME, param: '<%- primaryKey.name %>' })
@@ -270,7 +267,7 @@ export class <%- entityClass %>Controller {
   async deleteById(<%- idParam %>): Promise<void>  {
     return await this.<%- entityInstance %>Service.deleteById(id);
   }
-  <%_ if (updatable) { _%>
+  <%_ if (nodejsUpdatable) { _%>
 
   /**
    * Checks the id of an update based on the JHipster reference application: the body must have the id of the path,

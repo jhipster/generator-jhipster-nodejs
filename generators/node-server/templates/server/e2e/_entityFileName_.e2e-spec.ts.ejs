@@ -1,14 +1,9 @@
 <%_ const numericId = primaryKey.tsType === 'number';
-    // A read-only entity has no method that writes.
-    const writable = !readOnly;
-    const updatable = writable && updatableEntity;
     const idField = primaryKey.fields[0];
     const { entityId, unknownId, anotherId, fakeFields, invalidId, patcher, validatedFields, belowMin, validValues } = nodejsMockE2e;
 _%>
-<%_ // The id of a record in the path of a request: a text id the client gives can have a character the path reserves, like ?.
-    const pathId = (id, key = primaryKey) => key.typeString && !key.autoGenerate ? `encodeURIComponent(${id})` : id;
-_%>
-import { afterEach, beforeEach, describe, expect, it<%- writable ? ', vi' : '' %> } from 'vitest';
+<%_ const { pathId } = nodejsTestRecord; _%>
+import { afterEach, beforeEach, describe, expect, it<%- readOnly ? '' : ', vi' %> } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from '<%- authenticationTypeSession ? './csrf-request.ts' : 'supertest' %>';
 import { AppModule } from '../src/app.module.ts';
@@ -19,7 +14,7 @@ import { RolesGuard } from '../src/auth/guards/roles.guard.ts';
 import { <%- dtoClass %> } from '../src/entities/<%- entityFileName %>/dto/<%- entityFileName %>.dto.ts';
 import { <%- entityClass %>Service } from '../src/entities/<%- entityFileName %>/<%- entityFileName %>.service.ts';
 
-<%_ if (writable || pagination !== 'no') { _%>
+<%_ if (!readOnly || pagination !== 'no') { _%>
 // The alert headers the JHipster clients read, named after jhipster.clientApp.name.
 const alertHeader = (headers: Record<string, unknown>, suffix: string): unknown => headers[`x-<%- nodejsClientAppName.toLowerCase() %>${suffix}`];
 <%_ } _%>
@@ -43,7 +38,7 @@ describe('<%- entityClass %> Controller', () => {
 <%_ } _%>
     }
     const unknownId = <%- unknownId %>;
-<%_ if (updatable) { _%>
+<%_ if (nodejsUpdatable) { _%>
     const anotherId = <%- anotherId %>;
 <%_ } _%>
 <%_ const requiredField = validatedFields.find(field => field.fieldValidationRequired);
@@ -65,7 +60,7 @@ _%>
 <%_ } _%>
     };
 
-<%_ if (!writable) { _%>
+<%_ if (readOnly) { _%>
 <%_ } else if (primaryKey.autoGenerate) { _%>
     // A new record has no id.
     const { <%- primaryKey.name %>: _id, ...newEntity } = validEntity;
@@ -77,7 +72,7 @@ _%>
     const serviceMock: Record<string, unknown> = {
         findById: (id: any): any => (id === entityMock.<%- primaryKey.name %> ? { ...entityMock } : undefined),
         findAndCount: (): any => [entityMock, 0],
-<%_ if (writable) { _%>
+<%_ if (!readOnly) { _%>
         save: (): any => entityMock,
         update: (dto: any): any => dto,
         deleteById: (): any => entityMock
@@ -300,7 +295,7 @@ _%>
   <%_ } _%>
     });
 <%_ } _%>
-<%_ if (writable) { _%>
+<%_ if (!readOnly) { _%>
 
     it('/POST create <%- entityApiUrl %>', async () => {
         const response = await request(app.getHttpServer())
@@ -574,7 +569,7 @@ _%>
 
   <%_ } _%>
 <%_ } _%>
-<%_ if (updatable) { _%>
+<%_ if (nodejsUpdatable) { _%>
     it('/PUT update <%- entityApiUrl %> from id', async () => {
         const response = await request(app.getHttpServer())
             .put(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
@@ -587,7 +582,7 @@ _%>
         expect(alertHeader(response.headers, '-params')).toBe(String(entityMock.<%- primaryKey.name %>));
     }
     );
-<%_ } else if (writable) { _%>
+<%_ } else if (!readOnly) { _%>
     it('/PUT and /PATCH <%- entityApiUrl %> are methods not supported, based on the JHipster reference application for an entity with nothing to update', async () => {
         const path = `/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`;
         const response = await request(app.getHttpServer()).put(path).send(entityMock).expect(405);
@@ -596,7 +591,7 @@ _%>
         await request(app.getHttpServer()).patch(path).send(entityMock).expect(405);
     });
 <%_ } _%>
-<%_ if (writable) { _%>
+<%_ if (!readOnly) { _%>
 
     it('/POST create <%- entityApiUrl %> with malformed JSON is a body that is not read, without the message of the parser', async () => {
         const { body } = await request(app.getHttpServer()).post('/api/<%- entityApiUrl %>').type('json').send('{"a"').expect(400);
@@ -628,7 +623,23 @@ _%>
         expect(body).toMatchObject({ message: 'error.http.406', detail: 'No acceptable representation' });
     });
 
-<%_ if (writable) { _%>
+<%_ if (readOnly) { _%>
+    it('/POST, /PUT, /PATCH and /DELETE <%- entityApiUrl %> are methods not supported, based on a read-only entity of the JHipster reference application', async () => {
+        const list = '/api/<%- entityApiUrl %>';
+        const record = `${list}/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`;
+        for (const refused of [
+            request(app.getHttpServer()).post(list).send(validEntity),
+            request(app.getHttpServer()).put(record).send(validEntity),
+            request(app.getHttpServer()).patch(record).send(validEntity),
+            request(app.getHttpServer()).delete(record),
+        ]) {
+            const response = await refused.expect(405);
+            expect(response.headers.allow).toBe('GET');
+            expect(response.body).toMatchObject({ message: 'error.http.405' });
+        }
+    });
+
+<%_ } else { _%>
     it('/POST create <%- entityApiUrl %> with another content type than JSON is a media type not supported, based on the JHipster reference application', async () => {
         const json = JSON.stringify(newEntity);
         const response = await request(app.getHttpServer()).post('/api/<%- entityApiUrl %>').type('text/plain').send(json).expect(415);
@@ -648,24 +659,8 @@ _%>
         expect(response.body.fieldErrors).toBeUndefined();
     });
 
-<%_ } else { _%>
-    it('/POST, /PUT, /PATCH and /DELETE <%- entityApiUrl %> are methods not supported, based on a read-only entity of the JHipster reference application', async () => {
-        const list = '/api/<%- entityApiUrl %>';
-        const record = `${list}/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`;
-        for (const refused of [
-            request(app.getHttpServer()).post(list).send(validEntity),
-            request(app.getHttpServer()).put(record).send(validEntity),
-            request(app.getHttpServer()).patch(record).send(validEntity),
-            request(app.getHttpServer()).delete(record),
-        ]) {
-            const response = await refused.expect(405);
-            expect(response.headers.allow).toBe('GET');
-            expect(response.body).toMatchObject({ message: 'error.http.405' });
-        }
-    });
-
 <%_ } _%>
-<%_ if (updatable) { _%>
+<%_ if (nodejsUpdatable) { _%>
     it('/PATCH partial update <%- entityApiUrl %> reads a merge patch, not another content type, based on the JHipster reference application', async () => {
         const patch = JSON.stringify({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %> });
         const path = `/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`;
@@ -681,7 +676,7 @@ _%>
         await request(app.getHttpServer()).patch('/api/<%- entityApiUrl %>').send(validEntity).expect(405);
     });
 
-<%_ if (updatable) { _%>
+<%_ if (nodejsUpdatable) { _%>
     it('/PUT update <%- entityApiUrl %> from another id', async () => {
         const response = await request(app.getHttpServer())
             .put(`/api/<%- entityApiUrl %>/${<%- pathId('anotherId') %>}`)
@@ -804,7 +799,7 @@ _%>
     });
   <%_ } _%>
 <%_ } _%>
-<%_ if (writable) { _%>
+<%_ if (!readOnly) { _%>
 
     it('/DELETE <%- entityApiUrl %>', async () => {
         const response = await request(app.getHttpServer())
@@ -850,12 +845,12 @@ _%>
             await request(rolesApp.getHttpServer()).get('/api/<%- entityApiUrl %>').expect(403);
             await request(rolesApp.getHttpServer()).get(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`).expect(403);
   <%_ } _%>
-  <%_ if (writable && nodejsWriteRoles) { _%>
+  <%_ if (!readOnly && nodejsWriteRoles) { _%>
             await request(rolesApp.getHttpServer()).post('/api/<%- entityApiUrl %>').send(newEntity).expect(403);
             await request(rolesApp.getHttpServer()).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`).expect(403);
   <%_ } _%>
         });
-  <%_ if (writable && nodejsWriteRoles) { _%>
+  <%_ if (!readOnly && nodejsWriteRoles) { _%>
 
         it('allows a user of its roles to <%- nodejsWriteRolesRead ? 'read and to write' : 'write' %>', async () => {
             rolesApp = await appOfUser([<%- nodejsWriteRoles %>]);
@@ -870,9 +865,9 @@ _%>
         it('allows a user of its read roles to read only', async () => {
             rolesApp = await appOfUser([<%- nodejsReadOnlyRoles %>]);
             await request(rolesApp.getHttpServer()).get('/api/<%- entityApiUrl %>').expect(200);
-    <%_ if (writable && nodejsWriteRoles) { _%>
+    <%_ if (!readOnly && nodejsWriteRoles) { _%>
             await request(rolesApp.getHttpServer()).post('/api/<%- entityApiUrl %>').send(newEntity).expect(403);
-      <%_ if (updatable) { _%>
+      <%_ if (nodejsUpdatable) { _%>
             await request(rolesApp.getHttpServer()).patch(`/api/<%- entityApiUrl %>/${<%- pathId(`validEntity.${primaryKey.name}`) %>}`).send({ <%- primaryKey.name %>: validEntity.<%- primaryKey.name %> }).expect(403);
       <%_ } _%>
     <%_ } _%>

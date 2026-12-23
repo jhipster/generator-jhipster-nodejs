@@ -566,6 +566,10 @@ export default class extends BaseApplicationGenerator {
         // The roles of the endpoints of the entity (support/entity-authorities.js), once JHipster prepared its authorities.
         mutateDefaults(entity, entityRoles(entity));
       },
+      prepareUpdatableEntity({ entity }) {
+        // Whether the REST API updates the entity: like the reference application, a read-only one has no method that writes.
+        mutateDefaults(entity, { nodejsUpdatable: !entity.readOnly && entity.updatableEntity });
+      },
       skipBrowserCreationTests({ entity }) {
         // The browser tests (Cypress, Playwright) create the records of the required relationships by the REST API, which
         // has no POST for a read-only entity.

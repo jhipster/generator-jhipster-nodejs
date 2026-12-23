@@ -1,7 +1,4 @@
 <%_ const { created, updated } = nodejsDatabaseE2e;
-    // A read-only entity has no method that writes: its records are stored in the database (nodejsTestRecord).
-    const writable = !readOnly;
-    const updatable = writable && updatableEntity;
     const { approximateFields } = created;
     // The relationships of the entity with a join column or a join table (the persistableRelationships of JHipster): stored
     // by the id of the related record.
@@ -23,9 +20,7 @@
         .map(target => [target.persistClass, target.nodejsEntityPath]),
     )];
 _%>
-<%_ // The id of a record in the path of a request: a text id the client gives can have a character the path reserves, like ?.
-    const pathId = (id, key = primaryKey) => key.typeString && !key.autoGenerate ? `encodeURIComponent(${id})` : id;
-_%>
+<%_ const { pathId } = nodejsTestRecord; _%>
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -68,7 +63,7 @@ describe('<%- entityClass %> on the database', () => {
   };
 <%_ // The values of a second record: of the update, of the sort by id and of the is-null filter of an inverse one-to-one.
     const sortedById = pagination !== 'no' && primaryKey.autoGenerate && !primaryKey.typeUUID && !(databaseTypeSql && primaryKey.typeString);
-    const secondRecord = updatable || sortedById || nodejsMappedByRelationships.some(relationship => relationship.relationshipOneToOne);
+    const secondRecord = nodejsUpdatable || sortedById || nodejsMappedByRelationships.some(relationship => relationship.relationshipOneToOne);
 _%>
 <%_ if (secondRecord) { _%>
   const updatedValues: Record<string, any> = {
@@ -111,14 +106,14 @@ _%>
     await app?.close();
   });
 
-  it('<%- writable ? `should store every field and read it back, then ${updatable ? 'update and ' : ''}delete it` : 'should read every field of a stored record' %>', async () => {
+  it('<%- readOnly ? 'should read every field of a stored record' : `should store every field and read it back, then ${nodejsUpdatable ? 'update and ' : ''}delete it` %>', async () => {
     const server = app.getHttpServer();
     const { body: stored } = await <%- nodejsTestRecord.store(newValues) %>;
     const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(200);
     expect(read).toMatchObject(expected(createdValues));
     // Based on the JHipster reference application, the entity is not audited: no audit field, of a related record neither.
     expect(JSON.stringify(read)).not.toMatch(/"(createdBy|createdDate|lastModifiedBy|lastModifiedDate)"/);
-<%_ if (updatable) { _%>
+<%_ if (nodejsUpdatable) { _%>
 
     await request(server)
       .put(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`)
@@ -132,7 +127,7 @@ _%>
     await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(404);
   });
 <%_ const optionalField = fields.find(field => !field.id && !field.transient && !field.fieldValidationRequired && field.fieldName in created.values); _%>
-<%_ if (writable && optionalField) { _%>
+<%_ if (!readOnly && optionalField) { _%>
 
   it('should clear the <%- optionalField.fieldName %> a PUT does not give, as the JHipster reference application replaces the record', async () => {
     const server = app.getHttpServer();
@@ -161,7 +156,7 @@ _%>
 
     await <%- nodejsTestRecord.remove(`stored.${primaryKey.name}`) %>;
   });
-<%_ if (writable && !primaryKey.autoGenerate) { _%>
+<%_ if (!readOnly && !primaryKey.autoGenerate) { _%>
 
   it('should refuse a new record with the <%- primaryKey.name %> of an existing one, based on the JHipster reference application', async () => {
     const server = app.getHttpServer();
@@ -192,7 +187,7 @@ _%>
   });
 <%_ } _%>
 <%_ const uniqueField = databaseTypeSql && primaryKey.autoGenerate && fields.find(field => !field.id && !field.transient && field.fieldValidationUnique && field.fieldName in created.values); _%>
-<%_ if (writable && uniqueField) { _%>
+<%_ if (!readOnly && uniqueField) { _%>
 
   it('should refuse the <%- uniqueField.fieldName %> another record has, a conflict with that record', async () => {
     const server = app.getHttpServer();
@@ -205,7 +200,7 @@ _%>
     await <%- nodejsTestRecord.remove(`stored.${primaryKey.name}`) %>;
   });
 <%_ } _%>
-<%_ const uuidField = writable && fields.find(field => !field.id && !field.transient && field.fieldType === 'UUID' && field.fieldName in created.values); _%>
+<%_ const uuidField = !readOnly && fields.find(field => !field.id && !field.transient && field.fieldType === 'UUID' && field.fieldName in created.values); _%>
 <%_ if (uuidField) { _%>
 
   it('should store the <%- uuidField.fieldName %>, a UUID, in lower case', async () => {
@@ -280,15 +275,15 @@ _%>
     expect(filtered).toEqual([read]);
   <%_ } _%>
   <%_ if (otherTextField) { _%>
-    const { body: relatedRead } = await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${<%- pathId(`related.${otherId}`, otherEntity.primaryKey) %>}`).expect(200);
+    const { body: relatedRead } = await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${<%- otherEntity.nodejsTestRecord.pathId(`related.${otherId}`) %>}`).expect(200);
     expect(relatedRead.<%- otherTextField.fieldName %>).toBe(relatedValues.<%- otherTextField.fieldName %>);
   <%_ } _%>
 
   <%_ if (collection && otherValues && !otherEntity.readOnly) { _%>
     // The foreign key of the join table keeps a related record in use: a conflict with the record referencing it.
-    const { body: problem } = await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${<%- pathId(`related.${otherId}`, otherEntity.primaryKey) %>}`).expect(409);
+    const { body: problem } = await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${<%- otherEntity.nodejsTestRecord.pathId(`related.${otherId}`) %>}`).expect(409);
     expect(problem).toMatchObject({ message: 'error.dataIntegrityViolation', detail: 'Data integrity violation' });
-    await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${<%- pathId(`related.${otherId}`, otherEntity.primaryKey) %>}`).expect(200);
+    await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${<%- otherEntity.nodejsTestRecord.pathId(`related.${otherId}`) %>}`).expect(200);
 
   <%_ } _%>
     await <%- nodejsTestRecord.remove(`stored.${primaryKey.name}`) %>;
@@ -298,7 +293,7 @@ _%>
     await <%- otherEntity.nodejsTestRecord.remove(`related.${otherId}`) %>;
   <%_ } _%>
   });
-  <%_ if (writable) { _%>
+  <%_ if (!readOnly) { _%>
 
   it('should refuse the <%- property %> relationship with a related record without its id, based on the JHipster reference application', async () => {
     const { body: problem } = await request(app.getHttpServer())
@@ -324,7 +319,7 @@ _%>
     const { body: stored } = await <%- nodejsTestRecord.store(newValues) %>;
     const reference = { <%- primaryKey.name %>: stored.<%- primaryKey.name %> };
     const { body: related } = await <%- otherEntity.nodejsTestRecord.store(`{ ...${literal(otherValues)}${spreads[otherEntity.entityInstance] ?? ''}, ${otherProperty}: ${otherCollection ? '[reference]' : 'reference'} }`) %>;
-  <%_ if (updatable) { _%>
+  <%_ if (nodejsUpdatable) { _%>
 
     await request(server)
       .put(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`)
@@ -332,7 +327,7 @@ _%>
       .expect(200);
   <%_ } _%>
 
-    const { body: relatedRead } = await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${<%- pathId(`related.${otherId}`, otherEntity.primaryKey) %>}`).expect(200);
+    const { body: relatedRead } = await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${<%- otherEntity.nodejsTestRecord.pathId(`related.${otherId}`) %>}`).expect(200);
   <%_ if (otherCollection) { _%>
     expect(relatedRead.<%- otherProperty %>).toEqual([expect.objectContaining(reference)]);
   <%_ } else { _%>
@@ -377,7 +372,7 @@ _%>
   it('should answer an id that is not an ObjectId as an unknown one, based on the JHipster reference application', async () => {
     const server = app.getHttpServer();
     await request(server).get('/api/<%- entityApiUrl %>/not-an-id').expect(404);
-  <%_ if (writable) { _%>
+  <%_ if (!readOnly) { _%>
     await request(server).delete('/api/<%- entityApiUrl %>/not-an-id').expect(204);
   <%_ } _%>
   });
