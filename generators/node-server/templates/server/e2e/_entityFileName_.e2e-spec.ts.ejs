@@ -332,6 +332,17 @@ _%>
     });
 
 <%_ } _%>
+<%_ if (!primaryKey.autoGenerate && idField.fieldValidateRulesPatternDefault && !idField.fieldValidateRules.includes('minlength')) { _%>
+    it('/POST create <%- entityApiUrl %> with an id that is not a segment of a path', async () => {
+        const response = await request(app.getHttpServer())
+            .post('/api/<%- entityApiUrl %>')
+            .send({ ...newEntity, <%- primaryKey.name %>: '%' })
+            .expect(400);
+
+        expect(alertHeader(response.headers, '-error')).toBe('error.idinvalid');
+    });
+
+<%_ } _%>
     it('/POST create <%- entityApiUrl %> with <%- primaryKey.autoGenerate ? 'an id' : 'the id of an existing record' %>', async () => {
         const response = await request(app.getHttpServer())
             .post('/api/<%- entityApiUrl %>')

@@ -156,6 +156,12 @@ export class <%- entityClass %>Controller {
     if (<%- entityInstance %>DTO.<%- primaryKey.name %> === undefined || <%- entityInstance %>DTO.<%- primaryKey.name %> === null) {
       throw new BadRequestAlertException('Invalid id', ENTITY_NAME, 'idnull');
     }
+  <%_ if (primaryKey.typeString) { _%>
+    // Based on the JHipster reference application, the id of a new record is a segment of its path.
+    if (/^\.{0,2}$|[/\\%;\p{Cc}]/u.test(<%- entityInstance %>DTO.<%- primaryKey.name %>)) {
+      throw new BadRequestAlertException('Invalid id', ENTITY_NAME, 'idinvalid');
+    }
+  <%_ } _%>
     // Based on the JHipster reference application, the client gives the id of a new record: not the one of an existing
     // record, it would update it.
     if (await this.<%- entityInstance %>Service.findById(<%- entityInstance %>DTO.<%- primaryKey.name %>)) {

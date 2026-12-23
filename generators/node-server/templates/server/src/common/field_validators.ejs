@@ -32,9 +32,7 @@
       if (rules.includes('minlength') && !rules.includes('maxlength')) {
         validators.push(`@MinLength(${field.fieldValidateRulesMinlength})`);
       }
-      // The default max length of a text that declares none (defaultMaxlength of JHipster) is declared after its other rules.
-      const maxlengthAlone = rules.includes('maxlength') && !rules.includes('minlength');
-      if (maxlengthAlone && !field.defaultMaxlength) {
+      if (rules.includes('maxlength') && !rules.includes('minlength')) {
         validators.push(`@MaxLength(${field.fieldValidateRulesMaxlength})`);
       }
       if (rules.includes('minlength') && rules.includes('maxlength')) {
@@ -54,12 +52,10 @@
       if (rules.includes('max')) {
         validators.push(`@Max(${field.fieldValidateRulesMax}${decimal ? ", { context: { code: 'DecimalMax' } }" : ''})`);
       }
-      if (rules.includes('pattern')) {
+      // The default pattern JHipster gives a text id is for the clients: the create checks that id (the controller).
+      if (rules.includes('pattern') && !field.fieldValidateRulesPatternDefault) {
         // Like Bean Validation @Pattern, the whole value matches the pattern.
         validators.push(`@Matches(${JSON.stringify(`^(?:${field.fieldValidateRulesPattern})$`)})`);
-      }
-      if (maxlengthAlone && field.defaultMaxlength) {
-        validators.push(`@MaxLength(${field.fieldValidateRulesMaxlength})`);
       }
     } else if (field.fieldIsEnum || field.nodejsTypeValidators.length > 0) {
       validators.push('@IsOptional()');

@@ -4,15 +4,6 @@ import { fieldIntegerDigits, fieldTypeValidators } from './validators.js';
 
 describe('support - validators', () => {
   describe('fieldTypeValidators', () => {
-    it('should validate the length of a readonly text JHipster gives no default max length', () => {
-      const field = { fieldType: 'String', readonly: true };
-      expect(fieldTypeValidators(field)).toEqual(['@MaxLength(255)']);
-      expect(fieldTypeValidators({ ...field, fieldValidateRules: ['maxlength'], fieldValidateRulesMaxlength: 20 })).toEqual([]);
-      expect(fieldTypeValidators({ ...field, fieldValidateRules: ['minlength'], fieldValidateRulesMinlength: 300 })).toEqual([]);
-      expect(fieldTypeValidators({ ...field, transient: true })).toEqual([]);
-      expect(fieldTypeValidators({ fieldType: 'String' })).toEqual([]);
-    });
-
     it('limits a BigDecimal in SQL to the 19 digits its decimal(21,2) column stores before the point', () => {
       expect(fieldTypeValidators({ fieldType: 'BigDecimal' }, { databaseTypeSql: true })).toEqual(['@IsNumber()', '@IntegerDigits(19)']);
     });

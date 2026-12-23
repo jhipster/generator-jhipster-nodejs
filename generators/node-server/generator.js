@@ -14,7 +14,7 @@ import {
   addYamlProperties,
   columnTransformer,
   commentMergedProperties,
-  entityEnums,
+  entityRoles,
   fieldColumnOptions,
   fieldColumnTypeImports,
   fieldIntegerDigits,
@@ -26,7 +26,6 @@ import {
   invalidTypeValue,
   joinTable,
   mutateCriteria,
-  mutateEntityAuthorities,
   mutateEntityPaths,
   mutateRelatedValues,
   mutateRelationOptions,
@@ -36,7 +35,6 @@ import {
   nodejsPathRules,
   primaryKeyColumn,
   rootPackageJsonOfWorkspace,
-  serverEnumInfo,
   thymeleafMailToHandlebars,
   toOneSortExample,
   typescriptColumnType,
@@ -483,10 +481,6 @@ export default class extends BaseApplicationGenerator {
         // The files of the entity in its feature module (support/entity-paths.js).
         entityDefaults(mutateEntityPaths);
       },
-      prepareEntityAuthorities({ entityDefaults }) {
-        // The roles of the endpoints of the entity, like the @PreAuthorize of JHipster Spring Boot (support/entity-authorities.js).
-        entityDefaults(mutateEntityAuthorities);
-      },
       prepareTestSamples({ application, entityDefaults }) {
         // The test samples of the entity and the ones its database end-to-end tests read (support/test-samples.js).
         entityDefaults(mutateTestSamples(application));
@@ -563,6 +557,15 @@ export default class extends BaseApplicationGenerator {
     });
   }
 
+  get [BaseApplicationGenerator.POST_PREPARING_EACH_ENTITY]() {
+    return this.asPostPreparingEachEntityTaskGroup({
+      prepareEntityAuthorities({ entity }) {
+        // The roles of the endpoints of the entity (support/entity-authorities.js), once JHipster prepared its authorities.
+        mutateDefaults(entity, entityRoles(entity));
+      },
+    });
+  }
+
   get [BaseApplicationGenerator.POST_PREPARING]() {
     return this.asPostPreparingTaskGroup({
       packageJsonScripts({ application }) {
@@ -605,7 +608,7 @@ export default class extends BaseApplicationGenerator {
         // The transformers the columns of an entity use, imported by its entity.
         for (const entity of entities.filter(entity => !entity.skipServer)) {
           // The enums of the fields of the entity, imported by its entity and its DTO.
-          entity.nodejsEnums = entityEnums(entity);
+          entity.nodejsEnums = [...new Set(entity.fields.map(field => field.enum).filter(Boolean))];
           entity.nodejsColumnTransformers = [...new Set(entity.fields.map(field => field.nodejsColumnTransformer).filter(Boolean))];
           // The helpers of the column types chosen at runtime the columns of an entity use.
           entity.nodejsColumnTypeImports = [...new Set(entity.fields.flatMap(field => field.nodejsColumnTypeImports ?? []))];
@@ -831,18 +834,16 @@ export default class extends BaseApplicationGenerator {
   get [BaseApplicationGenerator.WRITING_OBJECTS]() {
     return this.asWritingObjectsTaskGroup({
       async writeEnumFiles({ enums }) {
-        // The enums of the application (the enums custom object of JHipster), each one written once for the entities of
-        // the server using it: the ones written, every entity without the entities option.
-        const { entities: entitiesToWrite } = this.options;
+        // Each enum of the application, written once for the entities of the server using it, its values by their names: a
+        // custom value (`LOW (low_level)`) is a label of the client.
         for (const applicationEnum of enums) {
-          const reference = getEnumReferencesToWrite(applicationEnum, entitiesToWrite).find(
-            ({ entity }) => !entity.skipServer && entity.entityDomainLayer,
-          );
-          if (!reference) continue;
+          const references = getEnumReferencesToWrite(applicationEnum, this.options.entities);
+          if (!references.some(({ entity }) => !entity.skipServer && entity.entityDomainLayer)) continue;
+          const { enumName, enumFileName, enumValues } = applicationEnum;
           await this.writeFile(
             this.fetchFromInstalledJHipster(`client/templates/${TEMPLATES_WEBAPP_SOURCES_DIR}app/entities/enumerations/enum.model.ts.ejs`),
-            `${SERVER_NODEJS_SRC_DIR}/src/entities/enumeration/${applicationEnum.enumFileName}.ts`,
-            serverEnumInfo(applicationEnum, reference.entity.clientRootFolder),
+            `${SERVER_NODEJS_SRC_DIR}/src/entities/enumeration/${enumFileName}.ts`,
+            { enumName, enumValues: enumValues.map(({ name }) => ({ name, value: name })) },
           );
         }
       },

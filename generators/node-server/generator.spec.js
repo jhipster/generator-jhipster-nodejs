@@ -973,6 +973,12 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertNoFileContent('server/e2e/city.e2e-spec.ts', 'encodeURIComponent');
     });
 
+    it('should check the text id at the create only, an existing record keeping its id', () => {
+      result.assertNoFileContent('server/src/entities/country/dto/country.dto.ts', '@Matches');
+      result.assertFileContent('server/src/entities/country/country.controller.ts', '.test(countryDTO.code)');
+      result.assertNoFileContent('server/src/entities/city/city.controller.ts', '.test(cityDTO.');
+    });
+
     it('should validate the length of the readonly text', () => {
       result.assertFileContent(
         'server/src/entities/country/dto/country.dto.ts',
