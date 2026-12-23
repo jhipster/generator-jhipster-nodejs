@@ -775,8 +775,8 @@ const existingRowsValue = field => {
   if (defaultValueComputed !== undefined) return { valueComputed: String(defaultValueComputed) };
   if (defaultValue === undefined) return undefined;
   const value = field.fieldTypeBoolean ? String(defaultValue) === 'true' : field.fieldTypeNumeric ? Number(defaultValue) : defaultValue;
-  // An ISO-8601 duration, stored as its nanoseconds.
-  return { value, ...(field.nodejsColumnTransformer === 'duration' && String(value).startsWith('P') ? { valueType: 'duration' } : {}) };
+  // An ISO-8601 duration, with its sign and in any case like Duration.parse of Java, stored as its nanoseconds.
+  return { value, ...(field.nodejsColumnTransformer === 'duration' && /^[-+]?P/i.test(String(value)) ? { valueType: 'duration' } : {}) };
 };
 
 /**

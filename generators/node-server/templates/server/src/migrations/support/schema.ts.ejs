@@ -181,15 +181,12 @@ const existingTable = async (queryRunner: QueryRunner, tableName: string): Promi
   return table;
 };
 
-/**
- * Adds the columns of a table missing in the database, like createTable creates them: a database synchronized from the
- * entities has them already.
- */
-export const addColumns = async (
+/** Adds the columns of a table missing in the database, with their unique constraints. */
+const addMissingColumns = async (
   queryRunner: QueryRunner,
   tableName: string,
   columns: MigrationColumn[],
-  options: { relationUniques?: string[] } = {},
+  options: { relationUniques?: string[] },
 ): Promise<void> => {
   const table = await existingTable(queryRunner, tableName);
   const missing = columns.filter(column => !table.findColumnByName(column.name));
@@ -217,11 +214,26 @@ export const addColumns = async (
       indices.map(index => new TableIndex(index)),
     );
   }
+};
+
+/**
+ * Adds the columns of a table missing in the database, like createTable creates them: a database synchronized from the
+ * entities has them already. The rows without a value in a column get the one of the column, whether it was missing or not:
+ * some databases, like MySQL, keep the columns added by a migration that stopped before giving it, which is run again.
+ */
+export const addColumns = async (
+  queryRunner: QueryRunner,
+  tableName: string,
+  columns: MigrationColumn[],
+  options: { relationUniques?: string[] } = {},
+): Promise<void> => {
+  await addMissingColumns(queryRunner, tableName, columns, options);
   const { driver } = queryRunner.connection;
-  for (const column of missing.filter(({ value, valueComputed }) => value !== undefined || valueComputed !== undefined)) {
+  for (const column of columns.filter(({ value, valueComputed }) => value !== undefined || valueComputed !== undefined)) {
     const computed = column.valueComputed;
+    const name = driver.escape(column.name);
     await queryRunner.query(
-      `UPDATE ${driver.escape(tableName)} SET ${driver.escape(column.name)} = ${computed ?? driver.createParameter(column.name, 0)}`,
+      `UPDATE ${driver.escape(tableName)} SET ${name} = ${computed ?? driver.createParameter(column.name, 0)} WHERE ${name} IS NULL`,
       computed === undefined ? [storedValue(queryRunner, column, column.value)] : [],
     );
   }
@@ -233,6 +245,10 @@ export const addColumns = async (
  */
 export const addNotNullConstraints = async (queryRunner: QueryRunner, tableName: string, columnNames: string[]): Promise<void> => {
   const table = await existingTable(queryRunner, tableName);
+  const unknown = columnNames.filter(name => !table.findColumnByName(name));
+  if (unknown.length > 0) {
+    throw new Error(`The table ${tableName} has no column ${unknown.join(', ')} to make required`);
+  }
   const nullable = table.columns.filter(column => columnNames.includes(column.name) && column.isNullable);
   if (nullable.length === 0) return;
   const empty: string[] = [];

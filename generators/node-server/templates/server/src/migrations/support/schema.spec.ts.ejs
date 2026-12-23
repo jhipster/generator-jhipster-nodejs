@@ -121,6 +121,21 @@ describe('a required column added to a table with rows', () => {
     ]);
   });
 
+  it('gives the value to the rows without one when the column was added by a migration that stopped before it', async () => {
+    await addColumns(queryRunner, 'patient', [{ name: 'level', type: 'integer', nullable: true }]);
+    await queryRunner.query('UPDATE "patient" SET "level" = 5 WHERE "id" = 1');
+
+    await addColumns(queryRunner, 'patient', [{ name: 'level', type: 'integer', nullable: true, value: 3 }]);
+
+    expect(await queryRunner.query('SELECT "level" FROM "patient" ORDER BY "id"')).toEqual([{ level: 5 }, { level: 3 }]);
+  });
+
+  it('refuses the constraint of a column the table does not have', async () => {
+    await expect(addNotNullConstraints(queryRunner, 'patient', ['id', 'fone'])).rejects.toThrow(
+      'The table patient has no column fone to make required',
+    );
+  });
+
   it('refuses the constraint while a row has no value, telling the column, and adds it once they are filled', async () => {
     await addColumns(queryRunner, 'patient', [{ name: 'phone', type: String, nullable: true }]);
     await queryRunner.query(`UPDATE "patient" SET "phone" = '1' WHERE "id" = 1`);

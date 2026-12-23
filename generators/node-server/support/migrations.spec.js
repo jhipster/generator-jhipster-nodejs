@@ -1041,6 +1041,22 @@ describe('the required fields an update adds', () => {
     ]);
   });
 
+  it('gives a duration by its nanoseconds in every form Duration.parse of Java reads, and one already in nanoseconds as it is', () => {
+    const columnOf = defaultValue => {
+      const [{ addColumn }] = updatedEntityMigration({
+        entity,
+        changelogDate,
+        addedFields: [{ ...stay, defaultValue }],
+        removedFields: [],
+      }).changes;
+      return addColumn.columns[0];
+    };
+    for (const value of ['-PT2H', '+PT2H', 'pt2h']) {
+      expect(columnOf(value)).toEqual({ name: 'stay', type: 'bigint', value, valueType: 'duration' });
+    }
+    expect(columnOf('7200000000000')).toEqual({ name: 'stay', type: 'bigint', value: '7200000000000' });
+  });
+
   it('adds their not null constraints in a migration of its own, after the fake data and with room for one filling the rows', () => {
     expect(updatedRequiredFieldsMigration({ entity, changelogDate, addedFields: [phone, level, note] })).toMatchObject({
       className: `UpdatedEntityRequiredFieldsPatient${timestamp + 500}`,
