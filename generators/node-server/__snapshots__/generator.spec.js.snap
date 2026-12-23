@@ -299,8 +299,8 @@ export class BookDTO {
         title!: string;
 
             @IsOptional()
-    @Matches("^(?:^\\\\d{3}-[0-9]{6}$)$")
     @MaxLength(255)
+    @Matches("^(?:^\\\\d{3}-[0-9]{6}$)$")
             @ApiProperty({ description: "isbn field", required: false })
         isbn?: string;
 
@@ -315,6 +315,11 @@ export class BookDTO {
     @IsEnum(Genre)
             @ApiProperty({ enum: Genre, description: "genre enum field", required: false })
         genre?: Genre;
+
+            @IsOptional()
+    @IsEnum(Genre)
+            @ApiProperty({ enum: Genre, description: "secondGenre enum field", required: false })
+        secondGenre?: Genre;
 
             @IsNotEmpty()
     @IsEnum(BookFormat)

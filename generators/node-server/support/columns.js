@@ -56,7 +56,8 @@ export const fieldColumnOptions = (field, application) => {
     options.push(`enum: ${field.fieldType}`);
   } else if (field.fieldType === 'BigDecimal') {
     options.push(`precision: ${bigDecimalPrecision.precision}`, `scale: ${bigDecimalPrecision.scale}`);
-  } else if (!['Instant', 'ZonedDateTime', 'LocalDate'].includes(field.fieldType) && maxlength) {
+  } else if (!['Instant', 'ZonedDateTime', 'LocalDate'].includes(field.fieldType) && maxlength && !field.defaultMaxlength) {
+    // The max length the field declares, not the default one of JHipster.
     options.push(`length: ${field.fieldValidateRulesMaxlength}`);
   }
   if (!required) options.push('nullable: true');

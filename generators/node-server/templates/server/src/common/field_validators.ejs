@@ -52,7 +52,8 @@
       if (rules.includes('max')) {
         validators.push(`@Max(${field.fieldValidateRulesMax}${decimal ? ", { context: { code: 'DecimalMax' } }" : ''})`);
       }
-      if (rules.includes('pattern')) {
+      // The default pattern JHipster gives a text id is for the clients: the create checks that id (the controller).
+      if (rules.includes('pattern') && !field.fieldValidateRulesPatternDefault) {
         // Like Bean Validation @Pattern, the whole value matches the pattern.
         validators.push(`@Matches(${JSON.stringify(`^(?:${field.fieldValidateRulesPattern})$`)})`);
       }

@@ -12,6 +12,9 @@
     // The references of the required relationships from the test samples (e2e/samples), by entity instance name.
     const { spreads } = nodejsRequiredSamples;
 _%>
+<%_ // The id of a record in the path of a request: a text id the client gives can have a character the path reserves, like ?.
+    const pathId = (id, key = primaryKey) => key.typeString && !key.autoGenerate ? `encodeURIComponent(${id})` : id;
+_%>
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -94,22 +97,22 @@ _%>
   it('should store every field and read it back, then <%- updatableEntity ? 'update and ' : '' %>delete it', async () => {
     const server = app.getHttpServer();
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
-    const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(200);
+    const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(200);
     expect(read).toMatchObject(expected(createdValues));
     // Based on the JHipster reference application, the entity is not audited: no audit field, of a related record neither.
     expect(JSON.stringify(read)).not.toMatch(/"(createdBy|createdDate|lastModifiedBy|lastModifiedDate)"/);
 <%_ if (updatableEntity) { _%>
 
     await request(server)
-      .put(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`)
+      .put(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`)
       .send({ ...updatedValues<%- spreads[entityInstance] ?? '' %>, <%- primaryKey.name %>: stored.<%- primaryKey.name %> })
       .expect(200);
-    const { body: readUpdated } = await request(server).get(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(200);
+    const { body: readUpdated } = await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(200);
     expect(readUpdated).toMatchObject(expected({ ...updatedValues, <%- primaryKey.name %>: stored.<%- primaryKey.name %> }));
 <%_ } _%>
 
-    await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
-    await request(server).get(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(404);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
+    await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(404);
   });
 <%_ const optionalField = fields.find(field => !field.id && !field.transient && !field.fieldValidationRequired && field.fieldName in created.values); _%>
 <%_ if (optionalField) { _%>
@@ -119,12 +122,12 @@ _%>
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
     const { <%- optionalField.fieldName %>: _<%- optionalField.fieldName %>, ...withoutField } = stored;
 
-    const { body: updated } = await request(server).put(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).send(withoutField).expect(200);
+    const { body: updated } = await request(server).put(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).send(withoutField).expect(200);
     expect(updated.<%- optionalField.fieldName %>).toBeNull();
-    const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(200);
+    const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(200);
     expect(read.<%- optionalField.fieldName %>).toBeNull();
 
-    await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
   });
 <%_ } _%>
 
@@ -139,7 +142,7 @@ _%>
     expect(response.headers.link).toContain('rel="first"');
 <%_ } _%>
 
-    await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
   });
 <%_ if (!primaryKey.autoGenerate) { _%>
 
@@ -151,7 +154,7 @@ _%>
     expect(stored.<%- primaryKey.name %>).toEqual(createdValues.<%- primaryKey.name %>);
     await request(server).post('/api/<%- entityApiUrl %>').send(values).expect(400);
 
-    await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
   });
 <%_ } _%>
 <%_ // A BigDecimal of the most digits its column stores before its point, which the validation accepts: 9 then zeros, a
@@ -165,10 +168,10 @@ _%>
     const values = { ...<%- spreads[entityInstance] ? `createdValues${spreads[entityInstance]}` : 'createdValues' %>, <%- digitsField.fieldName %>: <%- '9'.padEnd(digitsField.nodejsIntegerDigits, '0') %> };
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(values).expect(201);
 
-    const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(200);
+    const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(200);
     expect(read.<%- digitsField.fieldName %>).toBe(<%- '9'.padEnd(digitsField.nodejsIntegerDigits, '0') %>);
 
-    await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
   });
 <%_ } _%>
 <%_ const uniqueField = databaseTypeSql && primaryKey.autoGenerate && fields.find(field => !field.id && !field.transient && field.fieldValidationUnique && field.fieldName in created.values); _%>
@@ -182,7 +185,7 @@ _%>
     const { body: problem } = await request(server).post('/api/<%- entityApiUrl %>').send(values).expect(409);
     expect(problem).toMatchObject({ title: 'Conflict', message: 'error.dataIntegrityViolation', detail: 'Data integrity violation' });
 
-    await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
   });
 <%_ } _%>
 <%_ if (databaseTypeSql && primaryKey.typeString && primaryKey.autoGenerate) { _%>
@@ -192,9 +195,9 @@ _%>
     const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send(<%- spreads[entityInstance] ? `{ ...createdValues${spreads[entityInstance]} }` : 'createdValues' %>).expect(201);
 
     expect(stored.<%- primaryKey.name %>).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-    await request(server).get(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(200);
+    await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(200);
 
-    await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
   });
 <%_ } _%>
 <%_ for (const relationship of storedRelationships) { _%>
@@ -235,7 +238,7 @@ _%>
       .send({ ...createdValues<%- spreads[entityInstance] ?? '' %>, <%- property %>: <%- collection ? '[reference]' : 'reference' %> })
       .expect(201);
 
-    const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(200);
+    const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(200);
   <%_ if (collection) { _%>
     expect(read.<%- property %>).toEqual([expect.objectContaining({ <%- otherId %>: related.<%- otherId %> })]);
   <%_ } else { _%>
@@ -246,22 +249,22 @@ _%>
     expect(JSON.stringify(read.<%- property %>)).not.toMatch(/e2e-(activation|reset)-key/);
   <%_ } _%>
   <%_ if (otherTextField) { _%>
-    const { body: relatedRead } = await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${related.<%- otherId %>}`).expect(200);
+    const { body: relatedRead } = await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${<%- pathId(`related.${otherId}`, otherEntity.primaryKey) %>}`).expect(200);
     expect(relatedRead.<%- otherTextField.fieldName %>).toBe(relatedValues.<%- otherTextField.fieldName %>);
   <%_ } _%>
 
   <%_ if (collection && otherValues) { _%>
     // The foreign key of the join table keeps a related record in use: a conflict with the record referencing it.
-    const { body: problem } = await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${related.<%- otherId %>}`).expect(409);
+    const { body: problem } = await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${<%- pathId(`related.${otherId}`, otherEntity.primaryKey) %>}`).expect(409);
     expect(problem).toMatchObject({ message: 'error.dataIntegrityViolation', detail: 'Data integrity violation' });
-    await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${related.<%- otherId %>}`).expect(200);
+    await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${<%- pathId(`related.${otherId}`, otherEntity.primaryKey) %>}`).expect(200);
 
   <%_ } _%>
-    await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
   <%_ if (otherEntity.builtInUser) { _%>
     await users.remove(related);
   <%_ } else if (otherValues) { _%>
-    await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${related.<%- otherId %>}`).expect(204);
+    await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${<%- pathId(`related.${otherId}`, otherEntity.primaryKey) %>}`).expect(204);
   <%_ } _%>
   });
 
@@ -294,20 +297,20 @@ _%>
   <%_ if (updatableEntity) { _%>
 
     await request(server)
-      .put(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`)
+      .put(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`)
       .send({ ...stored, <%- property %>: <%- collection ? '[]' : 'null' %> })
       .expect(200);
   <%_ } _%>
 
-    const { body: relatedRead } = await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${related.<%- otherId %>}`).expect(200);
+    const { body: relatedRead } = await request(server).get(`/api/<%- otherEntity.entityApiUrl %>/${<%- pathId(`related.${otherId}`, otherEntity.primaryKey) %>}`).expect(200);
   <%_ if (otherCollection) { _%>
     expect(relatedRead.<%- otherProperty %>).toEqual([expect.objectContaining(reference)]);
   <%_ } else { _%>
     expect(relatedRead.<%- otherProperty %>).toMatchObject(reference);
   <%_ } _%>
 
-    await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${related.<%- otherId %>}`).expect(204);
-    await request(server).delete(`/api/<%- entityApiUrl %>/${stored.<%- primaryKey.name %>}`).expect(204);
+    await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${<%- pathId(`related.${otherId}`, otherEntity.primaryKey) %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
   });
 <%_ } _%>
 
@@ -327,8 +330,8 @@ _%>
     const ids = list.map((record: any) => String(record.<%- pk %>));
     expect(ids.indexOf(String(second.<%- pk %>))).toBeLessThan(ids.indexOf(String(first.<%- pk %>)));
 
-    await request(server).delete(`/api/<%- entityApiUrl %>/${first.<%- pk %>}`).expect(204);
-    await request(server).delete(`/api/<%- entityApiUrl %>/${second.<%- pk %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`first.${pk}`) %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`second.${pk}`) %>}`).expect(204);
   });
 <%_ } _%>
 <%_ if (nodejsSortExample) { _%>
@@ -367,9 +370,9 @@ _%>
     expect(ids).toContain(free.<%- pk %>);
     expect(ids).not.toContain(linked.<%- pk %>);
 
-    await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${owner.<%- otherEntity.primaryKey.name %>}`).expect(204);
-    await request(server).delete(`/api/<%- entityApiUrl %>/${free.<%- pk %>}`).expect(204);
-    await request(server).delete(`/api/<%- entityApiUrl %>/${linked.<%- pk %>}`).expect(204);
+    await request(server).delete(`/api/<%- otherEntity.entityApiUrl %>/${<%- pathId(`owner.${otherEntity.primaryKey.name}`, otherEntity.primaryKey) %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`free.${pk}`) %>}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`linked.${pk}`) %>}`).expect(204);
   });
 <%_ } _%>
 <%_ if (nodejsCriteria) { _%>
@@ -423,7 +426,7 @@ _%>
     await request(server).get('/api/<%- entityApiUrl %>?<%- primaryKey.name %>.equals=not-a-number').expect(400);
   <%_ } _%>
 
-    await request(server).delete(`/api/<%- entityApiUrl %>/${id}`).expect(204);
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId('id') %>}`).expect(204);
   });
 <%_ } _%>
 });
