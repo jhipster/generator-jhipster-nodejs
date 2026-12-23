@@ -2,15 +2,13 @@
 
 ## [5.0.0-beta.2](https://github.com/jhipster/generator-jhipster-nodejs/compare/v5.0.0-beta.1...v5.0.0-beta.2) (2026-12-23)
 
-
 ### Features
 
-* **node-server:** code run once the server listens and properties of a profile by the source API ([#1797](https://github.com/jhipster/generator-jhipster-nodejs/issues/1797)) ([e91e854](https://github.com/jhipster/generator-jhipster-nodejs/commit/e91e85454ad1b1d7e4b22f4c2bed0ddc4069f382))
-
+- **node-server:** code run once the server listens and properties of a profile by the source API ([#1797](https://github.com/jhipster/generator-jhipster-nodejs/issues/1797)) ([e91e854](https://github.com/jhipster/generator-jhipster-nodejs/commit/e91e85454ad1b1d7e4b22f4c2bed0ddc4069f382))
 
 ### Bug Fixes
 
-* **node-server:** the command of the sonar scanner ([#1803](https://github.com/jhipster/generator-jhipster-nodejs/issues/1803)) ([e61d6a9](https://github.com/jhipster/generator-jhipster-nodejs/commit/e61d6a9a16794e2590394aa9055e0d914af814c0))
+- **node-server:** the command of the sonar scanner ([#1803](https://github.com/jhipster/generator-jhipster-nodejs/issues/1803)) ([e61d6a9](https://github.com/jhipster/generator-jhipster-nodejs/commit/e61d6a9a16794e2590394aa9055e0d914af814c0))
 
 ## [5.0.0-beta.1](https://github.com/jhipster/generator-jhipster-nodejs/compare/v5.0.0-beta.0...v5.0.0-beta.1) (2026-12-14)
 
