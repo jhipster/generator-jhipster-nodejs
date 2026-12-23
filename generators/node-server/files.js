@@ -68,6 +68,15 @@ export const serverFiles = {
     },
     {
       path: SERVER_NODEJS_DIR,
+      condition: ctx => ctx.nodejsGivenUuidColumns?.length > 0,
+      templates: [
+        'src/migrations/1570200490073-LowerCaseUuids.ts',
+        'src/migrations/support/uuids.ts',
+        'src/migrations/support/uuids.spec.ts',
+      ],
+    },
+    {
+      path: SERVER_NODEJS_DIR,
       condition: ctx => ctx.generateBuiltInAuthorityEntity,
       templates: [
         'src/users/authority.entity.ts',

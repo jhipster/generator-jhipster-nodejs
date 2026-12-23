@@ -22,6 +22,7 @@ import {
   fieldValueTransform,
   getDatabasePort,
   getNodeDevDatabaseType,
+  givenUuidColumns,
   hasRuntimeColumnTypes,
   insertSortedImport,
   invalidTypeValue,
@@ -565,6 +566,13 @@ export default class extends BaseApplicationGenerator {
         // The roles of the endpoints of the entity (support/entity-authorities.js), once JHipster prepared its authorities.
         mutateDefaults(entity, entityRoles(entity));
       },
+      skipBrowserCreationTests({ entity }) {
+        // The browser tests (Cypress, Playwright) create the records of the required relationships by the REST API, which
+        // has no POST for a read-only entity.
+        if (entity.requiredRelationships?.some(({ otherEntity }) => otherEntity.readOnly)) {
+          mutateData(entity, { __override__: true, e2eSkipCreateTest: true });
+        }
+      },
     });
   }
 
@@ -640,6 +648,7 @@ export default class extends BaseApplicationGenerator {
           application.nodejsUserPrimaryKeyColumn = { ...userPrimaryKeyColumn, type: typescriptColumnType(userPrimaryKeyColumn.type) };
           application.nodejsUserAuthorityJoinTable = userAuthorityJoinTable(application);
         }
+        application.nodejsGivenUuidColumns = givenUuidColumns(entities.filter(entity => !entity.skipServer && entity.entityDomainLayer));
         // The migrations of the entities are the ones of their changelogs (the migrations generator).
         for (const entity of entities.filter(entity => !entity.skipServer && entity.entityDomainLayer)) {
           // The join tables of the entity, its @JoinTable the same as its constraints migration.

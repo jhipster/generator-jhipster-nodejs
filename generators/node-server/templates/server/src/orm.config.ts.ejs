@@ -15,6 +15,9 @@ import { CreatePersistentTokens1570200270083 } from './migrations/1570200270083-
 <%_ if (generateBuiltInAuthorityEntity) { _%>
 import { SeedUsersRoles1570200490072 } from './migrations/1570200490072-SeedUsersRoles.ts';
 <%_ } _%>
+<%_ if (locals.nodejsGivenUuidColumns?.length > 0) { _%>
+import { LowerCaseUuids1570200490073 } from './migrations/1570200490073-LowerCaseUuids.ts';
+<%_ } _%>
 <%_ if (databaseTypeSql) { _%>
 import { inActiveContext } from './migrations/support/contexts.ts';
 <%_ } _%>
@@ -139,6 +142,9 @@ function ormConfig(read: ConfigReader = key => config.get(key)): TypeOrmModuleOp
 <%_ } _%>
 <%_ if (generateBuiltInAuthorityEntity) { _%>
       SeedUsersRoles1570200490072,
+<%_ } _%>
+<%_ if (locals.nodejsGivenUuidColumns?.length > 0) { _%>
+      LowerCaseUuids1570200490073,
 <%_ } _%>
       // jhipster-needle-add-migration-to-ormconfig-migrations - JHipster will add code here, do not remove
 <%_ if (databaseTypeSql) { _%>

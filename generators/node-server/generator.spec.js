@@ -1236,6 +1236,14 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertFile(['server/src/common/uuid.ts', 'server/src/common/uuid.spec.ts']);
     });
 
+    it('should put the UUIDs a former version stored in lower case', () => {
+      result.assertFileContent(
+        'server/src/migrations/1570200490073-LowerCaseUuids.ts',
+        "{ table: 'region', column: 'code', unique: false },",
+      );
+      result.assertFileContent('server/src/orm.config.ts', /SeedUsersRoles1570200490072,\n\s+LowerCaseUuids1570200490073,/);
+    });
+
     it('should filter the list by the criteria, without the count route no generated client calls', () => {
       const controller = 'server/src/entities/region/region.controller.ts';
       result.assertFileContent(controller, '@Criteria(Region) where: FindOptionsWhere<Region>,');
@@ -1295,6 +1303,16 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertFile('server/e2e/read-only-records.ts');
       result.assertNoFileContent('server/e2e/country.database.e2e-spec.ts', '.post(');
       result.assertFileContent('server/e2e/region.database.e2e-spec.ts', "storeReadOnly(app, Country, '/api/countries',");
+    });
+
+    it('should leave out the browser tests creating a record that requires a read-only one', () => {
+      expect(result.entities.Region.e2eSkipCreateTest).toBe(true);
+      expect(result.entities.Country.e2eSkipCreateTest).toBeUndefined();
+    });
+
+    it('should have no migration of the UUIDs without one', () => {
+      result.assertNoFile('server/src/migrations/1570200490073-LowerCaseUuids.ts');
+      result.assertNoFileContent('server/src/orm.config.ts', 'LowerCaseUuids');
     });
 
     it('should keep the ones of the other entities', () => {
