@@ -56,15 +56,15 @@ describe('lowerCaseUuids', () => {
 
   it('follows the rows of the table itself, one keeping the UUID it references when that one is kept', async () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    await queryRunner.query('CREATE TABLE "leaf" ("key" varchar PRIMARY KEY, "parentKey" varchar REFERENCES "leaf" ("key"))');
+    await queryRunner.query('CREATE TABLE "related" ("key" varchar PRIMARY KEY, "parentKey" varchar REFERENCES "related" ("key"))');
     const upper = [FIRST.toUpperCase(), SECOND.toUpperCase()];
     // The first UUID twice, in different cases, and the second one referencing itself.
-    await queryRunner.query(`INSERT INTO "leaf" VALUES ('${upper[0]}', NULL), ('${FIRST}', '${upper[0]}'), ('${upper[1]}', '${upper[1]}')`);
+    await queryRunner.query(`INSERT INTO "related" VALUES ('${upper[0]}', NULL), ('${FIRST}', '${upper[0]}'), ('${upper[1]}', '${upper[1]}')`);
 
-    await lowerCaseUuids(queryRunner, [{ table: 'leaf', column: 'key', unique: true }]);
+    await lowerCaseUuids(queryRunner, [{ table: 'related', column: 'key', unique: true }]);
 
-    expect(await keysOf('leaf', 'key')).toEqual([upper[0], FIRST, SECOND]);
-    expect(await keysOf('leaf', 'parentKey')).toEqual([null, upper[0], SECOND]);
+    expect(await keysOf('related', 'key')).toEqual([upper[0], FIRST, SECOND]);
+    expect(await keysOf('related', 'parentKey')).toEqual([null, upper[0], SECOND]);
   });
 
   it('puts the UUIDs of a large table in lower case in linear time', async () => {
