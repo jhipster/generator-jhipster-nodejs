@@ -3,7 +3,8 @@
  * The sort the tests of an entity make by a column of a relationship to one it stores, like the resource tests of
  * JHipster Spring Boot: the relationship, a column of the related entity other than its id when it has one, and whether
  * it is the built-in user (whose password cannot be sorted by). Of a SQL database only: the relationships of MongoDB are
- * not relations of TypeORM, a list cannot be sorted by them.
+ * not relations of TypeORM, a list cannot be sorted by them. A restricted relationship (nodejsRelatedRestricted) is sorted
+ * by a property it shows, and not by the other columns of the related entity, one of them the restricted column.
  */
 export const toOneSortExample = entity => {
   const relationship = entity.relationships.find(
@@ -12,10 +13,12 @@ export const toOneSortExample = entity => {
   );
   if (!relationship) return undefined;
   const { otherEntity } = relationship;
-  const column = otherEntity.fields.find(field => !field.id && field.fieldSupportsSortBy)?.fieldName ?? otherEntity.primaryKey.name;
+  const columns = otherEntity.fields.filter(field => !field.id && field.fieldSupportsSortBy).map(field => field.fieldName);
+  const isRestricted = column => Boolean(relationship.nodejsRelatedRestricted) && !relationship.nodejsShownProperties.includes(column);
   return {
     property: relationship.propertyName,
-    column,
+    column: columns.find(column => !isRestricted(column)) ?? otherEntity.primaryKey.name,
+    restrictedColumn: columns.find(isRestricted),
     builtInUser: Boolean(otherEntity.builtInUser),
   };
 };
