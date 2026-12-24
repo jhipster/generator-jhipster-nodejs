@@ -8,7 +8,14 @@ import {
 import { CONTEXT_DATA_APPLICATION_ENTITIES_KEY } from 'generator-jhipster/generators/base-application/support';
 
 import { SERVER_NODEJS_SRC_DIR } from '../../../generator-nodejs-constants.js';
-import { changelogMigrations, entityRecreations, jsonMigration, migrationOfFile } from '../../support/index.js';
+import {
+  changedColumnFields,
+  changelogChanges,
+  changelogMigrations,
+  entityRecreations,
+  jsonMigration,
+  migrationOfFile,
+} from '../../support/index.js';
 
 import { fakeDataFiles, migrationFiles } from './files.js';
 
@@ -73,7 +80,12 @@ export default class extends BaseApplicationGenerator {
           const entity = entities.find(entity => entity.name === changelog.entityName);
           if (!recorded && isNewEntityChangelog(this, changelog)) {
             if (!(entity ?? changelog.previousEntity).skipServer) {
-              this.#warnOfChanges(changelog, entity, this.#prepareMigrations(changelog, { entity, entities, recreations, application }));
+              this.#warnOfChanges(
+                changelog,
+                entity,
+                entities,
+                this.#prepareMigrations(changelog, { entity, entities, recreations, application }),
+              );
             }
           } else if (
             changelog.operation === 'create' &&
@@ -197,7 +209,7 @@ export default class extends BaseApplicationGenerator {
    * required columns the existing rows have no value of, and the changes of an update the migrations do not migrate, a
    * migration of the developer's own changing the database instead.
    */
-  #warnOfChanges(changelog, entity, { nodejsRemovedMigration, ...updateMigrations }) {
+  #warnOfChanges(changelog, entity, entities, { nodejsRemovedMigration, ...updateMigrations }) {
     const { entityName, operation } = changelog;
     if (nodejsRemovedMigration) {
       const { tableName, joinTables } = nodejsRemovedMigration;
@@ -220,11 +232,14 @@ export default class extends BaseApplicationGenerator {
       }
       if (requiredFields?.columnsToFill.length > 0) {
         this.log.warn(
-          `The required columns ${requiredFields.columnsToFill.join(', ')} added to ${entity.entityTableName} have no value in its existing rows: fill them before the migration ${requiredFields.fileName}, by hand or with a migration of your own whose class name ends with ${requiredFields.timestamp - 100}. The application does not start while a row has none.`,
+          `The required columns ${requiredFields.columnsToFill.join(', ')} of ${entity.entityTableName} may have no value in its existing rows: fill them before the migration ${requiredFields.fileName}, by hand or with a migration of your own whose class name ends with ${requiredFields.timestamp - 100}. The application does not start while a row has none.`,
         );
       }
       const notMigrated = [
-        ...(changelog.changedFields ?? []).map(field => `the field ${field}`),
+        ...changedColumnFields(changelog).map(field => `the field ${field}`),
+        ...changelogChanges(changelog, entity, entities).optionalRelationships.map(
+          ({ relationshipName }) => `the relationship ${relationshipName}`,
+        ),
         // The microservice of an entity is not of its table.
         ...(changelog.changedProperties ?? [])
           .filter(property => property !== 'microserviceName')

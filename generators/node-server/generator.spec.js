@@ -1842,12 +1842,28 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         for (const fileName of [updatedFileName, '20200101000100-AddedEntityCustomer', '20200103000000-AddedEntityProduct']) {
           result.fs.delete(join(result.cwd, migrationsDir, `${fileName}.json`));
         }
+        // A project without the file of the migrations of the developer, which its orm.config.ts registers.
+        const ormConfig = join(result.cwd, 'server/src/orm.config.ts');
+        result.fs.delete(join(result.cwd, 'server/src/custom-migrations.ts'));
+        result.fs.write(
+          ormConfig,
+          `import { fill7800000000400 } from './migrations/7800000000400-fill.ts';\n${result.fs
+            .read(ormConfig)
+            .replace('migrations: [', 'migrations: [\n      fill7800000000400,')}`,
+        );
         await result
           .create(SUB_GENERATOR_NAMESPACE)
           .withOptions({ ignoreNeedlesError: true })
           .withJHipsterGenerators()
           .withConfiguredBlueprint()
           .run();
+      });
+
+      it('should move the migrations of the developer orm.config.ts registers to their file', () => {
+        expect(result.fs.read(join(result.cwd, 'server/src/orm.config.ts'))).not.toContain('fill7800000000400');
+        const customMigrations = result.fs.read(join(result.cwd, 'server/src/custom-migrations.ts'));
+        expect(customMigrations).toContain("import { fill7800000000400 } from './migrations/7800000000400-fill.ts';");
+        expect(customMigrations).toContain('customMigrations: MigrationClass[] = [fill7800000000400];');
       });
 
       it('should write again the migration of the creation of an entity no changelog followed, from the entity', () => {

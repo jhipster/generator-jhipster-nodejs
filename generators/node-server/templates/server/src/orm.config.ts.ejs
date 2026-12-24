@@ -2,7 +2,11 @@ import { createRequire } from 'module';
 
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 
+<%_ if (databaseTypeSql) { _%>
+import { prepareSqlite } from './common/database/sqlite.ts';
+<%_ } _%>
 import { activeProfiles, config } from './config.ts';
+import { customMigrations } from './custom-migrations.ts';
 <%_ if (databaseTypeMongodb || generateBuiltInUserEntity || generateBuiltInAuthorityEntity) { _%>
 import { CreateTables1570200270081 } from './migrations/1570200270081-CreateTables.ts';
 <%_ } _%>
@@ -118,6 +122,10 @@ function ormConfig(read: ConfigReader = key => config.get(key)): TypeOrmModuleOp
     // The instants in UTC, based on the JHipster reference application (better-sqlite3 ignores it).
     timezone: 'Z',
 <%_ } _%>
+<%_ if (databaseTypeSql) { _%>
+    // Of every connection of better-sqlite3, the other drivers ignore it.
+    prepareDatabase: prepareSqlite,
+<%_ } _%>
     logging: read('database.logging') === true,
     synchronize: read('database.synchronize') === true,
     migrationsRun: true,
@@ -128,6 +136,7 @@ function ormConfig(read: ConfigReader = key => config.get(key)): TypeOrmModuleOp
 <%_ } _%>
     migrationsTransactionMode: 'each',
     migrations: [
+      ...customMigrations,
 <%_ if (databaseTypeMongodb || generateBuiltInUserEntity || generateBuiltInAuthorityEntity) { _%>
       CreateTables1570200270081,
 <%_ } _%>

@@ -130,6 +130,20 @@ describe('a required column added to a table with rows', () => {
     expect(await queryRunner.query('SELECT "level" FROM "patient" ORDER BY "id"')).toEqual([{ level: 5 }, { level: 3 }]);
   });
 
+  it('gives the join column of the rows the primary keys of the other table, but for a row it does not have', async () => {
+    await createTable(queryRunner, 'doctor', [{ name: 'id', type: Number, primary: true, generated: 'increment' }]);
+    await queryRunner.query('INSERT INTO "doctor" ("id") VALUES (7)');
+    await addColumns(queryRunner, 'patient', [{ name: 'doctorId', type: Number, nullable: true }]);
+    const columns = [{ name: 'doctorId', type: Number, referencedTableName: 'doctor', referencedColumnName: 'id' }];
+
+    expect(await loadUpdateData(queryRunner, 'patient', 'id', columns, [{ doctorId: 1 }, { doctorId: 2 }])).toBe(1);
+
+    expect(await queryRunner.query('SELECT * FROM "patient" ORDER BY "id"')).toEqual([
+      { id: 1, doctorId: 7 },
+      { id: 2, doctorId: null },
+    ]);
+  });
+
   it('refuses the constraint of a column the table does not have', async () => {
     await expect(addNotNullConstraints(queryRunner, 'patient', ['id', 'fone'])).rejects.toThrow(
       'The table patient has no column fone to make required',
