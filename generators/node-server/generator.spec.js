@@ -570,6 +570,56 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     });
   });
 
+  describe('with an entity whose name ends the one of another', () => {
+    const entity = (name, changelogDate) => ({ name, changelogDate, fields: [{ fieldName: 'label', fieldType: 'String' }] });
+    const userItem = entity('UserItem', '20200101000100');
+    const item = entity('Item', '20200101000200');
+    const generate = entities =>
+      helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true }, entities)
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint();
+    const regenerate = (entities = []) =>
+      result
+        .create(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true }, entities)
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint()
+        .run();
+    /** The modules of the entities the application module imports, then the ones it registers. */
+    const modules = () => {
+      const appModule = result.fs.read(join(result.cwd, 'server/src/app.module.ts'));
+      return {
+        imported: [...appModule.matchAll(/^import \{ (\w*ItemModule) \}/gm)].map(([, name]) => name).sort(),
+        registered: [...appModule.matchAll(/^ +(\w*ItemModule),$/gm)].map(([, name]) => name).sort(),
+      };
+    };
+    const both = { imported: ['ItemModule', 'UserItemModule'], registered: ['ItemModule', 'UserItemModule'] };
+
+    it('should register both, the longer one first, once when generated again', async () => {
+      await generate([userItem, item]);
+      expect(modules()).toEqual(both);
+      await regenerate();
+      expect(modules()).toEqual(both);
+    });
+
+    it('should register both, the shorter one first', async () => {
+      // JHipster sorts the entities by the date of their changelog.
+      await generate([entity('Item', '20200101000000'), userItem]);
+      expect(modules()).toEqual(both);
+    });
+
+    it('should register the shorter one added to a project having the longer one', async () => {
+      await generate([userItem]);
+      expect(modules()).toEqual({ imported: ['UserItemModule'], registered: ['UserItemModule'] });
+      await regenerate([userItem, item]);
+      expect(modules()).toEqual(both);
+    });
+  });
+
   describe('with the mails of a blueprint, without user management', () => {
     beforeAll(async function () {
       await helpers
