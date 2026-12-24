@@ -56,6 +56,7 @@ describe('ProblemDetailsFilter', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    addFailureAlertHeaders.mockClear();
   });
 
   it('answers an alert of an entity by its key, without its default message, and tells it in the headers', () => {
@@ -98,6 +99,13 @@ describe('ProblemDetailsFilter', () => {
     expect(status).toBe(HttpStatus.BAD_REQUEST);
     expect(body).toMatchObject({ message: 'error.http.400', detail: 'Invalid sort property: nope' });
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it('answers the detail of an alert given apart', () => {
+    answer(new BadRequestAlertException('Not issued', 'billing', 'nothingToIssue', undefined, 'The last bill is of today'));
+
+    expect(body).toMatchObject({ detail: 'The last bill is of today', message: 'error.nothingToIssue' });
+    expect(JSON.stringify(body)).not.toContain('Not issued');
   });
 
   it('answers a violation of the integrity of the database by its kind, without the error of the database nor a log of it', () => {
