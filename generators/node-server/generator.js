@@ -38,6 +38,7 @@ import {
   mutateTestSamples,
   nodejsPathRules,
   primaryKeyColumn,
+  registeredCustomMigrations,
   rootPackageJsonOfWorkspace,
   thymeleafMailToHandlebars,
   toOneSortExample,
@@ -790,6 +791,11 @@ export default class extends BaseApplicationGenerator {
             ],
           });
         }
+      },
+      prepareCustomMigrations({ application }) {
+        // The migrations of the developer the orm.config.ts of the project registers, moved to custom-migrations.ts.
+        const ormConfig = this.readDestination(`${application.nodeServerRootDir}src/orm.config.ts`, { defaults: '' });
+        application.nodejsCustomMigrations = registeredCustomMigrations(String(ormConfig));
       },
       async writingTemplateTask({ application }) {
         await this.writeFiles({

@@ -1,0 +1,13 @@
+/** The connection of the better-sqlite3 driver, what the functions below need of it. */
+interface SqliteConnection {
+  function(name: string, options: { deterministic: boolean }, implementation: (value: unknown) => unknown): unknown;
+}
+
+/**
+ * Prepares a connection of SQLite (prepareDatabase of TypeORM): the UPPER of SQLite changes the ASCII letters only, so the
+ * case insensitive searches, which TypeORM compares in upper case, would tell É from é. The one of JavaScript replaces it,
+ * like the other databases do it.
+ */
+export const prepareSqlite = (connection: SqliteConnection): void => {
+  connection.function('upper', { deterministic: true }, value => (typeof value === 'string' ? value.toUpperCase() : value));
+};

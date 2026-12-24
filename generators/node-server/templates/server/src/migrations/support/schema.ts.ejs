@@ -393,6 +393,41 @@ const storedValue = (queryRunner: QueryRunner, column: MigrationDataColumn, valu
 };
 
 /**
+ * What gives the values the database stores of a row, by the name of their column, the ones the row has: a column
+ * referencing another table has the primary key of the row of that number there, in the order of its primary key,
+ * undefined for a row the other table does not have.
+ */
+const rowReader = async (
+  queryRunner: QueryRunner,
+  columns: MigrationDataColumn[],
+): Promise<(row: Record<string, unknown>) => Record<string, unknown>> => {
+  const escape = (name: string): string => queryRunner.connection.driver.escape(name);
+  // The primary keys of the rows of the tables referenced, in their order.
+  const referenced = new Map<string, unknown[]>();
+  for (const { name, referencedTableName, referencedColumnName } of columns) {
+    if (referencedTableName && referencedColumnName) {
+      const keys = (await queryRunner.query(
+        `SELECT ${escape(referencedColumnName)} AS ${escape('id')} FROM ${escape(referencedTableName)} ORDER BY ${escape(referencedColumnName)}`,
+      )) as { id: unknown }[];
+      referenced.set(
+        name,
+        keys.map(({ id }) => id),
+      );
+    }
+  }
+  return row =>
+    Object.fromEntries(
+      columns
+        .filter(({ name }) => row[name] !== undefined && row[name] !== null)
+        .map(column => {
+          const keys = referenced.get(column.name);
+          const value = row[column.name];
+          return [column.name, keys ? keys[Number(value) - 1] : storedValue(queryRunner, column, value)];
+        }),
+    );
+};
+
+/**
  * Loads rows into a table that has none, like the loadData of Liquibase: a table with rows keeps them, its data being the
  * one of its users. Each value is stored like the entity stores it: an instant from its ISO text, then as the driver of the
  * database persists a value of the type of its column. The column referencing another table gets the primary key of the
@@ -408,35 +443,12 @@ export const loadData = async (
   const { driver } = queryRunner.connection;
   const escape = (name: string): string => driver.escape(name);
   if ((await countRows(queryRunner, tableName)) > 0) return 0;
-  // The primary keys of the rows of the tables referenced, in their order.
-  const referenced = new Map<string, unknown[]>();
-  for (const { name, referencedTableName, referencedColumnName } of columns) {
-    if (referencedTableName && referencedColumnName) {
-      const keys = (await queryRunner.query(
-        `SELECT ${escape(referencedColumnName)} AS ${escape('id')} FROM ${escape(referencedTableName)} ORDER BY ${escape(referencedColumnName)}`,
-      )) as { id: unknown }[];
-      referenced.set(
-        name,
-        keys.map(({ id }) => id),
-      );
-    }
-  }
+  const valuesOf = await rowReader(queryRunner, columns);
   let loaded = 0;
   for (const row of rows) {
-    const values: Record<string, unknown> = {};
-    let complete = true;
-    for (const column of columns) {
-      const value = row[column.name];
-      if (value === undefined || value === null) continue;
-      const keys = referenced.get(column.name);
-      if (keys) {
-        values[column.name] = keys[Number(value) - 1];
-        complete &&= values[column.name] !== undefined;
-      } else {
-        values[column.name] = storedValue(queryRunner, column, value);
-      }
-    }
-    if (!complete || Object.keys(values).length === 0) continue;
+    const values = valuesOf(row);
+    // A row referencing one the other table does not have is left out.
+    if (Object.keys(values).length === 0 || Object.values(values).includes(undefined)) continue;
     // A statement of its own, not the insert of TypeORM: by the name of the table it stores the entity, not the columns.
     const names = Object.keys(values);
     await queryRunner.query(
@@ -467,10 +479,12 @@ export const loadUpdateData = async (
   const keys = (await queryRunner.query(
     `SELECT ${escape(primaryKey)} AS ${escape('id')} FROM ${escape(tableName)} ORDER BY ${escape(primaryKey)}`,
   )) as { id: unknown }[];
+  const valuesOf = await rowReader(queryRunner, columns);
   let updated = 0;
   for (const [index, row] of rows.entries()) {
     if (index >= keys.length) break;
-    const given = columns.filter(column => row[column.name] !== undefined && row[column.name] !== null);
+    // A reference to a row the other table does not have is left out.
+    const given = Object.entries(valuesOf(row)).filter(([, value]) => value !== undefined);
     if (given.length === 0) continue;
     const unfilled = await countRows(queryRunner, tableName, `${escape(primaryKey)} = ${driver.createParameter('id', 0)} AND ${empty}`, [
       keys[index].id,
@@ -478,9 +492,9 @@ export const loadUpdateData = async (
     if (unfilled === 0) continue;
     await queryRunner.query(
       `UPDATE ${escape(tableName)} SET ${given
-        .map((column, parameter) => `${escape(column.name)} = ${driver.createParameter(column.name, parameter)}`)
+        .map(([name], parameter) => `${escape(name)} = ${driver.createParameter(name, parameter)}`)
         .join(', ')} WHERE ${escape(primaryKey)} = ${driver.createParameter('id', given.length)}`,
-      [...given.map(column => storedValue(queryRunner, column, row[column.name])), keys[index].id],
+      [...given.map(([, value]) => value), keys[index].id],
     );
     updated++;
   }

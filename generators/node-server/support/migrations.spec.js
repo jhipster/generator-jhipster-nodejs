@@ -4,6 +4,7 @@ import {
   CONSTRAINTS_TIMESTAMP_OFFSET,
   FAKE_DATA_TIMESTAMP_OFFSET,
   MIGRATION_TIMESTAMP_OFFSET,
+  changedColumnFields,
   changelogChanges,
   changelogDateToTimestamp as toTimestamp,
   changelogMigrations,
@@ -695,6 +696,32 @@ describe('fakeDataMigration', () => {
     expect(migration.fakeData.rows.slice(0, 2)).toEqual([{ pages: 'pages 0', readingTime: 'PT0S' }, { pages: 'pages 1' }]);
   });
 
+  it('gives the join columns an update makes required the rows of the other entity, each its own for a one-to-one', () => {
+    const tag = {
+      name: 'Tag',
+      entityClass: 'Tag',
+      entityTableName: 'tag',
+      fields: [],
+      persistableRelationships: [],
+      primaryKey: { name: 'id' },
+    };
+    const authority = { builtInAuthority: true, entityTableName: 'jhi_authority', primaryKey: { name: 'id' } };
+    const requiredRelationships = [
+      { relationshipFieldName: 'tag', otherEntity: tag, columnRequired: true },
+      { relationshipFieldName: 'role', otherEntity: authority, columnRequired: true, relationshipOneToOne: true },
+    ];
+    const migration = updatedFakeDataMigration(
+      { entity: profile, changelogDate: '20240102000000', addedFields: [], requiredRelationships },
+      { ...application, generateBuiltInUserEntity: true, generateBuiltInAuthorityEntity: true },
+    );
+
+    expect(migration.changes[0].loadUpdateData.columns).toEqual([
+      { name: 'tagId', type: expect.any(String), referencedTableName: 'tag', referencedColumnNames: 'id' },
+      { name: 'roleId', type: expect.any(String), referencedTableName: 'jhi_authority', referencedColumnNames: 'id' },
+    ]);
+    expect(migration.fakeData.rows.slice(0, 3)).toEqual([{ tagId: 1, roleId: 1 }, { tagId: 2, roleId: 2 }, { tagId: 3 }]);
+  });
+
   it('gives no fake data to the fields added to an entity without fake data, nor without an added field', () => {
     const pages = fakeField({ fieldName: 'pages' });
     const changes = { entity: profile, changelogDate: '20240102000000', addedFields: [pages] };
@@ -1067,8 +1094,73 @@ describe('the required fields an update adds', () => {
       rollback: [],
     });
     expect(updatedRequiredFieldsMigration({ entity, changelogDate, addedFields: [note] })).toBeUndefined();
+    const requiredRelationships = [{ relationshipFieldName: 'doctor', otherEntity: { primaryKey: { name: 'id' } } }];
+    expect(updatedRequiredFieldsMigration({ entity, changelogDate, addedFields: [level], requiredRelationships })).toMatchObject({
+      columnsToFill: ['doctorId'],
+      changes: [{ addNotNullConstraint: { tableName: 'patient', columns: [{ name: 'level' }, { name: 'doctorId' }] } }],
+    });
     expect(migrationOfFile('20231215172515-UpdatedEntityRequiredFieldsPatient').className).toBe(
       `UpdatedEntityRequiredFieldsPatient${timestamp + 500}`,
     );
+  });
+});
+
+describe('the changes of an update changelog', () => {
+  const relationship = (relationshipName, columnRequired, others = {}) => ({
+    relationshipName,
+    relationshipType: 'many-to-one',
+    ownerSide: true,
+    columnRequired,
+    ...others,
+  });
+
+  it('tells the relationships whose join column becomes required, and the ones no longer required', () => {
+    const entity = {
+      fields: [],
+      relationships: [
+        relationship('added', true),
+        relationship('optional', undefined),
+        relationship('tags', true, { relationshipType: 'many-to-many' }),
+        relationship('made', true),
+        relationship('kept', true, { onDelete: 'CASCADE' }),
+        relationship('released', undefined),
+      ],
+    };
+    const { requiredRelationships, optionalRelationships } = changelogChanges(
+      {
+        addedFields: [],
+        removedFields: [],
+        addedRelationships: ['added', 'optional', 'tags'],
+        removedRelationships: [],
+        recreatedRelationships: [],
+        optionsChangedRelationships: ['made', 'kept', 'released'],
+        previousEntity: {
+          fields: [],
+          relationships: [relationship('made', undefined), relationship('kept', true), relationship('released', true)],
+        },
+      },
+      entity,
+      [],
+    );
+    expect(requiredRelationships.map(({ relationshipName }) => relationshipName)).toEqual(['added', 'made']);
+    expect(optionalRelationships.map(({ relationshipName }) => relationshipName)).toEqual(['released']);
+  });
+
+  it('leaves out of the changed fields the ones changed in their default value only', () => {
+    const paidAt = { fieldName: 'paidAt', fieldType: 'Instant' };
+    const code = { fieldName: 'code', fieldType: 'String' };
+    expect(
+      changedColumnFields({
+        changedFields: ['paidAt', 'code'],
+        previousEntity: { fields: [paidAt, code] },
+        entity: {
+          fields: [
+            { ...paidAt, defaultValueComputed: 'now()' },
+            { ...code, columnRequired: true, defaultValue: 'A' },
+          ],
+        },
+      }),
+    ).toEqual(['code']);
+    expect(changedColumnFields({})).toEqual([]);
   });
 });
