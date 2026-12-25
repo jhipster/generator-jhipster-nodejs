@@ -95,6 +95,10 @@ export class <%- entityClass %>Service {
 <%_ } _%>
       async save(<%- entityInstance %>DTO: <%- dtoClass %>): Promise<<%- dtoClass %>> {
         const entity = <%- relationships.length > 0 ? 'toStored(' : '' %><%- entityClass %>Mapper.fromDTOtoEntity(<%- entityInstance %>DTO)<%- relationships.length > 0 ? ')' : '' %>;
+<%_ if (primaryKey.autoGenerate) { _%>
+        // A null id, the one the clients send for a new record, is no id: a generated one is stored.
+        entity.<%- pk %> ??= undefined;
+<%_ } _%>
         const result = await this.<%- entityInstance %>Repository.save(entity);
 <%_ if (relationships.length > 0) { _%>
         // The stored entity, with its related records, rather than their ids.

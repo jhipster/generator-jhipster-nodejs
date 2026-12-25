@@ -719,11 +719,15 @@ _%>
         expect(response.body).toMatchObject({ message: 'error.idnotfound', params: '<%- entityAlertName %>' });
     });
 
-  <%_ const clearedField = fields.find(field => !field.id && !field.transient && !field.fieldValidationRequired && field.fieldType !== 'byte[]' && fakeFields.some(([propertyName]) => propertyName === field.propertyName)); _%>
+  <%_ const clearedField = fields.find(field => !field.id && !field.transient && !field.fieldValidationRequired && field.fieldType !== 'byte[]' && fakeFields.some(([propertyName]) => propertyName === field.propertyName));
+      // An audit field, unless a field or a relationship of the entity has its name.
+      const declaredNames = [...fields.map(field => field.fieldName), ...relationships.map(relationship => relationship.propertyName)];
+      const undeclaredName = ['lastModifiedBy', 'createdBy', 'lastModifiedDate'].find(name => !declaredNames.includes(name)) ?? 'undeclared';
+  _%>
     it('/PATCH partial update <%- entityApiUrl %> from id', async () => {
         const response = await request(app.getHttpServer())
             .patch(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
-            .send({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %>,<% if (clearedField) { %> <%- clearedField.propertyName %>: null,<% } %> lastModifiedBy: '<%- patcher %>' })
+            .send({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %>,<% if (clearedField) { %> <%- clearedField.propertyName %>: null,<% } %> <%- undeclaredName %>: '<%- patcher %>' })
             .expect(200);
 
         // The absent fields are kept<%- clearedField ? ', a null clears one' : '' %>, and a property the DTO does not declare (an audit field) is ignored.
