@@ -14,8 +14,19 @@ const JSON_TYPE = /^application\/(?:[\w.-]+\+)?json$/i;
  */
 export const FormBody = Reflector.createDecorator<void, boolean>({ transform: () => true });
 
-/** A route whose body is a JSON object, marked by its @JsonBody() parameter. */
-const JsonBodyRoute = Reflector.createDecorator<void, boolean>({ transform: () => true });
+/** What a route reads of its JSON body. */
+export interface JsonBodyOptions {
+  /**
+   * The properties the route does not read, like the fields read only in the REST API: left out of the body before it is
+   * validated, so an invalid value of one of them is ignored too.
+   */
+  readOnly?: readonly string[];
+}
+
+/** A route whose body is a JSON object, marked by its @JsonBody() parameter, with what it reads of it. */
+const JsonBodyRoute = Reflector.createDecorator<JsonBodyOptions | undefined, JsonBodyOptions>({
+  transform: options => options ?? {},
+});
 
 /**
  * The detail of a content type not supported, the one of the JHipster reference application: a type without / is not a
@@ -36,11 +47,11 @@ const unsupportedDetail = (contentType: string, method: string): string => {
  * @Body() of Nest.
  */
 export const JsonBody =
-  (): ParameterDecorator =>
+  (options?: JsonBodyOptions): ParameterDecorator =>
   (target, key, index): void => {
     Body()(target, key, index);
     if (key !== undefined) {
-      JsonBodyRoute()(target, key, Object.getOwnPropertyDescriptor(target, key)!);
+      JsonBodyRoute(options)(target, key, Object.getOwnPropertyDescriptor(target, key)!);
     }
   };
 
@@ -73,8 +84,20 @@ export class JsonBodyInterceptor implements NestInterceptor {
       if (!hasBody) {
         throw unreadableBodyException();
       }
+      this.leaveOut(context);
     }
     return next.handle();
+  }
+
+  /** Leaves the properties the route does not read out of its body, an object. */
+  private leaveOut(context: ExecutionContext): void {
+    const { readOnly = [] } = this.reflector.get(JsonBodyRoute, context.getHandler());
+    const { body } = context.switchToHttp().getRequest<Request>();
+    if (typeof body === 'object' && body !== null && !Array.isArray(body)) {
+      for (const property of readOnly) {
+        delete (body as Record<string, unknown>)[property];
+      }
+    }
   }
 
   private bodyKind(context: ExecutionContext): BodyKind {
