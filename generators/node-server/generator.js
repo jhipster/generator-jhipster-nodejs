@@ -2,6 +2,7 @@ import { TEMPLATES_WEBAPP_SOURCES_DIR } from 'generator-jhipster';
 import BaseApplicationGenerator from 'generator-jhipster/generators/base-application';
 import { getEnumReferencesToWrite } from 'generator-jhipster/generators/base-application/support';
 import { createNeedleCallback } from 'generator-jhipster/generators/base-core/support';
+import { getInitialUsersCredentials } from 'generator-jhipster/generators/common/support';
 import { createKeyStore, formatDocAsApiDescription, formatDocAsJavaDoc } from 'generator-jhipster/generators/java/support';
 import { createBase64Secret, createReproducibleBase64Secret, mutateData, mutateDefaults } from 'generator-jhipster/utils';
 
@@ -604,6 +605,31 @@ export default class extends BaseApplicationGenerator {
 
   get [BaseApplicationGenerator.DEFAULT]() {
     return this.asDefaultTaskGroup({
+      prepareTestCredentials({ application }) {
+        // The administrator the end-to-end tests of the server log in with, one of the initial users in the test profile.
+        // The test profile activates the secret-samples one (its group in application.yml): the access of both, in their order.
+        const initialUsers = application.initialUsers.map(({ profiles = {}, ...initialUser }) => ({
+          ...initialUser,
+          profiles: {
+            test: Object.entries(profiles)
+              .filter(([profile]) => ['test', 'secret-samples'].includes(profile))
+              .reduce(
+                (values, [, access]) => ({
+                  ...values,
+                  ...(access.password || access.passwordHash ? { password: undefined, passwordHash: undefined } : {}),
+                  ...access,
+                }),
+                {},
+              ),
+          },
+        }));
+        const { defaultAdminUsername: username, defaultAdminPassword: password } = getInitialUsersCredentials(initialUsers, application, {
+          loginProfiles: ['test'],
+        });
+        application.nodejsTestAdmin = username
+          ? { username, password, email: application.initialUsers.find(({ login }) => login === username).email }
+          : undefined;
+      },
       prepareColumnTransformers({ application, entities }) {
         // The transformers the columns of an entity use, imported by its entity.
         for (const entity of entities.filter(entity => !entity.skipServer)) {
