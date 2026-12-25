@@ -12,6 +12,7 @@ import {
   type MigrationForeignKey,
   type MigrationJoinColumn,
   addColumns,
+  addNotNullConstraints,
   createForeignKeys,
   createJoinTable,
   createTable,
@@ -44,6 +45,12 @@ export interface JsonMigrationColumn {
   /** A uuid TypeORM generates. */
   generated?: 'uuid';
   constraints?: { primaryKey?: boolean; nullable?: boolean; unique?: boolean };
+  /** The value the rows of the table get for an added column, as the API exchanges it, like the value of a column of Liquibase. */
+  value?: string | number | boolean;
+  /** The type of the value when the database stores another one, like the one of the rows loaded. */
+  valueType?: 'duration';
+  /** The same as an expression of the database. */
+  valueComputed?: string;
 }
 
 /** A column of a join table of a JSON migration, with its foreign key. */
@@ -73,7 +80,7 @@ export interface JsonMigrationDataColumn {
 /**
  * A change of a JSON migration, named like the change of a Liquibase changelog it does, but createJoinTable, the join table
  * of a many-to-many relationship as TypeORM creates it. A foreign key is known by its column (baseColumnNames), its name
- * being the one TypeORM gives it. loadData loads the rows of a JSON file of the folder of the migrations (file, a list of
+ * being the one TypeORM gives it. addNotNullConstraint is refused while a row has no value in its columns. loadData loads the rows of a JSON file of the folder of the migrations (file, a list of
  * objects, the values by the name of their column, as the API exchanges them) into a table that has none. loadUpdateData
  * gives the values of the rows of such a file to the rows of a table, in the order of its primary key, the ones without a
  * value in those columns.
@@ -81,6 +88,7 @@ export interface JsonMigrationDataColumn {
 export type JsonMigrationChange =
   | { createTable: { tableName: string; columns: JsonMigrationColumn[]; relationUniques?: string[] } }
   | { addColumn: { tableName: string; columns: JsonMigrationColumn[]; relationUniques?: string[] } }
+  | { addNotNullConstraint: { tableName: string; columns: { name: string }[] } }
   | { dropColumn: { tableName: string; columns: { name: string }[] } }
   | {
       addForeignKeyConstraint: {
@@ -147,9 +155,17 @@ const javascriptTypes: Record<string, ColumnType> = { String, Number, Boolean, D
 const columnType = (type: string): ColumnType => javascriptTypes[type] ?? (type as ColumnType);
 
 /** The column of schema.ts of a column of a JSON migration. */
-const migrationColumn = ({ constraints = {}, autoIncrement, generated, type, ...column }: JsonMigrationColumn): MigrationColumn => ({
+const migrationColumn = ({
+  constraints = {},
+  autoIncrement,
+  generated,
+  type,
+  valueType,
+  ...column
+}: JsonMigrationColumn): MigrationColumn => ({
   ...column,
   type: columnType(type),
+  ...(valueType ? { toDatabase: valueTypes[valueType] } : {}),
   primary: constraints.primaryKey ?? false,
   nullable: !constraints.primaryKey && (constraints.nullable ?? true),
   unique: constraints.unique ?? false,
@@ -194,6 +210,7 @@ const readRows = (file: string): Record<string, unknown>[] => {
 const CHANGES = [
   'createTable',
   'addColumn',
+  'addNotNullConstraint',
   'dropColumn',
   'addForeignKeyConstraint',
   'dropForeignKeyConstraint',
@@ -242,6 +259,13 @@ const runChange = async (queryRunner: QueryRunner, change: JsonMigrationChange):
   } else if ('addColumn' in change) {
     const { tableName, columns, relationUniques } = change.addColumn;
     await addColumns(queryRunner, tableName, columns.map(migrationColumn), { relationUniques });
+  } else if ('addNotNullConstraint' in change) {
+    const { tableName, columns } = change.addNotNullConstraint;
+    await addNotNullConstraints(
+      queryRunner,
+      tableName,
+      columns.map(column => column.name),
+    );
   } else if ('dropColumn' in change) {
     const { tableName, columns } = change.dropColumn;
     await dropColumns(

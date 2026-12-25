@@ -254,6 +254,12 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
   "server/src/common/database/pagination.entity.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/sqlite.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/sqlite.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/dto/dto-support.spec.ts": {
     "stateCleared": "modified",
   },
@@ -360,6 +366,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "server/src/config/tls/keystore-samples.p12": {
+    "stateCleared": "modified",
+  },
+  "server/src/custom-migrations.ts": {
     "stateCleared": "modified",
   },
   "server/src/entities/enumeration/my-enum.ts": {

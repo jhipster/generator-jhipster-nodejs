@@ -1,0 +1,21 @@
+<%_ if (databaseTypeSql) { _%>
+import type { MigrationClass } from './migrations/support/json-migration.ts';
+<%_ } else { _%>
+import type { MigrationInterface } from 'typeorm';
+
+/** The class of a migration of TypeORM. */
+type MigrationClass = new () => MigrationInterface;
+<%_ } _%>
+<%_ if (nodejsCustomMigrations.length > 0) { _%>
+
+  <%_ for (const { className, fileName } of nodejsCustomMigrations) { _%>
+import { <%- className %> } from './migrations/<%- fileName %>.ts';
+  <%_ } _%>
+<%_ } _%>
+
+/**
+ * The migrations of your own, which the application runs with the ones JHipster generates (orm.config.ts): import the class
+ * of a migration of src/migrations and add it here. TypeORM runs them in the order of the timestamp ending the name of
+ * their class, whatever their place. This file is written once: the next generations keep it.
+ */
+export const customMigrations: MigrationClass[] = [<%- nodejsCustomMigrations.map(({ className }) => className).join(', ') %>];

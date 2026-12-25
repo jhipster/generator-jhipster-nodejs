@@ -558,6 +558,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/common/database/pagination.entity.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/sqlite.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/sqlite.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/dto/dto-support.spec.ts": {
     "stateCleared": "modified",
   },
@@ -664,6 +670,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/config/tls/keystore-samples.p12": {
+    "stateCleared": "modified",
+  },
+  "server/src/custom-migrations.ts": {
     "stateCleared": "modified",
   },
   "server/src/main.ts": {
@@ -1004,6 +1013,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/common/database/pagination.entity.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/sqlite.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/sqlite.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/dto/dto-support.spec.ts": {
     "stateCleared": "modified",
   },
@@ -1110,6 +1125,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/config/tls/keystore-samples.p12": {
+    "stateCleared": "modified",
+  },
+  "server/src/custom-migrations.ts": {
     "stateCleared": "modified",
   },
   "server/src/i18n/messages.properties": {
@@ -1513,6 +1531,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/common/database/pagination.entity.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/sqlite.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/sqlite.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/dto/dto-support.spec.ts": {
     "stateCleared": "modified",
   },
@@ -1619,6 +1643,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/src/config/tls/keystore-samples.p12": {
+    "stateCleared": "modified",
+  },
+  "server/src/custom-migrations.ts": {
     "stateCleared": "modified",
   },
   "server/src/main.ts": {
@@ -2014,12 +2041,15 @@ has its table created after the migration dropping it, among the migrations of t
 join tables referencing it after its table. The changes are the changelogs JHipster
 records in the \`objects\` of \`.yo-rc.json\`, one for each change of the database schema of an entity: keep them with the
 migrations, the migrations of the application are the ones of its changelogs. A field changed (its type, its
-validations) and a table renamed are not migrated, the generation warning of them, a dropped column or table keeps none
-of its values, the generation removing an entity warning of the tables its migration drops, and a required field added
-to a table having rows needs a migration of your own giving them a value (\`npm run typeorm:migration:generate\`).
+validations), a relationship no longer required and a table renamed are not migrated, the generation warning of them, and
+a dropped column or table keeps none of its values, the generation removing an entity warning of the tables its migration
+drops. \`<changelogDate>-UpdatedEntityRequiredFields<Entity>.json\` makes required the columns of the required fields and
+relationships added, and of the relationships made required: the application does not start while a row of the table has
+no value in one of them, telling the ones to fill, by hand or with a migration of your own run before it.
 
-The application runs the migrations [src/orm.config.ts](src/orm.config.ts) lists: import the class of a migration of
-your own and add it to \`migrations\`, so the application runs it at startup, like the ones JHipster adds. The
+The application runs the migrations [src/orm.config.ts](src/orm.config.ts) lists, the ones JHipster adds, and the ones of
+[src/custom-migrations.ts](src/custom-migrations.ts): import the class of a migration of your own there and add it to
+\`customMigrations\`, so the application runs it at startup. That file is written once, the next generations keep it. The
 \`typeorm:migration:run\` script runs every migration of the \`src/migrations\` folder (built in \`dist/migrations\`), the
 JSON ones included.
 
@@ -2418,6 +2448,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/common/database/pagination.entity.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/sqlite.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/sqlite.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/dto/dto-support.spec.ts": {
     "stateCleared": "modified",
   },
@@ -2524,6 +2560,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/config/tls/keystore-samples.p12": {
+    "stateCleared": "modified",
+  },
+  "server/src/custom-migrations.ts": {
     "stateCleared": "modified",
   },
   "server/src/i18n/messages.properties": {

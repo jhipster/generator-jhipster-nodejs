@@ -4,6 +4,7 @@ export * from './mail-templates.js';
 export * from './columns.js';
 export * from './api-fake-data.js';
 export * from './migrations.js';
+export * from './custom-migrations.js';
 export * from './entity-paths.js';
 export * from './entity-authorities.js';
 export * from './validators.js';

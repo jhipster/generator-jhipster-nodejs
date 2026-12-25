@@ -4,6 +4,7 @@ import {
   CONSTRAINTS_TIMESTAMP_OFFSET,
   FAKE_DATA_TIMESTAMP_OFFSET,
   MIGRATION_TIMESTAMP_OFFSET,
+  changedColumnFields,
   changelogChanges,
   changelogDateToTimestamp as toTimestamp,
   changelogMigrations,
@@ -23,6 +24,7 @@ import {
   updatedConstraintsMigration,
   updatedEntityMigration,
   updatedFakeDataMigration,
+  updatedRequiredFieldsMigration,
   userAuthorityJoinTable,
 } from './migrations.js';
 
@@ -694,6 +696,32 @@ describe('fakeDataMigration', () => {
     expect(migration.fakeData.rows.slice(0, 2)).toEqual([{ pages: 'pages 0', readingTime: 'PT0S' }, { pages: 'pages 1' }]);
   });
 
+  it('gives the join columns an update makes required the rows of the other entity, each its own for a one-to-one', () => {
+    const tag = {
+      name: 'Tag',
+      entityClass: 'Tag',
+      entityTableName: 'tag',
+      fields: [],
+      persistableRelationships: [],
+      primaryKey: { name: 'id' },
+    };
+    const authority = { builtInAuthority: true, entityTableName: 'jhi_authority', primaryKey: { name: 'id' } };
+    const requiredRelationships = [
+      { relationshipFieldName: 'tag', otherEntity: tag, columnRequired: true },
+      { relationshipFieldName: 'role', otherEntity: authority, columnRequired: true, relationshipOneToOne: true },
+    ];
+    const migration = updatedFakeDataMigration(
+      { entity: profile, changelogDate: '20240102000000', addedFields: [], requiredRelationships },
+      { ...application, generateBuiltInUserEntity: true, generateBuiltInAuthorityEntity: true },
+    );
+
+    expect(migration.changes[0].loadUpdateData.columns).toEqual([
+      { name: 'tagId', type: expect.any(String), referencedTableName: 'tag', referencedColumnNames: 'id' },
+      { name: 'roleId', type: expect.any(String), referencedTableName: 'jhi_authority', referencedColumnNames: 'id' },
+    ]);
+    expect(migration.fakeData.rows.slice(0, 3)).toEqual([{ tagId: 1, roleId: 1 }, { tagId: 2, roleId: 2 }, { tagId: 3 }]);
+  });
+
   it('gives no fake data to the fields added to an entity without fake data, nor without an added field', () => {
     const pages = fakeField({ fieldName: 'pages' });
     const changes = { entity: profile, changelogDate: '20240102000000', addedFields: [pages] };
@@ -994,5 +1022,145 @@ describe('changelogMigrations', () => {
         rollback: [],
       },
     });
+  });
+});
+
+describe('the required fields an update adds', () => {
+  const field = (fieldName, fieldType, options = {}) => ({
+    fieldName,
+    fieldNameAsDatabaseColumn: fieldName,
+    fieldType,
+    nodejsFieldType: 'string',
+    fieldValidationRequired: true,
+    ...options,
+  });
+  const entity = { name: 'Patient', entityClass: 'Patient', entityTableName: 'patient', relationships: [] };
+  const changelogDate = '20231215172515';
+  const timestamp = changelogDateToTimestamp(changelogDate) + MIGRATION_TIMESTAMP_OFFSET;
+  const phone = field('phone', 'String');
+  const level = field('level', 'Integer', { fieldTypeNumeric: true, options: { defaultValue: '3' } });
+  const active = field('active', 'Boolean', { fieldTypeBoolean: true, defaultValue: 'true' });
+  const stay = field('stay', 'Duration', { nodejsColumnType: 'bigint', nodejsColumnTransformer: 'duration', defaultValue: 'PT2H' });
+  const since = field('since', 'Instant', { nodejsFieldType: 'Date', defaultValueComputed: 'CURRENT_TIMESTAMP' });
+  const note = field('note', 'String', { fieldValidationRequired: false });
+
+  it('adds their columns nullable, with their default value for the rows of the table', () => {
+    const { changes } = updatedEntityMigration({
+      entity,
+      changelogDate,
+      addedFields: [phone, level, active, stay, since, note],
+      removedFields: [],
+    });
+    expect(changes).toEqual([
+      {
+        addColumn: {
+          tableName: 'patient',
+          columns: [
+            { name: 'phone', type: 'String' },
+            { name: 'level', type: 'String', value: 3 },
+            { name: 'active', type: 'String', value: true },
+            { name: 'stay', type: 'bigint', value: 'PT2H', valueType: 'duration' },
+            { name: 'since', type: 'Date', valueComputed: 'CURRENT_TIMESTAMP' },
+            { name: 'note', type: 'String' },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('gives a duration by its nanoseconds in every form Duration.parse of Java reads, and one already in nanoseconds as it is', () => {
+    const columnOf = defaultValue => {
+      const [{ addColumn }] = updatedEntityMigration({
+        entity,
+        changelogDate,
+        addedFields: [{ ...stay, defaultValue }],
+        removedFields: [],
+      }).changes;
+      return addColumn.columns[0];
+    };
+    for (const value of ['-PT2H', '+PT2H', 'pt2h']) {
+      expect(columnOf(value)).toEqual({ name: 'stay', type: 'bigint', value, valueType: 'duration' });
+    }
+    expect(columnOf('7200000000000')).toEqual({ name: 'stay', type: 'bigint', value: '7200000000000' });
+  });
+
+  it('adds their not null constraints in a migration of its own, after the fake data and with room for one filling the rows', () => {
+    expect(updatedRequiredFieldsMigration({ entity, changelogDate, addedFields: [phone, level, note] })).toMatchObject({
+      className: `UpdatedEntityRequiredFieldsPatient${timestamp + 500}`,
+      fileName: '20231215172515-UpdatedEntityRequiredFieldsPatient',
+      // The one without a default value.
+      columnsToFill: ['phone'],
+      changes: [{ addNotNullConstraint: { tableName: 'patient', columns: [{ name: 'phone' }, { name: 'level' }] } }],
+      rollback: [],
+    });
+    expect(updatedRequiredFieldsMigration({ entity, changelogDate, addedFields: [note] })).toBeUndefined();
+    const requiredRelationships = [{ relationshipFieldName: 'doctor', otherEntity: { primaryKey: { name: 'id' } } }];
+    expect(updatedRequiredFieldsMigration({ entity, changelogDate, addedFields: [level], requiredRelationships })).toMatchObject({
+      columnsToFill: ['doctorId'],
+      changes: [{ addNotNullConstraint: { tableName: 'patient', columns: [{ name: 'level' }, { name: 'doctorId' }] } }],
+    });
+    expect(migrationOfFile('20231215172515-UpdatedEntityRequiredFieldsPatient').className).toBe(
+      `UpdatedEntityRequiredFieldsPatient${timestamp + 500}`,
+    );
+  });
+});
+
+describe('the changes of an update changelog', () => {
+  const relationship = (relationshipName, columnRequired, others = {}) => ({
+    relationshipName,
+    relationshipType: 'many-to-one',
+    ownerSide: true,
+    columnRequired,
+    ...others,
+  });
+
+  it('tells the relationships whose join column becomes required, and the ones no longer required', () => {
+    const entity = {
+      fields: [],
+      relationships: [
+        relationship('added', true),
+        relationship('optional', undefined),
+        relationship('tags', true, { relationshipType: 'many-to-many' }),
+        relationship('made', true),
+        relationship('kept', true, { onDelete: 'CASCADE' }),
+        relationship('released', undefined),
+      ],
+    };
+    const { requiredRelationships, optionalRelationships } = changelogChanges(
+      {
+        addedFields: [],
+        removedFields: [],
+        addedRelationships: ['added', 'optional', 'tags'],
+        removedRelationships: [],
+        recreatedRelationships: [],
+        optionsChangedRelationships: ['made', 'kept', 'released'],
+        previousEntity: {
+          fields: [],
+          relationships: [relationship('made', undefined), relationship('kept', true), relationship('released', true)],
+        },
+      },
+      entity,
+      [],
+    );
+    expect(requiredRelationships.map(({ relationshipName }) => relationshipName)).toEqual(['added', 'made']);
+    expect(optionalRelationships.map(({ relationshipName }) => relationshipName)).toEqual(['released']);
+  });
+
+  it('leaves out of the changed fields the ones changed in their default value only', () => {
+    const paidAt = { fieldName: 'paidAt', fieldType: 'Instant' };
+    const code = { fieldName: 'code', fieldType: 'String' };
+    expect(
+      changedColumnFields({
+        changedFields: ['paidAt', 'code'],
+        previousEntity: { fields: [paidAt, code] },
+        entity: {
+          fields: [
+            { ...paidAt, defaultValueComputed: 'now()' },
+            { ...code, columnRequired: true, defaultValue: 'A' },
+          ],
+        },
+      }),
+    ).toEqual(['code']);
+    expect(changedColumnFields({})).toEqual([]);
   });
 });

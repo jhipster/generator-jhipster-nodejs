@@ -46,6 +46,12 @@ export const serverFiles = {
     },
     {
       path: SERVER_NODEJS_DIR,
+      // The connections of SQLite, the database of the dev and the test profiles at least.
+      condition: ctx => ctx.databaseTypeSql,
+      templates: ['src/common/database/sqlite.ts', 'src/common/database/sqlite.spec.ts'],
+    },
+    {
+      path: SERVER_NODEJS_DIR,
       // The tables of the built-in users (SQL), the schema synchronized from the entities (MongoDB, its indices).
       condition: ctx => ctx.databaseTypeMongodb || ctx.generateBuiltInUserEntity || ctx.generateBuiltInAuthorityEntity,
       templates: ['src/migrations/1570200270081-CreateTables.ts'],
@@ -150,6 +156,8 @@ export const serverFiles = {
         'src/tls.spec.ts',
         'src/app.module.ts',
         'src/orm.config.ts',
+        // The migrations of the developer, written once.
+        { file: 'src/custom-migrations.ts', override: false },
         'tsconfig.build.json',
         'src/management/management.controller.spec.ts',
         'src/management/health.controller.spec.ts',
