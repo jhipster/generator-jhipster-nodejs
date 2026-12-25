@@ -16,9 +16,11 @@ import {
   MoreThan,
   MoreThanOrEqual,
   Not,
+  Raw,
 } from 'typeorm';
 
 import { ProblemException, validationProblem } from '../errors/problem.exception.ts';
+import { uuidOf } from '../uuid.ts';
 
 import { QueryParameters } from './pageable.ts';
 
@@ -30,9 +32,16 @@ export type CriteriaKind = 'equality' | 'range' | 'string';
 
 /**
  * A property of the criteria of an entity: the property it filters (`country.id` for `countryId`, the id of the related
- * record), its kind and the type of its values in the request.
+ * record), its kind and the type of its values in the request. The one of a relationship to many records (`tagId`) filters
+ * the id of the entity, by the condition its related records meet (related).
  */
-export type CriteriaProperty = { property: string; kind: CriteriaKind; type: CriteriaType; values?: string[] };
+export type CriteriaProperty = {
+  property: string;
+  kind: CriteriaKind;
+  type: CriteriaType;
+  values?: string[];
+  related?: (operator: FindOperator<unknown>) => FindOperator<unknown>;
+};
 
 /**
  * The type of the values of a property of the criteria in the request, converted for the query: a text, of the values of
@@ -40,15 +49,19 @@ export type CriteriaProperty = { property: string; kind: CriteriaKind; type: Cri
  */
 export type CriteriaType = 'string' | 'number' | 'boolean' | 'date' | 'localDate' | 'uuid';
 
-/** The options of a @Filterable property: its kind, the type of its values, and the values of an enum. */
-type FilterableOptions = { kind: CriteriaKind; type: CriteriaType; values?: string[] };
+/**
+ * The options of a @Filterable property: its kind, the type of its values, the values of an enum, and the name of a
+ * relationship to many records in the request (`tagId` for `tags`).
+ */
+type FilterableOptions = { kind: CriteriaKind; type: CriteriaType; values?: string[]; name?: string };
 
 /** The filterable properties of the entities, by their class: the ones of their @Filterable decorators. */
 const filterables = new WeakMap<object, Map<string, FilterableOptions>>();
 
 /**
  * A property of an entity its lists filter on, based on a filter of the criteria of the JHipster reference application: a
- * column, or a relationship to one record, filtered by the id of the related record (`countryId` for `country`).
+ * column, or a relationship, filtered by the id of the related record (`countryId` for `country`), of any of the related
+ * records when it has many (`tagId` for `tags`).
  */
 export const Filterable =
   (options: FilterableOptions): PropertyDecorator =>
@@ -56,6 +69,33 @@ export const Filterable =
     const properties = filterables.get(target.constructor) ?? new Map<string, FilterableOptions>();
     properties.set(String(propertyKey), options);
     filterables.set(target.constructor, properties);
+  };
+
+let relatedFilters = 0;
+
+/**
+ * The condition of the id of an entity with a related record, one of many, whose id meets an operator (IsNull: without any),
+ * based on the JHipster reference application. A subquery: a join of the list would load, with each record, only the
+ * related records that meet it.
+ */
+const relatedCondition =
+  (metadata: EntityMetadata, relation: string, relatedId: string) =>
+  (operator: FindOperator<unknown>): FindOperator<unknown> => {
+    const records = metadata.dataSource
+      .createQueryBuilder()
+      .select(`filtered.${metadata.primaryColumns[0].propertyName}`)
+      .from(metadata.target, 'filtered')
+      .leftJoin(`filtered.${relation}`, 'related')
+      .where({ [relation]: { [relatedId]: operator } });
+    // The parameters named for this subquery: the query of the list and its other subqueries have their own.
+    const prefix = `related${relatedFilters++}`;
+    const parameters: Record<string, unknown> = {};
+    let sql = records.getQuery();
+    for (const [name, value] of Object.entries(records.getParameters())) {
+      parameters[`${prefix}_${name}`] = value;
+      sql = sql.replace(new RegExp(String.raw`:${name}\b`, 'g'), `:${prefix}_${name}`);
+    }
+    return Raw(id => `${id} IN (${sql})`, parameters);
   };
 
 const criteriaOfEntities = new WeakMap<EntityMetadata, Record<string, CriteriaProperty>>();
@@ -68,11 +108,14 @@ export const criteriaOf = (metadata: EntityMetadata): Record<string, CriteriaPro
   let criteria = criteriaOfEntities.get(metadata);
   if (!criteria) {
     criteria = {};
-    for (const [propertyName, { kind, type, values }] of filterables.get(metadata.target as object) ?? []) {
+    for (const [propertyName, { kind, type, values, name }] of filterables.get(metadata.target as object) ?? []) {
       const relation = metadata.relations.find(each => each.propertyName === propertyName);
       if (relation) {
         const id = relation.inverseEntityMetadata.primaryColumns[0].propertyName;
-        criteria[`${propertyName}Id`] = { property: `${propertyName}.${id}`, kind, type };
+        criteria[name ?? `${propertyName}Id`] =
+          relation.isOneToMany || relation.isManyToMany
+            ? { property: metadata.primaryColumns[0].propertyName, kind, type, related: relatedCondition(metadata, propertyName, id) }
+            : { property: `${propertyName}.${id}`, kind, type };
       } else {
         criteria[propertyName] = { property: propertyName, kind, type, values };
       }
@@ -93,8 +136,6 @@ const operatorsOf: Record<CriteriaKind, string[]> = {
 
 /** A value of another type than the property of its parameter. */
 class TypeMismatch extends Error {}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const booleanOf = (value: string): boolean => {
   if (value !== 'true' && value !== 'false') throw new TypeMismatch();
@@ -119,7 +160,12 @@ const valueOf = (value: string, { type, values }: CriteriaProperty): unknown => 
   if (type === 'localDate' && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)))) {
     throw new TypeMismatch();
   }
-  if ((type === 'uuid' && !UUID.test(value)) || (values && !values.includes(value))) {
+  if (type === 'uuid') {
+    const uuid = uuidOf(value);
+    if (uuid === undefined) throw new TypeMismatch();
+    return uuid;
+  }
+  if (values && !values.includes(value)) {
     throw new TypeMismatch();
   }
   return value;
@@ -185,7 +231,8 @@ export const criteriaWhere = <T>(query: ParsedQs, criteria: Record<string, Crite
     // in and notIn: given once separated by commas or repeated.
     const values = ['in', 'notIn'].includes(operator) ? [valuesOf(value).join(',')] : valuesOf(value);
     try {
-      operators.push(...values.map(each => operatorOf(operator, each, property)));
+      const { related = (each: FindOperator<unknown>): FindOperator<unknown> => each } = property;
+      operators.push(...values.map(each => related(operatorOf(operator, each, property))));
     } catch (error) {
       if (!(error instanceof TypeMismatch)) throw error;
       mismatches.push(key);
@@ -196,7 +243,9 @@ export const criteriaWhere = <T>(query: ParsedQs, criteria: Record<string, Crite
     const objectName = criteriaNames.get(criteria) ?? 'criteria';
     throw new ProblemException(
       HttpStatus.BAD_REQUEST,
-      validationProblem(mismatches.map(field => ({ objectName, field, message: `Failed to convert the value of ${field}`, code: 'typeMismatch' }))),
+      validationProblem(
+        mismatches.map(field => ({ objectName, field, message: `Failed to convert the value of ${field}`, code: 'typeMismatch' })),
+      ),
     );
   }
   const where: Record<string, unknown> = {};

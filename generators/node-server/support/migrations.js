@@ -211,6 +211,20 @@ export const fieldColumn = field => {
 };
 
 /**
+ * The columns of the UUIDs a client gives, stored as it gave them by the former versions of the application: the UUID
+ * fields, and the id of an entity whose client gives it. The migration LowerCaseUuids puts them in lower case; the columns
+ * referencing an id are the ones of the foreign keys of the database.
+ * @returns {{ table: string, column: string, unique: boolean }[]}
+ */
+export const givenUuidColumns = entities =>
+  entities.flatMap(({ entityTableName: table, primaryKey, fields }) => [
+    ...(primaryKey?.typeUUID && !primaryKey.autoGenerate ? [{ table, column: primaryKey.name, unique: true }] : []),
+    ...fields
+      .filter(field => field.fieldType === 'UUID' && !field.id && !field.transient)
+      .map(field => ({ table, column: field.fieldNameAsDatabaseColumn, unique: Boolean(field.fieldValidationUnique) })),
+  ]);
+
+/**
  * The camelCase of the default naming strategy of TypeORM, the names it gives the join columns and the columns of the join
  * tables: unlike the one of lodash, it keeps the case of the letters it does not join (mainURL_id is mainURLId).
  */

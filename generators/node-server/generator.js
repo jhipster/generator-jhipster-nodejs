@@ -8,7 +8,7 @@ import { createBase64Secret, createReproducibleBase64Secret, mutateData, mutateD
 import { SERVER_NODEJS_SRC_DIR } from '../generator-nodejs-constants.js';
 
 import { entityFiles } from './entity-files.js';
-import { criteriaFiles, serverFiles } from './files.js';
+import { criteriaFiles, readOnlyRecordsFiles, serverFiles } from './files.js';
 import {
   MIGRATION_TIMESTAMP_OFFSET,
   addYamlProperties,
@@ -19,8 +19,10 @@ import {
   fieldColumnTypeImports,
   fieldIntegerDigits,
   fieldTypeValidators,
+  fieldValueTransform,
   getDatabasePort,
   getNodeDevDatabaseType,
+  givenUuidColumns,
   hasRuntimeColumnTypes,
   insertSortedImport,
   invalidTypeValue,
@@ -550,6 +552,7 @@ export default class extends BaseApplicationGenerator {
           // The digits a BigDecimal takes before its decimal point, the ones of its column (support/validators.js).
           nodejsIntegerDigits: fieldIntegerDigits(field, application),
           nodejsTypeValidators: fieldTypeValidators(field, application),
+          nodejsValueTransform: fieldValueTransform(field),
           nodejsInvalidTypeValue: invalidTypeValue(field),
         });
         // The fake value of the field as the API exchanges it, generated when a template calls it (after its faker seed).
@@ -562,6 +565,17 @@ export default class extends BaseApplicationGenerator {
       prepareEntityAuthorities({ entity }) {
         // The roles of the endpoints of the entity (support/entity-authorities.js), once JHipster prepared its authorities.
         mutateDefaults(entity, entityRoles(entity));
+      },
+      prepareUpdatableEntity({ entity }) {
+        // Whether the REST API updates the entity: like the reference application, a read-only one has no method that writes.
+        mutateDefaults(entity, { nodejsUpdatable: !entity.readOnly && entity.updatableEntity });
+      },
+      skipBrowserCreationTests({ entity }) {
+        // The browser tests (Cypress, Playwright) create the records of the required relationships by the REST API, which
+        // has no POST for a read-only entity.
+        if (entity.requiredRelationships?.some(({ otherEntity }) => otherEntity.readOnly)) {
+          mutateData(entity, { __override__: true, e2eSkipCreateTest: true });
+        }
       },
     });
   }
@@ -638,6 +652,7 @@ export default class extends BaseApplicationGenerator {
           application.nodejsUserPrimaryKeyColumn = { ...userPrimaryKeyColumn, type: typescriptColumnType(userPrimaryKeyColumn.type) };
           application.nodejsUserAuthorityJoinTable = userAuthorityJoinTable(application);
         }
+        application.nodejsGivenUuidColumns = givenUuidColumns(entities.filter(entity => !entity.skipServer && entity.entityDomainLayer));
         // The migrations of the entities are the ones of their changelogs (the migrations generator).
         for (const entity of entities.filter(entity => !entity.skipServer && entity.entityDomainLayer)) {
           // The join tables of the entity, its @JoinTable the same as its constraints migration.
@@ -826,6 +841,12 @@ export default class extends BaseApplicationGenerator {
         // The criteria shared by the entities whose lists are filtered.
         if (entities.some(entity => !entity.skipServer && entity.nodejsCriteria)) {
           await this.writeFiles({ sections: criteriaFiles, context: application });
+        }
+      },
+      async writeReadOnlyRecordsFiles({ application, entities }) {
+        // The records of the read-only entities their end-to-end tests read.
+        if (entities.some(entity => !entity.skipServer && entity.entityRestLayer && entity.readOnly)) {
+          await this.writeFiles({ sections: readOnlyRecordsFiles, context: application });
         }
       },
     });

@@ -1,0 +1,20 @@
+import type { MigrationInterface, QueryRunner } from 'typeorm';
+
+import { lowerCaseUuids } from './support/uuids.ts';
+
+/**
+ * Puts in lower case the UUIDs a former version of the application stored as the client gave them: the application reads
+ * and compares them in lower case. A new database runs it before its tables, with nothing to change.
+ */
+export class LowerCaseUuids1570200490073 implements MigrationInterface {
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await lowerCaseUuids(queryRunner, [
+<%_ for (const { table, column, unique } of nodejsGivenUuidColumns) { _%>
+      { table: '<%- table %>', column: '<%- column %>', unique: <%- unique %> },
+<%_ } _%>
+    ]);
+  }
+
+  /** The former case is not kept, and tells no value apart. */
+  public async down(_queryRunner: QueryRunner): Promise<void> {}
+}

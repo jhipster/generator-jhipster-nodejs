@@ -1,0 +1,82 @@
+import { Logger } from '@nestjs/common';
+import type { QueryRunner } from 'typeorm';
+
+/** A column of the UUIDs a client gives, and whether no two rows share a value (a primary key or a unique field). */
+export interface UuidColumn {
+  table: string;
+  column: string;
+  unique: boolean;
+}
+
+/** The databases comparing the texts by their case: the other ones find a UUID whatever its case. */
+const CASE_SENSITIVE_DATABASES = ['better-sqlite3', 'postgres', 'oracle'];
+
+const warnOfUpperCase = (count: number, { table, column }: UuidColumn): void => {
+  if (count > 0) {
+    new Logger('LowerCaseUuids').warn(
+      `${count} UUIDs of ${table}.${column} are in upper case, which the application does not find: change them, and the rows referencing them`,
+    );
+  }
+};
+
+/**
+ * Puts the UUIDs of columns of a text type in lower case, and the ones of the foreign keys referencing them with them. A
+ * UUID a unique column has twice, in different cases, is kept as it is with the rows referencing it, and logged: which
+ * row to keep is a choice of the owner of the data. On Oracle all of them are kept and logged: it commits each change of a
+ * table, a foreign key among them, so a migration that fails could not be undone.
+ */
+export const lowerCaseUuids = async (queryRunner: QueryRunner, columns: UuidColumn[]): Promise<void> => {
+  const { driver } = queryRunner.dataSource;
+  if (!CASE_SENSITIVE_DATABASES.includes(driver.options.type)) return;
+  const escape = (name: string): string => driver.escape(name);
+  const countUpperCase = async ({ table, column }: UuidColumn): Promise<number> => {
+    const [{ count }] = (await queryRunner.query(
+      `SELECT COUNT(*) AS ${escape('count')} FROM ${escape(table)} WHERE ${escape(column)} <> LOWER(${escape(column)})`,
+    )) as { count: unknown }[];
+    return Number(count);
+  };
+  if (driver.options.type === 'oracle') {
+    for (const given of columns) {
+      // A new database does not have the table yet.
+      if ((await queryRunner.hasTable(given.table)) && (await queryRunner.hasColumn(given.table, given.column))) {
+        warnOfUpperCase(await countUpperCase(given), given);
+      }
+    }
+    return;
+  }
+  const tables = await queryRunner.getTables();
+  // The name of a table without its schema.
+  const nameOf = (name: string): string => name.split('.').at(-1)!;
+  for (const given of columns) {
+    const { table: tableName, column: columnName, unique } = given;
+    const column = tables.find(({ name }) => nameOf(name) === tableName)?.findColumnByName(columnName);
+    // A table or a column this database does not have yet, or a type of the database for the UUIDs.
+    if (!column || !/char|text/i.test(column.type)) continue;
+    if ((await countUpperCase(given)) === 0) continue;
+    const table = escape(tableName);
+    const uuid = escape(columnName);
+    const references = tables.flatMap(referencing =>
+      referencing.foreignKeys
+        .filter(key => nameOf(key.referencedTableName) === tableName && key.referencedColumnNames[0] === columnName)
+        .map(key => ({ referencing, key })),
+    );
+    // SQLite does not check the foreign keys in a migration; PostgreSQL checks them at each statement.
+    const checked = driver.options.type === 'better-sqlite3' ? [] : references;
+    for (const { referencing, key } of checked) await queryRunner.dropForeignKey(referencing, key);
+    // The UUIDs the column has in different cases, read once.
+    const twins = `SELECT LOWER(${uuid}) FROM ${table} WHERE ${uuid} IS NOT NULL GROUP BY LOWER(${uuid}) HAVING COUNT(*) > 1`;
+    await queryRunner.query(
+      `UPDATE ${table} SET ${uuid} = LOWER(${uuid}) WHERE ${uuid} <> LOWER(${uuid})${unique ? ` AND LOWER(${uuid}) NOT IN (${twins})` : ''}`,
+    );
+    for (const { referencing, key } of references) {
+      const reference = escape(key.columnNames[0]);
+      // The rows whose related record changed: the UUID they have is no longer the one of a record.
+      await queryRunner.query(
+        `UPDATE ${escape(nameOf(referencing.name))} SET ${reference} = LOWER(${reference}) WHERE ${reference} <> LOWER(${reference}) ` +
+          `AND ${reference} NOT IN (SELECT ${uuid} FROM ${table} WHERE ${uuid} IS NOT NULL)`,
+      );
+    }
+    for (const { referencing, key } of checked) await queryRunner.createForeignKey(referencing, key);
+    warnOfUpperCase(await countUpperCase(given), given);
+  }
+};

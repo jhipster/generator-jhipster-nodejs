@@ -61,9 +61,9 @@
       validators.push('@IsOptional()');
     }
     // A value of another type is a bad request (400), but a Long or a BigDecimal given as a text is the number, like the
-    // contract of the backends (support/validators.js).
-    if (field.jsonTypeNumberOrText) {
-      validators.push('@Transform(numberFromString)');
+    // contract of the backends, and a UUID is stored in lower case (support/validators.js).
+    if (field.nodejsValueTransform) {
+      validators.push(`@Transform(${field.nodejsValueTransform})`);
     }
     validators.push(...field.nodejsTypeValidators);
     if (field.fieldIsEnum) {

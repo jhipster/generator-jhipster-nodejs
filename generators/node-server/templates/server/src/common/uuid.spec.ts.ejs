@@ -1,0 +1,14 @@
+import { describe, expect, it } from 'vitest';
+
+import { uuidOf } from './uuid.ts';
+
+describe('uuidOf', () => {
+  it('should give a UUID in lower case', () => {
+    expect(uuidOf('6F0E3C1A-9B7D-4E52-8A41-0C2D5B7E9F13')).toBe('6f0e3c1a-9b7d-4e52-8a41-0c2d5b7e9f13');
+    expect(uuidOf('6f0e3c1a-9b7d-4e52-8a41-0c2d5b7e9f13')).toBe('6f0e3c1a-9b7d-4e52-8a41-0c2d5b7e9f13');
+  });
+
+  it('should give no UUID for another value', () => {
+    expect(['ABC', '', 1, null, undefined, {}].map(uuidOf)).toEqual(Array(6).fill(undefined));
+  });
+});
