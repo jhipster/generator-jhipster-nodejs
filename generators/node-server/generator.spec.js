@@ -1247,6 +1247,83 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     });
   });
 
+  describe('with relationships to an entity some readers cannot read', () => {
+    const mapper = 'server/src/entities/visit/visit.mapper.ts';
+    const entity = 'server/src/entities/visit/visit.entity.ts';
+    const run = annotations =>
+      helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true }, [
+          {
+            name: 'Patient',
+            changelogDate: '20240101000000',
+            annotations: { entityAuthority: 'ROLE_ADMIN' },
+            fields: [
+              { fieldName: 'history', fieldType: 'String' },
+              { fieldName: 'name', fieldType: 'String' },
+            ],
+          },
+          {
+            name: 'Visit',
+            changelogDate: '20240101000001',
+            annotations,
+            pagination: 'pagination',
+            fields: [{ fieldName: 'note', fieldType: 'String' }],
+            relationships: [
+              { relationshipName: 'patient', otherEntityName: 'patient', otherEntityField: 'name', relationshipType: 'many-to-one' },
+              {
+                relationshipName: 'guest',
+                otherEntityName: 'patient',
+                relationshipType: 'many-to-many',
+                relationshipSide: 'left',
+              },
+            ],
+          },
+        ])
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint();
+    const readersWarnings = () => warnings().filter(warning => warning.includes('@EntityReadAuthority'));
+
+    describe('of an entity declaring who only reads it', () => {
+      beforeAll(() => run({ entityAuthority: 'ROLE_ADMIN', entityReadAuthority: 'ROLE_USER' }));
+
+      it('should give the related records by what the relationships show only', () => {
+        result.assertFileContent(mapper, "patient: relatedOf(entity.patient, ['id', 'name'])");
+        result.assertFileContent(mapper, "guests: entity.guests?.map(related => relatedOf(related, ['id']))");
+      });
+
+      it('should sort the lists by it only', () => {
+        result.assertFileContent(entity, "import { NotSortable } from '../../common/sortable-properties.ts';");
+        result.assertFileContent(entity, /@NotSortable\(\{ except: \['id', 'name'\] \}\)\s+patient\?:/);
+        result.assertFileContent('server/e2e/visit.e2e-spec.ts', '?sort=patient.name,desc');
+        result.assertFileContent('server/e2e/visit.e2e-spec.ts', '?sort=patient.history,asc');
+      });
+
+      it('should warn of it', () => {
+        expect(readersWarnings()).toEqual([
+          'Entity Visit returns only the id and the name of its patient relationship to ROLE_USER, who cannot read the entity Patient: the id and the name may be private too. To let them read it, add them to the @EntityReadAuthority of Patient; not to return it, restrict who reads Visit or remove the relationship.',
+          expect.stringContaining('returns only the id of its guest relationship to ROLE_USER'),
+        ]);
+      });
+    });
+
+    describe('of an entity declaring none', () => {
+      beforeAll(() => run({}));
+
+      it('should only warn of it', () => {
+        result.assertNoFileContent(mapper, 'relatedOf');
+        result.assertNoFileContent(entity, 'NotSortable');
+        expect(readersWarnings()).toEqual([
+          expect.stringContaining(
+            'Entity Visit returns all of its patient relationship to ROLE_USER, who cannot read the entity Patient. To',
+          ),
+          expect.stringContaining('returns all of its guest relationship'),
+        ]);
+      });
+    });
+  });
+
   describe('with the @NotSortable annotation of the JDL, like JHipster Spring Boot', () => {
     const country = { name: 'Country', changelogDate: '20240101000000', fields: [{ fieldName: 'name', fieldType: 'String' }] };
     const region = {

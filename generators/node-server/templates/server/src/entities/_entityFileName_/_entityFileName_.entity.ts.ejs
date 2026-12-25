@@ -121,6 +121,9 @@ export class <%- persistClass %> {
     <%_ } _%>
     <%_ if (relationship.notSortable) { _%>
     @NotSortable()
+    <%_ } else if (relationship.nodejsRelatedRestricted) { _%>
+    // Some readers of this entity cannot read the related one: the lists are sorted by what the responses give of it only.
+    @NotSortable({ except: [<%- relationship.nodejsShownProperties.map(property => `'${property}'`).join(', ') %>] })
     <%_ } _%>
     <%- relationshipFieldName %><%- relationship.relationshipRequired && relationship.persistableRelationship ? '!' : '?' %>: Relation<<%- otherEntityClass %>>;
 
@@ -147,6 +150,9 @@ export class <%- persistClass %> {
     <%_ } _%>
     <%_ if (relationship.notSortable) { _%>
     @NotSortable()
+    <%_ } else if (relationship.nodejsRelatedRestricted) { _%>
+    // Some readers of this entity cannot read the related one: the lists are sorted by what the responses give of it only.
+    @NotSortable({ except: [<%- relationship.nodejsShownProperties.map(property => `'${property}'`).join(', ') %>] })
     <%_ } _%>
     <%- relationshipFieldName %><%- relationship.relationshipRequired && relationship.persistableRelationship ? '!' : '?' %>: Relation<<%- otherEntityClass %>>;
 

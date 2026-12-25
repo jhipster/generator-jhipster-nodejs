@@ -244,6 +244,14 @@ _%>
   <%_ } else { _%>
     expect(read.<%- property %>).toMatchObject({ <%- otherId %>: related.<%- otherId %> });
   <%_ } _%>
+  <%_ if (relationship.nodejsRelatedRestricted) { _%>
+    // Some readers cannot read the related record: its id and what the relationship shows only, in every response.
+    const { body: list } = await request(server).get('/api/<%- entityApiUrl %>?size=2000').expect(200);
+    const listed = list.find((record: any) => record.<%- primaryKey.name %> === stored.<%- primaryKey.name %>);
+    for (const { <%- property %>: given } of [stored, read, listed]) {
+      expect(Object.keys(<%- collection ? 'given[0]' : 'given' %>).sort()).toEqual(<%- literal([...relationship.nodejsShownProperties].sort()) %>);
+    }
+  <%_ } _%>
   <%_ if (otherEntity.builtInUser) { _%>
     // The keys of the user never in a response, based on the JHipster reference application.
     expect(JSON.stringify(read.<%- property %>)).not.toMatch(/e2e-(activation|reset)-key/);

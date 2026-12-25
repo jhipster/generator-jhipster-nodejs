@@ -1,27 +1,32 @@
 import { EntityMetadata<%- databaseTypeMongodb ? ', FindOptionsOrder' : '' %> } from 'typeorm';
 
-/** The properties marked by @NotSortable, by the prototype of the class declaring them. */
-const notSortableProperties = new WeakMap<object, Set<string>>();
+/** The properties marked by @NotSortable, with their exceptions, by the prototype of the class declaring them. */
+const notSortableProperties = new WeakMap<object, Map<string, string[]>>();
 
 /**
  * Marks a property no list of the entity can be sorted by, based on the JHipster reference application: a
- * secret of the user, or a binary blob. On a relationship, no property of the related entity can be sorted by.
+ * secret of the user, or a binary blob. On a relationship, no property of the related entity can be sorted by, but the
+ * ones of except.
  */
-export function NotSortable(): PropertyDecorator {
+export function NotSortable({ except = [] }: { except?: string[] } = {}): PropertyDecorator {
   return (target, propertyKey) => {
-    const properties = notSortableProperties.get(target) ?? new Set<string>();
-    properties.add(String(propertyKey));
+    const properties = notSortableProperties.get(target) ?? new Map<string, string[]>();
+    properties.set(String(propertyKey), except);
     notSortableProperties.set(target, properties);
   };
 }
 
-/** Whether a property of the entity, or of a class it extends, is marked by @NotSortable. */
-const isNotSortable = (metadata: EntityMetadata, property: string): boolean => {
+/**
+ * Whether a property of the entity, or of a class it extends, is marked by @NotSortable: for a relationship, without an
+ * exception of the property of the related entity.
+ */
+const isNotSortable = (metadata: EntityMetadata, property: string, relatedProperty?: string): boolean => {
   // The target of an entity class is the class; the one of an entity schema, a name without properties marked.
   const target = typeof metadata.target === 'function' ? (metadata.target.prototype as object) : undefined;
   for (let prototype = target; prototype; prototype = Object.getPrototypeOf(prototype) as object | undefined) {
-    if (notSortableProperties.get(prototype)?.has(property)) {
-      return true;
+    const except = notSortableProperties.get(prototype)?.get(property);
+    if (except) {
+      return relatedProperty === undefined || !except.includes(relatedProperty);
     }
   }
   return false;
@@ -46,7 +51,13 @@ export function isSortableProperty(metadata: EntityMetadata, property: string): 
     return isSortableColumn(metadata, name);
   }
   const relation = metadata.findRelationWithPropertyPath(name);
-  if (relation === undefined || !relation.isOwning || relation.isManyToMany || deeper.length > 0 || isNotSortable(metadata, name)) {
+  if (
+    relation === undefined ||
+    !relation.isOwning ||
+    relation.isManyToMany ||
+    deeper.length > 0 ||
+    isNotSortable(metadata, name, otherProperty)
+  ) {
     return false;
   }
   return isSortableColumn(relation.inverseEntityMetadata, otherProperty);

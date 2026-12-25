@@ -147,6 +147,16 @@ _%>
             .get('/api/<%- entityApiUrl %>?sort=<%- sortExample.property %>.<%- sortExample.column %>.unknown,asc')
             .expect(400);
     });
+  <%_ if (sortExample.restrictedColumn) { _%>
+
+    it('/GET all <%- entityApiUrl %> sorted on a column of a related record some readers cannot read, which the response does not give', async () => {
+        const response = await request(app.getHttpServer())
+            .get('/api/<%- entityApiUrl %>?sort=<%- sortExample.property %>.<%- sortExample.restrictedColumn %>,asc')
+            .expect(400);
+
+        expect(response.body).toMatchObject({ message: 'error.notsortable', params: '<%- entityAlertName %>' });
+    });
+  <%_ } _%>
   <%_ if (sortExample.builtInUser) { _%>
 
     it('/GET all <%- entityApiUrl %> sorted on the password of the related user, marked @NotSortable', async () => {
