@@ -14,6 +14,7 @@ import {
   addYamlProperties,
   columnTransformer,
   commentMergedProperties,
+  createClassListNeedleCallback,
   entityRoles,
   fieldColumnOptions,
   fieldColumnTypeImports,
@@ -368,10 +369,7 @@ export default class extends BaseApplicationGenerator {
           this.editFile(
             `${nodeServerRootDir}src/orm.config.ts`,
             addOrmConfigImport(`import { ${className} } from './migrations/${fileName}.ts';`),
-            createNeedleCallback({
-              needle: 'add-migration-to-ormconfig-migrations',
-              contentToAdd: `${className},`,
-            }),
+            createClassListNeedleCallback({ needle: 'add-migration-to-ormconfig-migrations', className }),
           );
         // A JSON migration of src/migrations, the one of a changelog of an entity, run by the jsonMigration of
         // src/migrations/support/json-migration.ts, which reads it.
@@ -393,10 +391,7 @@ export default class extends BaseApplicationGenerator {
               needle: 'jhipster-needle-add-module-to-main-import',
               contentToAdd: `import { ${moduleClass} } from './${modulePath}';`,
             }),
-            createNeedleCallback({
-              needle: 'jhipster-needle-add-module-to-main',
-              contentToAdd: `${moduleClass},`,
-            }),
+            createClassListNeedleCallback({ needle: 'jhipster-needle-add-module-to-main', className: moduleClass }),
           );
         // Code of src/main.ts run once the server listens, app (the application) and listeningPort (its port) in scope,
         // with the import it needs.
