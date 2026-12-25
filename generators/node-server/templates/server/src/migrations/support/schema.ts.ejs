@@ -21,6 +21,11 @@ export interface MigrationColumn {
   primary?: boolean;
   generated?: 'increment' | 'uuid';
   enum?: string[];
+  /** The value the rows of the table get for an added column, stored like the entity stores it (toDatabase). */
+  value?: unknown;
+  toDatabase?: (value: unknown) => unknown;
+  /** The same as an expression of the database. */
+  valueComputed?: string;
 }
 
 /** A column of a join table: its foreign key referencing the primary key of a table, with its actions. */
@@ -157,6 +162,16 @@ const uniqueColumns = (queryRunner: QueryRunner, tableName: string, columns: Mig
   };
 };
 
+/** The number of rows of a table, or of the ones meeting a condition. */
+const countRows = async (queryRunner: QueryRunner, tableName: string, condition?: string, parameters: unknown[] = []): Promise<number> => {
+  const { driver } = queryRunner.connection;
+  const [{ count }] = (await queryRunner.query(
+    `SELECT COUNT(*) AS ${driver.escape('count')} FROM ${driver.escape(tableName)}${condition ? ` WHERE ${condition}` : ''}`,
+    parameters,
+  )) as [{ count: unknown }];
+  return Number(count);
+};
+
 /** The table of a migration, which the database has. */
 const existingTable = async (queryRunner: QueryRunner, tableName: string): Promise<Table> => {
   const table = await queryRunner.getTable(tableName);
@@ -166,15 +181,12 @@ const existingTable = async (queryRunner: QueryRunner, tableName: string): Promi
   return table;
 };
 
-/**
- * Adds the columns of a table missing in the database, like createTable creates them: a database synchronized from the
- * entities has them already.
- */
-export const addColumns = async (
+/** Adds the columns of a table missing in the database, with their unique constraints. */
+const addMissingColumns = async (
   queryRunner: QueryRunner,
   tableName: string,
   columns: MigrationColumn[],
-  options: { relationUniques?: string[] } = {},
+  options: { relationUniques?: string[] },
 ): Promise<void> => {
   const table = await existingTable(queryRunner, tableName);
   const missing = columns.filter(column => !table.findColumnByName(column.name));
@@ -202,6 +214,59 @@ export const addColumns = async (
       indices.map(index => new TableIndex(index)),
     );
   }
+};
+
+/**
+ * Adds the columns of a table missing in the database, like createTable creates them: a database synchronized from the
+ * entities has them already. The rows without a value in a column get the one of the column, whether it was missing or not:
+ * some databases, like MySQL, keep the columns added by a migration that stopped before giving it, which is run again.
+ */
+export const addColumns = async (
+  queryRunner: QueryRunner,
+  tableName: string,
+  columns: MigrationColumn[],
+  options: { relationUniques?: string[] } = {},
+): Promise<void> => {
+  await addMissingColumns(queryRunner, tableName, columns, options);
+  const { driver } = queryRunner.connection;
+  for (const column of columns.filter(({ value, valueComputed }) => value !== undefined || valueComputed !== undefined)) {
+    const computed = column.valueComputed;
+    const name = driver.escape(column.name);
+    await queryRunner.query(
+      `UPDATE ${driver.escape(tableName)} SET ${name} = ${computed ?? driver.createParameter(column.name, 0)} WHERE ${name} IS NULL`,
+      computed === undefined ? [storedValue(queryRunner, column, column.value)] : [],
+    );
+  }
+};
+
+/**
+ * Makes columns of a table required: refused while a row has no value in one of them, telling which to fill. The migration is
+ * then the first one left to run: the application starts once the rows are filled.
+ */
+export const addNotNullConstraints = async (queryRunner: QueryRunner, tableName: string, columnNames: string[]): Promise<void> => {
+  const table = await existingTable(queryRunner, tableName);
+  const unknown = columnNames.filter(name => !table.findColumnByName(name));
+  if (unknown.length > 0) {
+    throw new Error(`The table ${tableName} has no column ${unknown.join(', ')} to make required`);
+  }
+  const nullable = table.columns.filter(column => columnNames.includes(column.name) && column.isNullable);
+  if (nullable.length === 0) return;
+  const empty: string[] = [];
+  for (const { name } of nullable) {
+    const count = await countRows(queryRunner, tableName, `${queryRunner.connection.driver.escape(name)} IS NULL`);
+    if (count > 0) empty.push(`${name} (${count} rows)`);
+  }
+  if (empty.length > 0) {
+    throw new Error(`Fill ${empty.join(', ')} of the existing rows of ${tableName} before adding their not null constraints`);
+  }
+  await queryRunner.changeColumns(
+    table,
+    nullable.map(oldColumn => {
+      const newColumn = oldColumn.clone();
+      newColumn.isNullable = false;
+      return { oldColumn, newColumn };
+    }),
+  );
 };
 
 /** Drops the columns of a table the database has, with their foreign keys. */
@@ -342,8 +407,7 @@ export const loadData = async (
 ): Promise<number> => {
   const { driver } = queryRunner.connection;
   const escape = (name: string): string => driver.escape(name);
-  const [{ count }] = (await queryRunner.query(`SELECT COUNT(*) AS ${escape('count')} FROM ${escape(tableName)}`)) as [{ count: unknown }];
-  if (Number(count) > 0) return 0;
+  if ((await countRows(queryRunner, tableName)) > 0) return 0;
   // The primary keys of the rows of the tables referenced, in their order.
   const referenced = new Map<string, unknown[]>();
   for (const { name, referencedTableName, referencedColumnName } of columns) {
@@ -408,11 +472,10 @@ export const loadUpdateData = async (
     if (index >= keys.length) break;
     const given = columns.filter(column => row[column.name] !== undefined && row[column.name] !== null);
     if (given.length === 0) continue;
-    const exists = (await queryRunner.query(
-      `SELECT COUNT(*) AS ${escape('count')} FROM ${escape(tableName)} WHERE ${escape(primaryKey)} = ${driver.createParameter('id', 0)} AND ${empty}`,
-      [keys[index].id],
-    )) as [{ count: unknown }];
-    if (Number(exists[0].count) === 0) continue;
+    const unfilled = await countRows(queryRunner, tableName, `${escape(primaryKey)} = ${driver.createParameter('id', 0)} AND ${empty}`, [
+      keys[index].id,
+    ]);
+    if (unfilled === 0) continue;
     await queryRunner.query(
       `UPDATE ${escape(tableName)} SET ${given
         .map((column, parameter) => `${escape(column.name)} = ${driver.createParameter(column.name, parameter)}`)

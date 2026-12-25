@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { DataSource, type QueryRunner } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { type MigrationDataColumn, addColumns, createTable, loadData, loadUpdateData } from './schema.ts';
+import { type MigrationDataColumn, addColumns, addNotNullConstraints, createTable, loadData, loadUpdateData } from './schema.ts';
 
 const require = createRequire(import.meta.url);
 
@@ -89,5 +89,67 @@ describe('the data of the migrations', () => {
       { title: 'one', pages: 10, published: '2024-01-01 10:00:00.000' },
       { title: 'two', pages: 5, published: null },
     ]);
+  });
+});
+
+describe('a required column added to a table with rows', () => {
+  let dataSource: DataSource;
+  let queryRunner: QueryRunner;
+
+  beforeEach(async () => {
+    dataSource = new DataSource({ type: 'better-sqlite3', database: ':memory:', driver: require('better-sqlite3') });
+    await dataSource.initialize();
+    queryRunner = dataSource.createQueryRunner();
+    await createTable(queryRunner, 'patient', [{ name: 'id', type: Number, primary: true, generated: 'increment' }]);
+    await queryRunner.query('INSERT INTO "patient" ("id") VALUES (1), (2)');
+  });
+
+  afterEach(async () => {
+    await queryRunner.release();
+    await dataSource.destroy();
+  });
+
+  it('gives the rows the value of the column, or the one of its expression', async () => {
+    await addColumns(queryRunner, 'patient', [
+      { name: 'level', type: 'integer', nullable: true, value: 3 },
+      { name: 'code', type: String, nullable: true, valueComputed: `'P' || "id"` },
+    ]);
+
+    expect(await queryRunner.query('SELECT * FROM "patient" ORDER BY "id"')).toEqual([
+      { id: 1, level: 3, code: 'P1' },
+      { id: 2, level: 3, code: 'P2' },
+    ]);
+  });
+
+  it('gives the value to the rows without one when the column was added by a migration that stopped before it', async () => {
+    await addColumns(queryRunner, 'patient', [{ name: 'level', type: 'integer', nullable: true }]);
+    await queryRunner.query('UPDATE "patient" SET "level" = 5 WHERE "id" = 1');
+
+    await addColumns(queryRunner, 'patient', [{ name: 'level', type: 'integer', nullable: true, value: 3 }]);
+
+    expect(await queryRunner.query('SELECT "level" FROM "patient" ORDER BY "id"')).toEqual([{ level: 5 }, { level: 3 }]);
+  });
+
+  it('refuses the constraint of a column the table does not have', async () => {
+    await expect(addNotNullConstraints(queryRunner, 'patient', ['id', 'fone'])).rejects.toThrow(
+      'The table patient has no column fone to make required',
+    );
+  });
+
+  it('refuses the constraint while a row has no value, telling the column, and adds it once they are filled', async () => {
+    await addColumns(queryRunner, 'patient', [{ name: 'phone', type: String, nullable: true }]);
+    await queryRunner.query(`UPDATE "patient" SET "phone" = '1' WHERE "id" = 1`);
+
+    await expect(addNotNullConstraints(queryRunner, 'patient', ['phone'])).rejects.toThrow(
+      'Fill phone (1 rows) of the existing rows of patient before adding their not null constraints',
+    );
+
+    await queryRunner.query(`UPDATE "patient" SET "phone" = '2' WHERE "id" = 2`);
+    await addNotNullConstraints(queryRunner, 'patient', ['phone']);
+    // Again, like a database that has it: nothing to do.
+    await addNotNullConstraints(queryRunner, 'patient', ['phone']);
+
+    expect((await queryRunner.getTable('patient'))?.findColumnByName('phone')?.isNullable).toBe(false);
+    expect(await queryRunner.query('SELECT "phone" FROM "patient" ORDER BY "id"')).toEqual([{ phone: '1' }, { phone: '2' }]);
   });
 });
