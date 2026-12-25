@@ -64,7 +64,7 @@
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-prettier": "5.5.7",
-    "globals": "17.15.0",
+    "globals": "17.15.1",
     "rimraf": "5.0.10",
     "sonarqube-scanner": "5.1.0",
     "supertest": "7.3.2",
