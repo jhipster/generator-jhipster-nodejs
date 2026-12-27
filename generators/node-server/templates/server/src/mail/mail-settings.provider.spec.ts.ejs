@@ -61,6 +61,15 @@ describe('mail settings', () => {
       expect(mailTransport({ ...settings, port: 465, security: 'NONE' })).toMatchObject({ secure: false, ignoreTLS: true });
     });
 
+    it('should not wait long for a server that does not answer', () => {
+      expect(mailTransport(settings)).toMatchObject({
+        dnsTimeout: 5000,
+        connectionTimeout: 5000,
+        greetingTimeout: 5000,
+        socketTimeout: 5000,
+      });
+    });
+
     it('should authenticate with the password', () => {
       expect(mailTransport({ ...settings, auth: { type: 'password', username: 'smtpuser', password: 'secret' } }).auth).toEqual({
         user: 'smtpuser',

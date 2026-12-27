@@ -24,9 +24,10 @@ describe('App', () => {
         'display-ribbon-on-profiles': 'dev',
     };
 <%_ if (authenticationType === 'jwt' && generateUserManagement) { _%>
+    // An administrator of the initial users.
     const testUserLogin: UserLoginDTO = {
-        username: 'admin',
-        password: 'admin',
+        username: <%- JSON.stringify(nodejsTestAdmin?.username ?? 'admin') %>,
+        password: <%- JSON.stringify(nodejsTestAdmin?.password ?? 'admin') %>,
         rememberMe: true
     };
 <%_ } _%>
@@ -98,6 +99,7 @@ describe('App', () => {
 <%_ } _%>
 
 <%_ if (authenticationType === 'jwt' && generateUserManagement) { _%>
+  <%_ if (nodejsTestAdmin) { _%>
     it<%- databaseTypeMongodb ? '.skip' : '' %>('/POST authenticate get jwt authenticate OK', () => request(app.getHttpServer())
         .post('/api/authenticate')
         .send(testUserLogin)
@@ -105,11 +107,13 @@ describe('App', () => {
 
     it<%- databaseTypeMongodb ? '.skip' : '' %>('/POST authenticate with the mail of the user, based on the JHipster reference application', () => request(app.getHttpServer())
         .post('/api/authenticate')
-        .send({ ...testUserLogin, username: 'Admin@Localhost' })
+        .send({ ...testUserLogin, username: <%- JSON.stringify(nodejsTestAdmin.email.toUpperCase()) %> })
         .expect(200));
+  <%_ } _%>
 
     it('/POST authenticate with a wrong password or an unknown login is the same 401, based on the JHipster reference application', async () => {
-        for (const credentials of [{ ...testUserLogin, password: 'wrongPassword' }, { username: 'unknownlogin', password: 'unknownPassword' }]) {
+        const wrongPassword = testUserLogin.password === 'wrongPassword' ? 'anotherPassword' : 'wrongPassword';
+        for (const credentials of [{ ...testUserLogin, password: wrongPassword }, { username: 'unknownlogin', password: 'unknownPassword' }]) {
             const { body } = await request(app.getHttpServer()).post('/api/authenticate').send(credentials).expect(401);
             expect(body).toMatchObject({ message: 'error.http.401', detail: 'Invalid credentials' });
         }
