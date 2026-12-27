@@ -1,64 +1,95 @@
-<%_ const UserEntity = user.persistClass; _%>
+<%_ const UserEntity = user.persistClass;
+    const anyProfile = initialUsers.some(({ profiles }) => profiles);
+    // The access of an initial user, the hash of a password only when it is not known: a known one is encoded with the rounds
+    // of the configuration. A $2y$ hash, the same as a $2b$ one, has the prefix the bcrypt of Node.js reads.
+    const access = ({ activated, password, passwordHash }) => ({
+      activated,
+      password,
+      passwordHash: password ? undefined : passwordHash?.replace(/^\$2y\$/, () => '$2b$'),
+    });
+_%>
+import { randomBytes } from 'crypto';
 
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { <%- UserEntity %> } from '../users/user.entity.ts';
-import { config } from '../config.ts';
+import { config<%- anyProfile ? ', isProfileActive' : '' %> } from '../config.ts';
 import { encodePassword } from '../auth/password-util.ts';
 import { Authority } from '../users/authority.entity.ts';
 
+/** The access of an initial user: its password as a text, encoded once stored, or its BCrypt hash. A user without one cannot log in. */
+interface InitialUserAccess {
+  activated: boolean;
+  password?: string;
+  passwordHash?: string;
+}
+
+/** A user the application is created with. */
+type InitialUser = Pick<<%- UserEntity %>, 'login' | 'firstName' | 'lastName' | 'email' | 'langKey'> &
+  InitialUserAccess & {
+    authorities: string[];
+<%_ if (anyProfile) { _%>
+    /** The access of the user in each profile, over its own one. */
+    profiles?: Record<string, Partial<InitialUserAccess>>;
+<%_ } _%>
+  };
+
+const initialUsers: InitialUser[] = [
+<%_ for (const { login, firstName, lastName, email, langKey, roles, profiles, ...values } of initialUsers) { _%>
+  {
+    login: <%- JSON.stringify(login) %>,
+    firstName: <%- JSON.stringify(firstName) %>,
+    lastName: <%- JSON.stringify(lastName) %>,
+    email: <%- JSON.stringify(email) %>,
+    langKey: <%- JSON.stringify(langKey) %>,
+    <%- JSON.stringify(access(values)).slice(1, -1) %>,
+    authorities: <%- JSON.stringify(roles.map(role => `ROLE_${role}`)) %>,
+  <%_ if (profiles) { _%>
+    profiles: <%- JSON.stringify(Object.fromEntries(Object.entries(profiles).map(([profile, values]) => [profile, access(values)]))) %>,
+  <%_ } _%>
+  },
+<%_ } _%>
+];
+<%_ if (anyProfile) { _%>
+
+/** An initial user with its access in the active profiles: a profile giving a password replaces the one of the user. */
+const inActiveProfiles = ({ profiles = {}, ...user }: InitialUser): InitialUser =>
+  Object.entries(profiles)
+    .filter(([profile]) => isProfileActive(profile))
+    .reduce<InitialUser>(
+      (values, [, access]) => ({
+        ...values,
+        ...(access.password || access.passwordHash ? { password: undefined, passwordHash: undefined } : {}),
+        ...access,
+      }),
+      user,
+    );
+<%_ } _%>
+
+/** The authorities and the users the application is created with, based on the ones of the JHipster reference application. */
 export class SeedUsersRoles1570200490072 implements MigrationInterface {
-  role1: Authority = { name: 'ROLE_ADMIN' };
-
-  role2: Authority = { name: 'ROLE_USER' };
-
-  // The users of the JHipster reference application: an administrator and a user, in the native language of the application.
-  user1: <%- UserEntity %> = {
-    login: 'admin',
-    password: 'admin',
-    firstName: 'Administrator',
-    lastName: 'Administrator',
-    email: 'admin@localhost',
-    imageUrl: '',
-    activated: true,
-    langKey: '<%- nativeLanguage %>',
-    createdBy: 'system',
-    lastModifiedBy: 'system',
-  };
-
-  user2: <%- UserEntity %> = {
-    login: 'user',
-    password: 'user',
-    firstName: 'User',
-    lastName: 'User',
-    email: 'user@localhost',
-    imageUrl: '',
-    activated: true,
-    langKey: '<%- nativeLanguage %>',
-    createdBy: 'system',
-    lastModifiedBy: 'system',
-  };
-
   public async up(queryRunner: QueryRunner): Promise<void> {
-
-    const authorityRepository = queryRunner.manager.getRepository("<%- jhiTablePrefix %>_authority");
-
-    const adminRole = await authorityRepository.save(this.role1);
-    const userRole = await authorityRepository.save(this.role2);
-
-    const userRepository = queryRunner.manager.getRepository("<%- jhiTablePrefix %>_user");
-
-    this.user1.authorities= [adminRole, userRole];
-    this.user2.authorities= [userRole];
+    const authorityRepository = queryRunner.manager.getRepository<Authority>("<%- jhiTablePrefix %>_authority");
+    const names = [...new Set(['ROLE_ADMIN', 'ROLE_USER', ...initialUsers.flatMap(({ authorities }) => authorities)])];
+    const authorities = new Map<string, Authority>();
+    for (const name of names) {
+      authorities.set(name, await authorityRepository.save({ name }));
+    }
 
     // The migrations run outside of the dependency injection: the rounds of the configuration, like the PasswordService.
     const rounds = Number(config.get('<%- nodejsPasswordRoundsProperty %>'));
     const users = await Promise.all(
-      [this.user1, this.user2].map(async user => ({ ...user, password: await encodePassword(user.password, rounds) })),
+      initialUsers<%- anyProfile ? '.map(inActiveProfiles)' : '' %>.map(async ({ password, passwordHash, authorities: roles, ...user }): Promise<<%- UserEntity %>> => ({
+        ...user,
+        // Without a password, the one of nobody.
+        password: passwordHash ?? (await encodePassword(password ?? randomBytes(32).toString('hex'), rounds)),
+        authorities: roles.map(name => authorities.get(name)!),
+        imageUrl: '',
+        createdBy: 'system',
+        lastModifiedBy: 'system',
+      })),
     );
-
-    await userRepository.save(users);
+    await queryRunner.manager.getRepository<<%- UserEntity %>>("<%- jhiTablePrefix %>_user").save(users);
   }
-
 
   public async down(_queryRunner: QueryRunner): Promise<void> { }
 }

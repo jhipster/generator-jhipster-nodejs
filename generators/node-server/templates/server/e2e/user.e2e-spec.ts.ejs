@@ -8,6 +8,7 @@ import { RequestAuthenticator } from '../src/auth/request-authenticator.ts';
 import { RolesGuard } from '../src/auth/guards/roles.guard.ts';
 import { <%- user.dtoClass %> } from '../src/users/dto/user.dto.ts';
 import { UserService } from '../src/users/user.service.ts';
+import { MailError } from '../src/mail/mail-settings.provider.ts';
 import { MailService } from '../src/mail/mail.service.ts';
 import { comparePassword } from '../src/auth/password-util.ts';
 
@@ -76,6 +77,32 @@ describe('User', () => {
         expect(savedUser.resetKey).toBeTruthy();
         expect(await comparePassword(testUserRequestObject.login, savedUser.password)).toBe(false);
         expect(sendCreationEmail).toHaveBeenCalledWith(expect.objectContaining({ login: createdUser.login, resetKey: savedUser.resetKey }));
+        await service.delete(createdUser);
+    });
+
+    it('/POST create user whose mail is not sent creates it, with an alert telling it and why, based on the JHipster reference application', async () => {
+        sendCreationEmail.mockRejectedValue(new MailError('error.mail.sendfailed', 'The mail could not be sent', 'connect ECONNREFUSED 10.0.0.5:587'));
+
+        const response = await request(app.getHttpServer())
+            .post('/api/admin/users')
+            .set('Accept-Language', '<%- nativeLanguage %>')
+            .send(testUserRequestObject)
+            .expect(201);
+
+        const createdUser: <%- user.dtoClass %> = response.body;
+        expect(response.headers.location).toBe(`/api/admin/users/${encodeURIComponent(createdUser.login)}`);
+        const alert = response.headers['x-<%- nodejsClientAppName.toLowerCase() %>-alert'];
+        const params = response.headers['x-<%- nodejsClientAppName.toLowerCase() %>-params'];
+<%_ if (enableTranslation) { _%>
+        expect(alert).toBe('userManagement.createdWithoutEmail');
+        // The reason in the language of the request, without the error of the mail server.
+        expect(decodeURIComponent(params)).toBe(app.get(MailService).failureReason(new MailError('error.mail.sendfailed', ''), () => '<%- nativeLanguage %>'));
+<%_ } else { _%>
+        expect(alert).toBe('The user is created, but its creation email was not sent. The mail could not be sent.');
+        expect(params).toBe(createdUser.login);
+<%_ } _%>
+        expect(`${alert} ${decodeURIComponent(params)}`).not.toContain('ECONNREFUSED');
+        expect(await service.findByFields({ where: { login: createdUser.login } })).toBeTruthy();
         await service.delete(createdUser);
     });
 
