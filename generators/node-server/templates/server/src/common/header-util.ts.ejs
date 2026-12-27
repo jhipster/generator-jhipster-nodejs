@@ -29,8 +29,12 @@ export class HeaderUtil {
   /**
    * The alert of a change of a record, based on the JHipster reference application: of an entity, or of the user
    * management without entity name. The status is the one of the route (201 for a creation, @HttpCode(204) for a deletion).
+   * A route that wrote an alert of its own (createAlert) keeps it.
    */
   addAlertHeaders(res: Response, action: AlertAction, entityName: string | undefined, param: string): void {
+    if (res.hasHeader(`X-${this.applicationName}-alert`)) {
+      return;
+    }
 <%_ if (enableTranslation) { _%>
     // The translation key of the alert, translated by the client, based on the userManagement keys of the JHipster reference application.
     this.createAlert(res, entityName ? `${this.applicationName}.${entityName}.${action}` : `userManagement.${action}`, param);
