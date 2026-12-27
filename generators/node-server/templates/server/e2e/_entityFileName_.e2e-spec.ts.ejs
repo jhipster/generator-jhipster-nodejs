@@ -42,19 +42,28 @@ describe('<%- entityClass %> Controller', () => {
     const anotherId = <%- anotherId %>;
 <%_ } _%>
 <%_ const requiredField = validatedFields.find(field => field.fieldValidationRequired);
-    const enumField = fields.find(field => !field.id && field.fieldIsEnum);
+    // The fields a request gives, not the ones read only in the REST API (@readonly of the JDL).
+    const writableFields = fields.filter(field => !field.id && !field.restAccessReadOnly);
+    const enumField = writableFields.find(field => field.fieldIsEnum);
     // A field whose type the DTO validates, with a value of another type.
-    const typedField = fields.find(field => !field.id && !field.transient && field.nodejsInvalidTypeValue !== undefined);
+    const typedField = writableFields.find(field => !field.transient && field.nodejsInvalidTypeValue !== undefined);
     // A text without a max length of its own, which takes the default one.
-    const defaultMaxlengthField = fields.find(field => !field.id && field.defaultMaxlength);
+    const defaultMaxlengthField = writableFields.find(field => field.defaultMaxlength);
     // A Long or BigDecimal field with a valid value, sent as a text.
     const validEntityValues = { ...Object.fromEntries(fakeFields), ...validValues };
-    const numericField = fields.find(field => !field.id && field.jsonTypeNumberOrText && typeof validEntityValues[field.fieldName] === 'number');
+    const numericField = writableFields.find(field => field.jsonTypeNumberOrText && typeof validEntityValues[field.fieldName] === 'number');
     // An Integer, Float or Double field with a valid value, which a text of it does not give.
-    const strictNumericField = fields.find(field => !field.id && !field.transient && field.jsonTypeNumber && typeof validEntityValues[field.fieldName] === 'number');
+    const strictNumericField = writableFields.find(field => !field.transient && field.jsonTypeNumber && typeof validEntityValues[field.fieldName] === 'number');
+    // The ones read only, which a request does not give.
+    const readOnlyFields = fields.filter(field => field.restAccessReadOnly && fakeFields.some(([name]) => name === field.propertyName));
 _%>
+<%_ if (readOnlyFields.length > 0) { _%>
+    // The fields read only in the REST API, which a request does not give: the stored record has them.
+    const { <%- readOnlyFields.map(field => `${field.propertyName}: _${field.propertyName}`).join(', ') %>, ...writableMock } = entityMock;
+    const readOnlyValues: any = { <%- readOnlyFields.map(field => `${field.propertyName}: entityMock.${field.propertyName}`).join(', ') %> };
+<%_ } _%>
     const validEntity: any = {
-        ...entityMock,
+        ...<%- readOnlyFields.length > 0 ? 'writableMock' : 'entityMock' %>,
 <%_ for (const [fieldName, value] of Object.entries(validValues)) { _%>
         <%- fieldName %>: <%- JSON.stringify(value) %>,
 <%_ } _%>
@@ -304,6 +313,65 @@ _%>
         expect(alertHeader(response.headers, '-alert')).toMatch(<%- enableTranslation ? `/^${nodejsClientAppName}\\.${entityAlertName}\\.created$/` : `/^A new ${entityAlertName} is created with identifier /` %>);
     });
 
+<%_ if (readOnlyFields.length > 0) { _%>
+  <%_ const invalidReadOnlyField = readOnlyFields.find(field => field.nodejsInvalidTypeValue !== undefined); _%>
+    it('/POST create <%- entityApiUrl %> ignores the fields read only, an invalid value too, based on the JHipster reference application', async () => {
+        const save = vi.spyOn(serviceMock as any, 'save');
+        try {
+            await request(app.getHttpServer())
+                .post('/api/<%- entityApiUrl %>')
+                .send({ ...newEntity, ...readOnlyValues<% if (invalidReadOnlyField) { %>, <%- invalidReadOnlyField.propertyName %>: <%- JSON.stringify(invalidReadOnlyField.nodejsInvalidTypeValue) %><% } %> })
+                .expect(201);
+
+            const [dto] = save.mock.calls[0];
+            for (const property of Object.keys(readOnlyValues)) {
+                expect((dto as any)[property]).toBeUndefined();
+            }
+        } finally {
+            save.mockRestore();
+        }
+    });
+
+  <%_ if (updatableEntity) { _%>
+    it('/PUT and /PATCH <%- entityApiUrl %> keep the stored values of the fields read only, whatever the body gives', async () => {
+        const cleared = Object.fromEntries(Object.keys(readOnlyValues).map(property => [property, null]));
+        const path = `/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`;
+
+        // The service of the mock returns what it gets: the stored values, of a PUT clearing or not giving them.
+        const { body: replaced } = await request(app.getHttpServer()).put(path).send({ ...validEntity, ...cleared }).expect(200);
+        expect(replaced).toMatchObject(readOnlyValues);
+        const { body: updated } = await request(app.getHttpServer()).put(path).send(validEntity).expect(200);
+        expect(updated).toMatchObject(readOnlyValues);
+
+        const { body: patched } = await request(app.getHttpServer())
+            .patch(path)
+            .set('Content-Type', 'application/merge-patch+json')
+            .send({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %>, ...cleared })
+            .expect(200);
+        expect(patched).toMatchObject(readOnlyValues);
+    });
+
+    <%_ const limitedField = readOnlyFields.find(field => field.fieldTypeNumeric && field.fieldValidationMax); _%>
+    <%_ if (limitedField) { _%>
+    it('/PATCH <%- entityApiUrl %> of a record whose <%- limitedField.fieldName %>, read only, is over its max', async () => {
+        // The application stored it, the request cannot correct it.
+        const stored = { ...entityMock, <%- limitedField.fieldName %>: <%- limitedField.fieldValidateRulesMax %> + 1 };
+        const findById = vi.spyOn(serviceMock as any, 'findById').mockReturnValue(stored);
+        try {
+            const { body } = await request(app.getHttpServer())
+                .patch(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)
+                .set('Content-Type', 'application/merge-patch+json')
+                .send({ <%- primaryKey.name %>: entityMock.<%- primaryKey.name %> })
+                .expect(200);
+            expect(body.<%- limitedField.fieldName %>).toBe(stored.<%- limitedField.fieldName %>);
+        } finally {
+            findById.mockRestore();
+        }
+    });
+
+    <%_ } _%>
+  <%_ } _%>
+<%_ } _%>
     it('/POST create <%- entityApiUrl %> ignores the properties its DTO does not declare', async () => {
         // Based on the JHipster reference application, which ignores the unknown properties of a request: the service gets the declared ones.
         const save = vi.spyOn(serviceMock as any, 'save');
@@ -403,7 +471,7 @@ _%>
 <%_ } _%>
 <%_ // A BigDecimal with a value of more digits than its column stores, and one of the most digits it stores: 9 then zeros,
     // a double without rounding.
-    const digitsField = fields.find(field => !field.id && field.nodejsIntegerDigits !== undefined && !(field.fieldValidateRules ?? []).some(rule => ['min', 'max'].includes(rule)));
+    const digitsField = writableFields.find(field => field.nodejsIntegerDigits !== undefined && !(field.fieldValidateRules ?? []).some(rule => ['min', 'max'].includes(rule)));
 _%>
 <%_ if (digitsField) { _%>
     it('/POST create <%- entityApiUrl %> with <%- digitsField.fieldName %> of more digits than its column is a field error Digits', async () => {
@@ -719,7 +787,7 @@ _%>
         expect(response.body).toMatchObject({ message: 'error.idnotfound', params: '<%- entityAlertName %>' });
     });
 
-  <%_ const clearedField = fields.find(field => !field.id && !field.transient && !field.fieldValidationRequired && field.fieldType !== 'byte[]' && fakeFields.some(([propertyName]) => propertyName === field.propertyName)); _%>
+  <%_ const clearedField = writableFields.find(field => !field.transient && !field.fieldValidationRequired && field.fieldType !== 'byte[]' && fakeFields.some(([propertyName]) => propertyName === field.propertyName)); _%>
     it('/PATCH partial update <%- entityApiUrl %> from id', async () => {
         const response = await request(app.getHttpServer())
             .patch(`/api/<%- entityApiUrl %>/${<%- pathId(`entityMock.${primaryKey.name}`) %>}`)

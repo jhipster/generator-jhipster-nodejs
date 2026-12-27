@@ -34,16 +34,18 @@ export const apiFakeValue = field => apiValue(field, field.generateFakeData('jso
  */
 export const apiFakeEntity = entity => {
   const values = {};
+  // The values of the fields read only in the REST API, which the API ignores: sent by the tests of it only.
+  const readOnlyValues = {};
   // A generated id is not sent, an id the client gives is.
   for (const field of entity.fields.filter(field => !field.transient && !field.autoGenerate)) {
     const value = apiFakeValue(field);
     if (value === undefined || value === null) continue;
-    values[field.fieldName] = value;
+    (field.restAccessReadOnly ? readOnlyValues : values)[field.fieldName] = value;
   }
   const approximateFields = entity.fields
     .filter(field => field.fieldType === 'Float' && field.fieldName in values)
     .map(field => field.fieldName);
-  return { values, approximateFields };
+  return { values, approximateFields, readOnlyValues };
 };
 
 /**
