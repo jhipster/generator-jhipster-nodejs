@@ -332,6 +332,12 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
   "server/src/common/sortable-properties.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/uuid.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/uuid.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/config.spec.ts": {
     "stateCleared": "modified",
   },

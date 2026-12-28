@@ -48,9 +48,9 @@ const isFilterableField = field =>
  * decorator), the property the query filters (the id of the related record for a relationship), its kind and the type of
  * its values.
  * @param {string} name
- * @param {{ key: string, property: string, kind: string, type: string, values?: string, approximate?: boolean }} property
+ * @param {{ key: string, property: string, kind: string, type: string, values?: string, approximate?: boolean, collection?: boolean }} property
  */
-const criteriaProperty = (name, { key, property, kind, type, values, approximate }) => ({
+const criteriaProperty = (name, { key, property, kind, type, values, approximate, collection }) => ({
   name,
   key,
   property,
@@ -58,18 +58,20 @@ const criteriaProperty = (name, { key, property, kind, type, values, approximate
   type,
   values,
   approximate,
+  collection,
 });
 
+/** The kind and the type of the values of an id: a RangeFilter of a number, else a Filter. */
+const idCriteria = ({ fields: [field] }) => ({ kind: field.fieldTypeNumeric ? 'range' : 'equality', type: valueTypeOf(field) });
+
 /**
- * The properties of the criteria of an entity: its fields, its id and its relationships to one record by the id of the
- * related record (`countryId`), like the criteria of JHipster Spring Boot. The relationships to many records are left out.
+ * The properties of the criteria of an entity: its fields, its id and its relationships by the id of the related record
+ * (`countryId`), of any of them for a relationship to many records (`tagId`), like the criteria of JHipster Spring Boot.
  */
 const criteriaProperties = entity => {
   const { primaryKey } = entity;
-  const idKind = primaryKey.fields[0].fieldTypeNumeric ? 'range' : 'equality';
-  const idType = primaryKey.fields[0].fieldTypeNumeric ? 'number' : 'string';
   return [
-    criteriaProperty(primaryKey.name, { key: primaryKey.name, property: primaryKey.name, kind: idKind, type: idType }),
+    criteriaProperty(primaryKey.name, { key: primaryKey.name, property: primaryKey.name, ...idCriteria(primaryKey) }),
     ...entity.fields
       .filter(field => !field.id && isFilterableField(field))
       .map(field =>
@@ -84,18 +86,14 @@ const criteriaProperties = entity => {
           approximate: field.fieldType === 'Float' || undefined,
         }),
       ),
-    ...entity.relationships
-      .filter(relationship => !relationship.collection)
-      .map(relationship => {
-        const otherId = relationship.otherEntity.primaryKey;
-        const numeric = otherId.fields[0].fieldTypeNumeric;
-        return criteriaProperty(`${relationship.relationshipFieldName}Id`, {
-          key: relationship.relationshipFieldName,
-          property: `${relationship.propertyName}.${otherId.name}`,
-          kind: numeric ? 'range' : 'equality',
-          type: numeric ? 'number' : 'string',
-        });
+    ...entity.relationships.map(({ relationshipFieldName, propertyName, collection, otherEntity }) =>
+      criteriaProperty(`${relationshipFieldName}Id`, {
+        key: propertyName,
+        property: `${propertyName}.${otherEntity.primaryKey.name}`,
+        ...idCriteria(otherEntity.primaryKey),
+        collection,
       }),
+    ),
   ];
 };
 
@@ -114,9 +112,10 @@ export const mutateCriteria = ({ databaseTypeSql }) => ({
     return {
       // The @Filterable decorator of each property of the entity, by its name.
       decorators: Object.fromEntries(
-        properties.map(({ key, kind, type, values }) => [
+        properties.map(({ name, key, kind, type, values, collection }) => [
           key,
-          `@Filterable({ kind: '${kind}', type: '${type}'${values ? `, values: ${values}` : ''} })`,
+          // The name of a relationship to many records in the request (tagId), which its property (tags) does not tell.
+          `@Filterable({ kind: '${kind}', type: '${type}'${values ? `, values: ${values}` : ''}${collection ? `, name: '${name}'` : ''} })`,
         ]),
       ),
       // The properties the end-to-end tests filter on, by their kind.

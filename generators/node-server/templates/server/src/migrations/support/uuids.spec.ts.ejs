@@ -1,0 +1,93 @@
+import { createRequire } from 'node:module';
+
+import { Logger } from '@nestjs/common';
+import { DataSource, type QueryRunner } from 'typeorm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createTable } from './schema.ts';
+import { lowerCaseUuids } from './uuids.ts';
+
+const require = createRequire(import.meta.url);
+
+const FIRST = '6f0e3c1a-9b7d-4e52-8a41-0c2d5b7e9f13';
+const SECOND = '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+
+describe('lowerCaseUuids', () => {
+  let dataSource: DataSource;
+  let queryRunner: QueryRunner;
+  const columns = [
+    { table: 'badge', column: 'key', unique: true },
+    { table: 'badge', column: 'mark', unique: false },
+    { table: 'absent', column: 'key', unique: true },
+  ];
+  const keysOf = async (table: string, column: string): Promise<string[]> =>
+    (await queryRunner.query(`SELECT "${column}" AS "value" FROM "${table}" ORDER BY rowid`)).map(({ value }: { value: string }) => value);
+
+  beforeEach(async () => {
+    dataSource = new DataSource({ type: 'better-sqlite3', database: ':memory:', driver: require('better-sqlite3') });
+    await dataSource.initialize();
+    queryRunner = dataSource.createQueryRunner();
+    await createTable(queryRunner, 'badge', [
+      { name: 'key', type: 'uuid', primary: true },
+      { name: 'mark', type: String, nullable: true },
+    ]);
+    // Like the migrations of the application run on SQLite, without the checks of the foreign keys.
+    await queryRunner.query('PRAGMA foreign_keys = OFF');
+    await queryRunner.query('CREATE TABLE "item" ("id" integer PRIMARY KEY, "badgeKey" varchar REFERENCES "badge" ("key"))');
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await queryRunner.release();
+    await dataSource.destroy();
+  });
+
+  it('puts the UUIDs and the rows referencing them in lower case', async () => {
+    await queryRunner.query(`INSERT INTO "badge" VALUES ('${FIRST.toUpperCase()}', '${SECOND.toUpperCase()}'), ('${SECOND}', NULL)`);
+    await queryRunner.query(`INSERT INTO "item" VALUES (1, '${FIRST.toUpperCase()}'), (2, '${SECOND}'), (3, NULL)`);
+
+    await lowerCaseUuids(queryRunner, columns);
+
+    expect(await keysOf('badge', 'key')).toEqual([FIRST, SECOND]);
+    expect(await keysOf('badge', 'mark')).toEqual([SECOND, null]);
+    expect(await keysOf('item', 'badgeKey')).toEqual([FIRST, SECOND, null]);
+    expect(await queryRunner.query('PRAGMA foreign_key_check')).toEqual([]);
+  });
+
+  it('follows the rows of the table itself, one keeping the UUID it references when that one is kept', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await queryRunner.query('CREATE TABLE "related" ("key" varchar PRIMARY KEY, "parentKey" varchar REFERENCES "related" ("key"))');
+    const upper = [FIRST.toUpperCase(), SECOND.toUpperCase()];
+    // The first UUID twice, in different cases, and the second one referencing itself.
+    await queryRunner.query(`INSERT INTO "related" VALUES ('${upper[0]}', NULL), ('${FIRST}', '${upper[0]}'), ('${upper[1]}', '${upper[1]}')`);
+
+    await lowerCaseUuids(queryRunner, [{ table: 'related', column: 'key', unique: true }]);
+
+    expect(await keysOf('related', 'key')).toEqual([upper[0], FIRST, SECOND]);
+    expect(await keysOf('related', 'parentKey')).toEqual([null, upper[0], SECOND]);
+  });
+
+  it('puts the UUIDs of a large table in lower case in linear time', async () => {
+    // A tenth of a second in linear time, minutes when each UUID is looked for in the whole table.
+    await queryRunner.query(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60000) ` +
+        `INSERT INTO "badge" ("key") SELECT printf('%08X-0000-4000-8000-ABCDEFABCDEF', i) FROM n`,
+    );
+    const start = performance.now();
+    await lowerCaseUuids(queryRunner, columns);
+    expect(performance.now() - start).toBeLessThan(10_000);
+    expect(await queryRunner.query('SELECT COUNT(*) AS "left" FROM "badge" WHERE "key" <> LOWER("key")')).toEqual([{ left: 0 }]);
+  }, 60_000);
+
+  it('keeps a UUID a unique column has twice, in different cases, with the rows referencing it, and logs it', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await queryRunner.query(`INSERT INTO "badge" VALUES ('${FIRST.toUpperCase()}', NULL), ('${FIRST}', NULL)`);
+    await queryRunner.query(`INSERT INTO "item" VALUES (1, '${FIRST.toUpperCase()}'), (2, '${FIRST}')`);
+
+    await lowerCaseUuids(queryRunner, columns);
+
+    expect(await keysOf('badge', 'key')).toEqual([FIRST.toUpperCase(), FIRST]);
+    expect(await keysOf('item', 'badgeKey')).toEqual([FIRST.toUpperCase(), FIRST]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('1 UUIDs of badge.key'));
+  });
+});

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TransformFnParams } from 'class-transformer';
 
-import { numberFromString } from './dto-support.ts';
+import { lowerCaseUuid, numberFromString } from './dto-support.ts';
 
 const fromString = (value: unknown): unknown => numberFromString({ value } as TransformFnParams);
 
@@ -19,5 +19,13 @@ describe('numberFromString', () => {
     const start = performance.now();
     expect(fromString(text)).toBe(text);
     expect(performance.now() - start).toBeLessThan(10_000);
+  });
+});
+
+describe('lowerCaseUuid', () => {
+  it('should give a UUID in lower case, and keep any other value for the validators', () => {
+    const lowerCase = (value: unknown): unknown => lowerCaseUuid({ value } as TransformFnParams);
+    expect(lowerCase('6F0E3C1A-9B7D-4E52-8A41-0C2D5B7E9F13')).toBe('6f0e3c1a-9b7d-4e52-8a41-0c2d5b7e9f13');
+    expect(['Not-A-UUID', 1, null, undefined].map(lowerCase)).toEqual(['Not-A-UUID', 1, null, undefined]);
   });
 });

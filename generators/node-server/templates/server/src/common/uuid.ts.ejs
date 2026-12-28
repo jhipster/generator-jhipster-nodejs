@@ -1,0 +1,8 @@
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The UUID of a value in lower case, the text it is stored and compared as, or undefined for a value that is not a UUID: the
+ * case of a UUID does not tell two values apart (RFC 9562), but a database keeping it as a text does.
+ */
+export const uuidOf = (value: unknown): string | undefined =>
+  typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : undefined;

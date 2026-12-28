@@ -636,6 +636,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/common/sortable-properties.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/uuid.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/uuid.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/config.spec.ts": {
     "stateCleared": "modified",
   },
@@ -1080,6 +1086,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/common/sortable-properties.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/uuid.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/uuid.ts": {
     "stateCleared": "modified",
   },
   "server/src/config.spec.ts": {
@@ -1589,6 +1601,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/src/common/sortable-properties.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/uuid.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/uuid.ts": {
     "stateCleared": "modified",
   },
   "server/src/config.spec.ts": {
@@ -2494,6 +2512,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/common/sortable-properties.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/uuid.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/uuid.ts": {
     "stateCleared": "modified",
   },
   "server/src/config.spec.ts": {

@@ -68,6 +68,15 @@ export const serverFiles = {
     },
     {
       path: SERVER_NODEJS_DIR,
+      condition: ctx => ctx.nodejsGivenUuidColumns?.length > 0,
+      templates: [
+        'src/migrations/1570200490073-LowerCaseUuids.ts',
+        'src/migrations/support/uuids.ts',
+        'src/migrations/support/uuids.spec.ts',
+      ],
+    },
+    {
+      path: SERVER_NODEJS_DIR,
       condition: ctx => ctx.generateBuiltInAuthorityEntity,
       templates: [
         'src/users/authority.entity.ts',
@@ -138,6 +147,8 @@ export const serverFiles = {
         'src/common/errors/data-integrity.spec.ts',
         'src/common/reference-by-id.ts',
         'src/common/parse-id.pipe.ts',
+        'src/common/uuid.ts',
+        'src/common/uuid.spec.ts',
         'src/auth/auth.service.ts',
         'src/common/dto/dto-support.ts',
         'src/common/dto/dto-support.spec.ts',
@@ -346,6 +357,16 @@ export const criteriaFiles = {
     {
       path: SERVER_NODEJS_DIR,
       templates: ['src/common/database/criteria.ts', 'src/common/database/criteria.spec.ts'],
+    },
+  ],
+};
+
+/** The records of the read-only entities the end-to-end tests store, which their REST API does not write. */
+export const readOnlyRecordsFiles = {
+  readOnlyRecords: [
+    {
+      path: SERVER_NODEJS_DIR,
+      templates: ['e2e/read-only-records.ts'],
     },
   ],
 };

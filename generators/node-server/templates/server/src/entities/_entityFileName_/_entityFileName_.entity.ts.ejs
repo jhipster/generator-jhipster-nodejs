@@ -105,19 +105,24 @@ export class <%- persistClass %> {
 <%_ for (const relationship of relationships) { _%>
   <%_ const { otherEntityRelationshipName, otherEntityRelationshipNamePlural, relationshipFieldName, relationshipFieldNamePlural, ownerSide, otherEntityUser } = relationship;
       const otherEntityClass = relationship.otherEntity.persistClass;
+      // The property of the other side of a many-to-many, which TypeORM joins by to filter it from both sides.
+      const inverseProperty = relationship.otherRelationship?.propertyName;
   _%>
   <%_ if (relationship.relationshipOneToMany) { _%>
     @OneToMany(() => <%- otherEntityClass %> 
     <%_ if (!otherEntityUser) { _%>, other => other.<%- otherEntityRelationshipName %>
     <%_ } _%>)
+    <%_ if (nodejsCriteria?.decorators[relationship.propertyName]) { _%>
+    <%- nodejsCriteria.decorators[relationship.propertyName] %>
+    <%_ } _%>
     <%- relationshipFieldNamePlural %><%- relationship.relationshipRequired && relationship.persistableRelationship ? '!' : '?' %>: Relation<<%- otherEntityClass %>[]>;
 
   <%_ } else if (relationship.relationshipManyToOne) { _%>
     @ManyToOne(() => <%- otherEntityClass %> 
     <%_ if (!ownerSide && !otherEntityUser) { _%>, other => other.<%- otherEntityRelationshipNamePlural %>  
     <%_ } _%><%- relationship.nodejsRelationOptions %>)
-    <%_ if (nodejsCriteria?.decorators[relationshipFieldName]) { _%>
-    <%- nodejsCriteria.decorators[relationshipFieldName] %>
+    <%_ if (nodejsCriteria?.decorators[relationship.propertyName]) { _%>
+    <%- nodejsCriteria.decorators[relationship.propertyName] %>
     <%_ } _%>
     <%_ if (relationship.notSortable) { _%>
     @NotSortable()
@@ -125,13 +130,16 @@ export class <%- persistClass %> {
     <%- relationshipFieldName %><%- relationship.relationshipRequired && relationship.persistableRelationship ? '!' : '?' %>: Relation<<%- otherEntityClass %>>;
 
   <%_ } else if (relationship.relationshipManyToMany) { _%>
-    @ManyToMany(() => <%- otherEntityClass %> )
+    @ManyToMany(() => <%- otherEntityClass %><%- !otherEntityUser && inverseProperty ? `, other => other.${inverseProperty}` : '' %>)
     <%_ if (relationship.nodejsJoinTable) { _%>
     @JoinTable({
         name: '<%- relationship.nodejsJoinTable.name %>',
         joinColumn: { name: '<%- relationship.nodejsJoinTable.joinColumn.name %>', referencedColumnName: '<%- relationship.nodejsJoinTable.joinColumn.referencedColumnName %>' },
         inverseJoinColumn: { name: '<%- relationship.nodejsJoinTable.inverseJoinColumn.name %>', referencedColumnName: '<%- relationship.nodejsJoinTable.inverseJoinColumn.referencedColumnName %>' }
     })
+    <%_ } _%>
+    <%_ if (nodejsCriteria?.decorators[relationship.propertyName]) { _%>
+    <%- nodejsCriteria.decorators[relationship.propertyName] %>
     <%_ } _%>
     <%- relationshipFieldNamePlural %><%- relationship.relationshipRequired && relationship.persistableRelationship ? '!' : '?' %>: Relation<<%- otherEntityClass %>[]>;
 
@@ -142,8 +150,8 @@ export class <%- persistClass %> {
     <%_ } else { _%>
     @OneToOne(() => <%- otherEntityClass %>, other => other.<%- otherEntityRelationshipName %>)
     <%_ } _%>
-    <%_ if (nodejsCriteria?.decorators[relationshipFieldName]) { _%>
-    <%- nodejsCriteria.decorators[relationshipFieldName] %>
+    <%_ if (nodejsCriteria?.decorators[relationship.propertyName]) { _%>
+    <%- nodejsCriteria.decorators[relationship.propertyName] %>
     <%_ } _%>
     <%_ if (relationship.notSortable) { _%>
     @NotSortable()

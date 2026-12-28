@@ -1,10 +1,11 @@
 import { ArgumentMetadata, BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
 
+import { uuidOf } from './uuid.ts';
+
 /** The range of a 64-bit signed integer, the type of a numeric id of the JHipster reference application. */
 const LONG_MIN = -(2n ** 63n);
 const LONG_MAX = 2n ** 63n - 1n;
 const INTEGER = /^[-+]?\d+$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The error of a parameter of the path that is not of its type, based on the one of the JHipster reference application. */
 const conversionFailure = (name: string | undefined, value: string): BadRequestException =>
@@ -21,14 +22,15 @@ export class ParseLongPipe implements PipeTransform<string, number> {
   }
 }
 
-/** A UUID id of the path, based on the JHipster reference application, else 400. */
+/** A UUID id of the path, in lower case like it is stored, based on the JHipster reference application, else 400. */
 @Injectable()
 export class ParseUuidPipe implements PipeTransform<string, string> {
   transform(value: string, { data }: ArgumentMetadata): string {
-    if (!UUID.test(value)) {
+    const uuid = uuidOf(value);
+    if (uuid === undefined) {
       throw conversionFailure(data, value);
     }
-    return value;
+    return uuid;
   }
 }
 

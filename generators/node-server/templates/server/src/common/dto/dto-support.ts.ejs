@@ -2,6 +2,7 @@ import { Transform, type TransformFnParams } from 'class-transformer';
 import { isUUID, ValidateBy, type ValidationOptions } from 'class-validator';
 
 import { UNREADABLE } from '../errors/problem.exception.ts';
+import { uuidOf } from '../uuid.ts';
 
 /**
  * A JSON number: an integer or a decimal, with an exponent or not. Each digit is matched one way only, so a long text that
@@ -16,6 +17,12 @@ const NUMBER = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/;
  */
 export const numberFromString = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' && NUMBER.test(value) ? Number(value) : value;
+
+/** A UUID in lower case; any other value is kept for the validation to refuse. */
+const normalizedUuid = (value: unknown): unknown => uuidOf(value) ?? value;
+
+/** The @Transform of a UUID field: in lower case, so a unique one is not stored twice, in lower and in upper case. */
+export const lowerCaseUuid = ({ value }: TransformFnParams): unknown => normalizedUuid(value);
 
 /**
  * The digits of a decimal before its point, like the @Digits of Bean Validation (its code, Digits): at most the integer
@@ -91,10 +98,13 @@ const isIdOrEmpty = (type: IdType, id: unknown): boolean => id === undefined || 
 const isReference = (type: IdType, id: string, related: unknown): boolean =>
   typeof related === 'object' && related !== null && !Array.isArray(related) && isIdOrEmpty(type, (related as Record<string, unknown>)[id]);
 
-/** A Long id given as a text is the number; any other value is kept for the validation to refuse. */
-const idFromText = (type: IdType, id: unknown): unknown => (type === 'number-or-text' && typeof id === 'string' && INTEGER.test(id) ? Number(id) : id);
+/** A Long id given as a text is the number, a UUID is in lower case; any other value is kept for the validation to refuse. */
+const idFromText = (type: IdType, id: unknown): unknown => {
+  if (type === 'uuid') return normalizedUuid(id);
+  return type === 'number-or-text' && typeof id === 'string' && INTEGER.test(id) ? Number(id) : id;
+};
 
-/** A related record with its Long id given as a text, with the number. */
+/** A related record with its id read from the text given (idFromText). */
 const referenceFromText = (type: IdType, id: string, related: unknown): unknown =>
   typeof related === 'object' && related !== null && !Array.isArray(related) && id in related
     ? { ...related, [id]: idFromText(type, (related as Record<string, unknown>)[id]) }
@@ -133,7 +143,9 @@ export const IsRelated =
   (target, property) => {
     Transform(
       ({ value }) =>
-        collection && Array.isArray(value) ? value.map(related => referenceFromText(type, id, related)) : referenceFromText(type, id, value),
+        collection && Array.isArray(value)
+          ? value.map(related => referenceFromText(type, id, related))
+          : referenceFromText(type, id, value),
       { toClassOnly: true },
     )(target, property);
     ValidateBy(
