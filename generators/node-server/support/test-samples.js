@@ -5,7 +5,8 @@ import { apiFakeEntity, apiFakeValue, apiValue } from './api-fake-data.js';
 
 /**
  * The samples of an entity with values no two records share: a spec stores one for each of its tests through a required
- * one-to-one relationship, about seven of them.
+ * one-to-one relationship, about seven of them, and at most sixteen. As many again for each other record of the entity
+ * stored with the same record of a test (samplesPerRecord).
  */
 const UNIQUE_SAMPLES = 30;
 
@@ -42,6 +43,25 @@ const isSampleRelationship = relationship =>
   isStoredRequired(relationship) &&
   !hasCyclicStoredRequired(relationship.otherEntity) &&
   (relationship.otherEntity.builtInUser || relationship.otherEntity.entityRestLayer);
+
+/**
+ * How many samples of an entity a new record of each entity requiring it stores, through its required one-to-one
+ * relationships and the ones of the samples they store: two for an entity with two of them to it.
+ */
+const samplesByOwner = entity => {
+  const counts = new Map();
+  const add = (owner, count) => counts.set(owner, (counts.get(owner) ?? 0) + count);
+  for (const relationship of entity.otherRelationships ?? []) {
+    if (relationship.relationshipOneToOne && isSampleRelationship(relationship)) {
+      add(relationship.nodejsOwnerEntity, 1);
+      for (const [owner, count] of samplesByOwner(relationship.nodejsOwnerEntity)) add(owner, count);
+    }
+  }
+  return counts;
+};
+
+/** The most samples of an entity a new record of another entity stores, each spec storing its own records. */
+export const samplesPerRecord = entity => Math.max(1, ...samplesByOwner(entity).values());
 
 /**
  * The values no two records of the sample share, the id the client gives and the unique fields, for each new record. A
@@ -89,7 +109,7 @@ export const mutateTestSamples = ({ databaseTypeSql }) => ({
     const { values } = apiFakeEntity(entity);
     return {
       values: JSON.stringify(values),
-      uniqueSamples: JSON.stringify(uniqueSamples(entity, values)),
+      uniqueSamples: JSON.stringify(uniqueSamples(entity, values, UNIQUE_SAMPLES * samplesPerRecord(entity))),
       references: relationships.map(({ propertyName, collection, relationshipOneToOne, otherEntity }) => {
         const id = otherEntity.primaryKey.name;
         const record = otherEntity.builtInUser

@@ -506,9 +506,11 @@ export default class extends BaseApplicationGenerator {
           relationshipApiDescription: ({ documentation }) => (documentation ? formatDocAsApiDescription(documentation) : undefined),
         });
       },
-      prepareRequiredReference({ relationshipDefaults }) {
+      prepareRequiredReference({ entity, relationshipDefaults }) {
         // The reference of a required relationship in the mocked controller tests (support/test-samples.js).
         relationshipDefaults(mutateRequiredReference);
+        // The entity of the relationship, for the other one to count the samples its tests store (support/test-samples.js).
+        relationshipDefaults({ __override__: false, nodejsOwnerEntity: () => entity });
       },
     });
   }

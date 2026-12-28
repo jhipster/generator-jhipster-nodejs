@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'expect-node';
 
-import { uniqueSamples } from './test-samples.js';
+import { samplesPerRecord, uniqueSamples } from './test-samples.js';
 
 /** A field of a prepared entity, giving the values in turn and undefined after them. */
 const fakeField = (field, values) => {
@@ -52,5 +52,40 @@ describe('uniqueSamples', () => {
   it('should leave out a field the values of the sample do not have', () => {
     const fields = [fakeField({ fieldName: 'slug', id: true }, ['a'])];
     expect(uniqueSamples({ fields, resetFakerSeed: () => undefined }, {}, 1)).toBeUndefined();
+  });
+});
+
+describe('samplesPerRecord', () => {
+  /** An entity required by relationships of the owners given, prepared like JHipster does. */
+  const requiredBy = (owners, relationship = {}) => {
+    const entity = { entityRestLayer: true, relationships: [], otherRelationships: [] };
+    for (const nodejsOwnerEntity of owners) {
+      const required = {
+        relationshipOneToOne: true,
+        relationshipRequired: true,
+        relationshipValidateRules: ['required'],
+        persistableRelationship: true,
+        otherEntity: entity,
+        nodejsOwnerEntity,
+        ...relationship,
+      };
+      nodejsOwnerEntity.relationships.push(required);
+      entity.otherRelationships.push(required);
+    }
+    return entity;
+  };
+
+  it('should count the required one-to-one relationships of a record, the ones of its samples too', () => {
+    const shop = requiredBy([]);
+    const address = requiredBy([shop, shop]);
+    expect(samplesPerRecord(shop)).toBe(1);
+    expect(samplesPerRecord(address)).toBe(2);
+    expect(samplesPerRecord(requiredBy([address, shop]))).toBe(3);
+  });
+
+  it('should not add the relationships of different entities, nor count the ones sharing a sample', () => {
+    expect(samplesPerRecord(requiredBy([requiredBy([]), requiredBy([])]))).toBe(1);
+    const shop = requiredBy([]);
+    expect(samplesPerRecord(requiredBy([shop, shop], { relationshipOneToOne: false }))).toBe(1);
   });
 });
