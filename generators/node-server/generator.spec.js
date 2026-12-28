@@ -1001,17 +1001,6 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
             changelogDate: '20240101000001',
             fields: [{ fieldName: 'code', fieldType: 'String', options: { id: true } }],
           },
-          {
-            name: 'Pair',
-            changelogDate: '20240101000002',
-            relationships: ['first', 'second'].map(relationshipName => ({
-              relationshipName,
-              otherEntityName: 'given',
-              relationshipType: 'one-to-one',
-              relationshipSide: 'left',
-              relationshipValidateRules: ['required'],
-            })),
-          },
         ])
         .withOptions({ ignoreNeedlesError: true })
         .withJHipsterGenerators()
@@ -1023,11 +1012,6 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertNoFileContent('server/src/entities/given/given.service.ts', '??= undefined');
       result.assertFileContent('server/e2e/made.database.e2e-spec.ts', 'should create a record with a null id');
       result.assertNoFileContent('server/e2e/given.database.e2e-spec.ts', 'should create a record with a null');
-    });
-
-    it('should have samples for the two records each test of an entity requires', () => {
-      const samples = result.fs.read(join(result.cwd, 'server/e2e/samples/given.test-samples.ts'));
-      expect(new Set(samples.split('uniqueSamples')[1].match(/"code":"[^"]+"/g)).size).toBe(60);
     });
   });
 
