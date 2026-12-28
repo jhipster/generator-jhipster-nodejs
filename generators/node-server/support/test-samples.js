@@ -67,12 +67,13 @@ export const samplesPerRecord = entity => Math.max(1, ...samplesByOwner(entity).
  * The values no two records of the sample share, the id the client gives and the unique fields, for each new record. A
  * unique field without a value left is null, which records can share.
  */
-export const uniqueSamples = (entity, values, count = UNIQUE_SAMPLES) => {
+export const uniqueSamples = (entity, values, count) => {
   const fields = entity.fields.filter(field => field.fieldName in values && (field.id || field.fieldValidateRules?.includes('unique')));
   if (fields.length === 0) return undefined;
   const [samples] = generateEntitySamples(entity, {
     seed: 'nodejs-unique-samples',
-    batches: [{ fields, count }],
+    // Counted once there are such fields: it goes through the entities requiring this one.
+    batches: [{ fields, count: count ?? UNIQUE_SAMPLES * samplesPerRecord(entity) }],
   });
   return samples.map(sample =>
     Object.fromEntries(fields.map(field => [field.fieldName, apiValue(field, sample[field.fieldName]) ?? null])),
@@ -109,7 +110,7 @@ export const mutateTestSamples = ({ databaseTypeSql }) => ({
     const { values } = apiFakeEntity(entity);
     return {
       values: JSON.stringify(values),
-      uniqueSamples: JSON.stringify(uniqueSamples(entity, values, UNIQUE_SAMPLES * samplesPerRecord(entity))),
+      uniqueSamples: JSON.stringify(uniqueSamples(entity, values)),
       references: relationships.map(({ propertyName, collection, relationshipOneToOne, otherEntity }) => {
         const id = otherEntity.primaryKey.name;
         const record = otherEntity.builtInUser

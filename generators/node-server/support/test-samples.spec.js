@@ -49,6 +49,16 @@ describe('uniqueSamples', () => {
     expect(samples([fakeField({ fieldName: 'name' }, ['x'])], 1)).toBeUndefined();
   });
 
+  it('should not go through the entities requiring one without such fields', () => {
+    const entity = {
+      fields: [fakeField({ fieldName: 'name' }, ['x'])],
+      get otherRelationships() {
+        throw new Error('The relationships were read');
+      },
+    };
+    expect(uniqueSamples(entity, { name: 'sampled' })).toBeUndefined();
+  });
+
   it('should leave out a field the values of the sample do not have', () => {
     const fields = [fakeField({ fieldName: 'slug', id: true }, ['a'])];
     expect(uniqueSamples({ fields, resetFakerSeed: () => undefined }, {}, 1)).toBeUndefined();
