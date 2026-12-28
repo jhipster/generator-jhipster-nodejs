@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { databaseColumnType, databaseDatetimePrecision } from './column-types.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { config } from '../../config.ts';
+import { columnType, databaseColumnType, databaseDatetimePrecision, datetimePrecision } from './column-types.ts';
 
 describe('column types', () => {
   it('should give the long blobs and texts of MySQL and MariaDB, based on the JHipster reference application', () => {
@@ -17,5 +18,19 @@ describe('column types', () => {
   it('should give the microseconds of the instants of MySQL and MariaDB only', () => {
     expect(databaseDatetimePrecision('mysql')).toBe(6);
     expect(databaseDatetimePrecision('better-sqlite3')).toBeUndefined();
+  });
+
+  it('should give the columns of the entities the types of the database of the active profiles', () => {
+    const getString = vi.spyOn(config, 'getString').mockReturnValue('mysql');
+    try {
+      expect(columnType('blob')).toBe('longblob');
+      expect(datetimePrecision()).toBe(6);
+      // Without a type of database, the types themselves.
+      getString.mockReturnValue(undefined);
+      expect(columnType('blob')).toBe('blob');
+      expect(datetimePrecision()).toBeUndefined();
+    } finally {
+      getString.mockRestore();
+    }
   });
 });

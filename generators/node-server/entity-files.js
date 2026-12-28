@@ -21,6 +21,7 @@ export const entityFiles = {
         'src/entities/_entityFileName_/_entityFileName_.entity.ts',
         'src/entities/_entityFileName_/_entityFileName_.module.ts',
         'src/entities/_entityFileName_/_entityFileName_.service.ts',
+        'src/entities/_entityFileName_/_entityFileName_.service.spec.ts',
         'src/entities/_entityFileName_/dto/_entityFileName_.dto.ts',
         'src/entities/_entityFileName_/_entityFileName_.mapper.ts',
       ],
@@ -35,6 +36,13 @@ export const entityFiles = {
         'e2e/_entityFileName_.database.e2e-spec.ts',
         'e2e/samples/_entityFileName_.test-samples.ts',
       ],
+    },
+    {
+      path: SERVER_NODEJS_DIR,
+      renameTo,
+      // The requests its controller refuses, of an entity that is written.
+      condition: ctx => ctx.entityRestLayer && !ctx.readOnly,
+      templates: ['src/entities/_entityFileName_/_entityFileName_.controller.spec.ts'],
     },
   ],
 };

@@ -1,8 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type NetworkInterfaceInfo, networkInterfaces } from 'os';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import type * as osModule from 'os';
 import { validateConfiguration } from './application-config.ts';
 import { Config, config, configuration } from './config.ts';
+
+vi.mock('os', async importOriginal => {
+  const os = await importOriginal<typeof osModule>();
+  return { ...os, networkInterfaces: vi.fn(os.networkInterfaces) };
+});
 
 describe('Config', () => {
   const variables = [
@@ -41,6 +48,52 @@ describe('Config', () => {
     const config = new Config({ sample: { 'interval-seconds': 10, enabled: true } });
     expect(config.get('sample.interval-seconds')).toBe(60);
     expect(config.get('sample.enabled')).toBe(false);
+  });
+
+  it('should give a property as a text, none without value', () => {
+    const config = new Config({ sample: { port: 80, empty: null, list: ['a'] } });
+    expect(config.getString('sample.port')).toBe('80');
+    expect(config.getString('sample.empty')).toBeUndefined();
+    expect(config.getString('sample.unknown')).toBeUndefined();
+    expect(config.get('sample.list.0')).toBe('a');
+  });
+
+  it('should keep the properties without the ones of no object', () => {
+    expect(new Config(null as never).get('server.port')).toBe(new Config({}).get('server.port'));
+  });
+
+  describe('of the active profiles', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    });
+
+    it('should be the default profile without one, each profile once', async () => {
+      vi.stubEnv('BACKEND_ENV', '');
+      vi.resetModules();
+      expect((await import('./config.ts')).activeProfiles).toEqual(['default']);
+
+      vi.stubEnv('BACKEND_ENV', 'test, other,,other');
+      vi.resetModules();
+      const { activeProfiles, isProfileActive } = await import('./config.ts');
+      expect(activeProfiles.filter(profile => profile === 'other')).toEqual(['other']);
+      expect(isProfileActive('nope', 'other')).toBe(true);
+      expect(isProfileActive('nope')).toBe(false);
+    });
+
+    it('should have the address of this machine on its network, if any', async () => {
+      const address = (values: Partial<NetworkInterfaceInfo>): any => ({ family: 'IPv4', internal: false, address: '10.0.0.1', ...values });
+      vi.mocked(networkInterfaces).mockReturnValueOnce({
+        lo: [address({ internal: true })],
+        none: undefined,
+        eth0: [address({ family: 'IPv6' }), address({})],
+      });
+      vi.resetModules();
+      expect((await import('./config.ts')).config.get('ipAddress')).toBe('10.0.0.1');
+      vi.mocked(networkInterfaces).mockReturnValueOnce({});
+      vi.resetModules();
+      expect((await import('./config.ts')).config.get('ipAddress')).toBeUndefined();
+    });
   });
 });
 
@@ -93,4 +146,30 @@ describe('validateConfiguration', () => {
       /server\.forwarded-hosts is "https:\/\/www\.example\.com"/,
     );
   });
+
+  it('should accept a property of no value, and refuse a host that is none', () => {
+    const optional = configuration() as any;
+    optional.server.address = undefined;
+    optional.server['forwarded-hosts'] = null;
+    expect(() => validateConfiguration(optional)).not.toThrow();
+    optional.server['forwarded-hosts'] = 5;
+    expect(() => validateConfiguration(optional)).toThrow(/server\.forwarded-hosts is 5/);
+    expect(() => validateConfiguration({ server: 'none' })).toThrow(/server\.port is undefined, expected a port/);
+  });
+<%_ if (nodejsMail) { _%>
+
+  it('should take the security of the mail server, or none', () => {
+    const withSecurity = (security: unknown): any => {
+      const config = configuration() as any;
+      config.mail.security = security;
+      return config;
+    };
+    for (const security of ['NONE', 'STARTTLS', ' TLS ', '', undefined]) {
+      expect(() => validateConfiguration(withSecurity(security))).not.toThrow();
+    }
+    for (const security of ['SSL', true]) {
+      expect(() => validateConfiguration(withSecurity(security))).toThrow(/mail\.security is /);
+    }
+  });
+<%_ } _%>
 });

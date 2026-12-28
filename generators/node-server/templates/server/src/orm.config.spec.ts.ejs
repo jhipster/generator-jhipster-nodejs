@@ -1,0 +1,141 @@
+import { describe, expect, it<%- databaseTypeMongodb ? ', vi' : '' %> } from 'vitest';
+
+<%_ if (databaseTypeSql) { _%>
+import { DataSource, type DataSourceOptions, type QueryRunner } from 'typeorm';
+
+  <%_ if (authenticationUsesCsrf && generateAuthenticationApi) { _%>
+import { CreateSessions1570200270082 } from './migrations/1570200270082-CreateSessions.ts';
+  <%_ } _%>
+  <%_ if (authenticationTypeSession) { _%>
+import { CreatePersistentTokens1570200270083 } from './migrations/1570200270083-CreatePersistentTokens.ts';
+  <%_ } _%>
+<%_ } _%>
+<%_ if (databaseTypeMongodb) { _%>
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import type { QueryRunner } from 'typeorm';
+
+import { CreateTables1570200270081 } from './migrations/1570200270081-CreateTables.ts';
+  <%_ if (generateBuiltInAuthorityEntity) { _%>
+import { SeedUsersRoles1570200490072 } from './migrations/1570200490072-SeedUsersRoles.ts';
+  <%_ } _%>
+<%_ } _%>
+import { ormConfig } from './orm.config.ts';
+<%_ if (databaseTypeSql && generateBuiltInAuthorityEntity) { _%>
+import { Authority } from './users/authority.entity.ts';
+<%_ } _%>
+<%_ if (databaseTypeSql && generateBuiltInUserEntity) { _%>
+import { User } from './users/user.entity.ts';
+<%_ } _%>
+
+/** The options of the database of a configuration. */
+const optionsOf = async (properties: Record<string, unknown>): Promise<Record<string, any>> =>
+  Promise.resolve(ormConfig(key => properties[key.replace(/^database\./, '')]));
+
+describe('ormConfig', () => {
+  const production = { type: '<%- nodeProdDatabaseType %>', host: 'db.example.com', name: 'app', username: 'app' };
+
+  it('gives the options of the database of the production, a port as a number and a password of digits as a text', async () => {
+    expect(await optionsOf({ ...production, port: '1234', password: 5678 })).toMatchObject({
+      type: '<%- nodeProdDatabaseType %>',
+      host: 'db.example.com',
+      port: 1234,
+      username: 'app',
+      password: '5678',
+      database: 'app',
+      logging: false,
+      synchronize: false,
+    });
+    expect(await optionsOf(production)).toMatchObject({ port: undefined, password: undefined });
+  });
+
+  it('refuses a type of database without driver, or none', async () => {
+    await expect(optionsOf({ type: 'nope' })).rejects.toThrow(/The database\.type 'nope' of the test.* profiles is not supported/);
+    await expect(optionsOf({})).rejects.toThrow("The database.type '' of the");
+  });
+<%_ if (prodDatabaseTypePostgresql) { _%>
+
+  it('reads the timestamps of PostgreSQL in UTC, not in the time zone of the server', async () => {
+    const { driver } = await optionsOf(production);
+    const parse = driver.types.getTypeParser(driver.types.builtins.TIMESTAMP);
+    expect(parse('2024-01-01 10:00:00')).toEqual(new Date('2024-01-01T10:00:00Z'));
+    expect(driver.defaults.parseInputDatesAsUTC).toBe(true);
+  });
+<%_ } _%>
+<%_ if (databaseTypeMongodb) { _%>
+
+  it('starts the MongoDB server in memory again when another one took its port, three times at most', async () => {
+    const inUse = new Error('Port "27017" already in use');
+    const create = vi.spyOn(MongoMemoryServer, 'create');
+    try {
+      create.mockRejectedValueOnce(inUse).mockResolvedValueOnce({ instanceInfo: { port: 4321, dbName: 'memory' } } as never);
+      const embedded = { type: 'mongodb', embedded: true };
+      expect(await optionsOf(embedded)).toMatchObject({ host: '127.0.0.1', port: 4321, database: 'memory' });
+
+      create.mockReset().mockRejectedValue(inUse);
+      await expect(optionsOf(embedded)).rejects.toBe(inUse);
+      expect(create).toHaveBeenCalledTimes(3);
+
+      const missing = new Error('mongod not found');
+      create.mockReset().mockRejectedValue(missing);
+      await expect(optionsOf(embedded)).rejects.toBe(missing);
+      expect(create).toHaveBeenCalledOnce();
+    } finally {
+      create.mockRestore();
+    }
+  });
+});
+
+describe('the migrations', () => {
+  it('keep the collections when they are reverted', async () => {
+    // Without a query, which a query runner of no database would fail.
+    const queryRunner = {} as QueryRunner;
+    await expect(new CreateTables1570200270081().down(queryRunner)).resolves.toBeUndefined();
+  <%_ if (generateBuiltInAuthorityEntity) { _%>
+    await expect(new SeedUsersRoles1570200490072().down(queryRunner)).resolves.toBeUndefined();
+  <%_ } _%>
+  });
+<%_ } _%>
+});
+<%_ if (databaseTypeSql) { _%>
+
+describe('the migrations', () => {
+  /** The tables of the database, without the ones of SQLite and the one of the migrations TypeORM ran. */
+  const tablesOf = async (queryRunner: QueryRunner): Promise<string[]> =>
+    (await queryRunner.getTables()).map(({ name }) => name).filter(name => name !== 'migrations' && !name.startsWith('sqlite_'));
+
+  it('create the tables, drop them when they are reverted, and create them again', async () => {
+    const options = await Promise.resolve(ormConfig());
+    const dataSource = new DataSource({
+      ...options,
+      migrationsRun: false,
+      logging: false,
+      entities: [<%- [generateBuiltInUserEntity && 'User', generateBuiltInAuthorityEntity && 'Authority'].filter(Boolean).join(', ') %>],
+    } as DataSourceOptions);
+    await dataSource.initialize();
+    const queryRunner = dataSource.createQueryRunner();
+    try {
+      const ran = await dataSource.runMigrations();
+      expect(ran).toHaveLength((options.migrations as unknown[]).length);
+      const tables = await tablesOf(queryRunner);
+  <%_ if (authenticationUsesCsrf && generateAuthenticationApi) { _%>
+      // Again, like a database that has the tables: nothing to do.
+      await new CreateSessions1570200270082().up(queryRunner);
+    <%_ if (authenticationTypeSession) { _%>
+      await new CreatePersistentTokens1570200270083().up(queryRunner);
+    <%_ } _%>
+  <%_ } _%>
+
+      for (let left = ran.length; left > 0; left--) {
+        await dataSource.undoLastMigration();
+      }
+      expect(await tablesOf(queryRunner)).toEqual([]);
+
+      await dataSource.runMigrations();
+      expect(await tablesOf(queryRunner)).toEqual(tables);
+    } finally {
+      await queryRunner.release();
+      await dataSource.destroy();
+    }
+  });
+});
+<%_ } _%>

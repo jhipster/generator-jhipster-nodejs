@@ -1,0 +1,23 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { Response } from 'express';
+
+import type { Request } from '../common/request.ts';
+
+import { PathRulesMiddleware } from './path-rules.middleware.ts';
+import type { RequestAuthenticator } from './request-authenticator.ts';
+
+describe('PathRulesMiddleware', () => {
+  it('fails with an error of the authentication that is not of its token, without a challenge', async () => {
+    const failure = new Error('Connection terminated');
+    const authenticator = { authenticate: () => Promise.reject(failure) } as unknown as RequestAuthenticator;
+    const response = { setHeader: vi.fn() };
+    const next = vi.fn();
+
+    const request = { method: 'GET', originalUrl: '/api/things' } as Request;
+    await expect(new PathRulesMiddleware(authenticator).use(request, response as unknown as Response, next)).rejects.toBe(failure);
+
+    expect(response.setHeader).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+
+import { mailTemplateHelpers } from './mail.module.ts';
+
+describe('the message helper of the mail templates', () => {
+  const message = (...args: unknown[]): string => mailTemplateHelpers.message(...(args as Parameters<typeof mailTemplateHelpers.message>));
+  const context = { data: { root: { messages: { 'email.greeting': 'Dear {0}, {1} mails, {2}{3}' } } } };
+
+  it('gives the message of a key, with its parameters', () => {
+    expect(message('email.greeting', 'user', 2, 'bye', '.', context)).toBe('Dear user, 2 mails, bye.');
+  });
+
+  it('writes nothing for a parameter missing, or that is neither a text nor a number', () => {
+    expect(message('email.greeting', { login: 'user' }, 2, context)).toBe('Dear , 2 mails, ');
+  });
+
+  it('gives the key without its message', () => {
+    expect(message('email.unknown', context)).toBe('email.unknown');
+    expect(message('email.unknown', {})).toBe('email.unknown');
+  });
+});

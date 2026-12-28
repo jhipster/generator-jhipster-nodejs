@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+
+import type { HttpAdapterHost } from '@nestjs/core';
+
+import { routeMethods } from './route-methods.ts';
+
+const hostOf = (router?: object): HttpAdapterHost => ({ httpAdapter: { getInstance: () => ({ router }) } }) as unknown as HttpAdapterHost;
+
+const layer = (path: unknown, methods: Record<string, boolean>, match = (given: string): boolean => given === path): object => ({
+  route: { path, methods },
+  match,
+});
+
+describe('routeMethods', () => {
+  it('gives the methods of the routes of a path, once each', () => {
+    const stack = [
+      { match: () => true },
+      layer('/api/things', { get: true }),
+      layer('/api/things', { get: true, post: true, put: false, _all: true }),
+      layer('/api/others', { delete: true }),
+    ];
+    expect(routeMethods(hostOf({ stack }), '/api/things')).toEqual(['GET', 'POST']);
+  });
+
+  it('leaves out the routes of any path, and the ones of a path Express does not decode', () => {
+    const undecodable = (): boolean => {
+      throw new URIError('Failed to decode param');
+    };
+    const stack = [
+      layer('/{*path}', { get: true }, () => true),
+      layer(/^\/api/, { get: true }, () => true),
+      layer('/api/things/:id', { get: true }, undecodable),
+    ];
+    expect(routeMethods(hostOf({ stack }), '/api/things/%')).toEqual([]);
+  });
+
+  it('gives none without router', () => {
+    expect(routeMethods(hostOf(), '/api/things')).toEqual([]);
+  });
+});

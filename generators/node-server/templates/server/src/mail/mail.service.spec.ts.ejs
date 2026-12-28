@@ -251,11 +251,23 @@ describe('MailService', () => {
   <%_ } _%>
   });
 
+  it('should send a mail in the default language to a user without one, its subject without the parameters it is not given', async () => {
+    await mailService.sendEmailFromTemplate({ ...user, langKey: undefined }, 'activationEmail', 'email.activation.greeting');
+
+    expect((await sentMail()).subject).not.toMatch(/\{\d+\}|email\./);
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ context: expect.objectContaining({ langKey: 'en' }) }));
+
+    await mailService.sendEmailFromTemplate(user, 'activationEmail', 'email.unknown');
+    expect((await sentMail(1)).subject).toBe('email.unknown');
+  });
+
   it('should parse the messages of a properties file', () => {
     expect(parseProperties('# comment\nemail.greeting=Caro {0}\nemail.title = \\u00c9quipe\n')).toEqual({
       'email.greeting': 'Caro {0}',
       'email.title': 'Équipe',
     });
+    // The comments, and the lines without key or value, have no message.
+    expect(parseProperties('! comment\nno separator\n=no key\nemail.empty:')).toEqual({ 'email.empty': '' });
   });
 <%_ } _%>
 });

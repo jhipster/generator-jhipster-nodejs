@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ConfigService } from '@nestjs/config';
 import type { ApplicationConfig } from '../application-config.ts';
 import { JWT_MIN_KEY_BYTES, jwtSecretKey } from './jwt.config.ts';
+import { payloadAuthorities } from './payload.interface.ts';
 
 const configServiceOf = (secret: string): ConfigService<ApplicationConfig, true> =>
   ({ get: () => secret }) as unknown as ConfigService<ApplicationConfig, true>;
@@ -19,5 +20,10 @@ describe('JWT key', () => {
 
   it('refuses a missing secret', () => {
     expect(() => jwtSecretKey(configServiceOf(''))).toThrow(/is not set/);
+  });
+
+  it('gives the authorities of a token, none without its claim', () => {
+    expect(payloadAuthorities({ sub: 'user', auth: 'ROLE_USER ROLE_ADMIN' })).toEqual(['ROLE_USER', 'ROLE_ADMIN']);
+    expect(payloadAuthorities({ sub: 'user', auth: '' })).toEqual([]);
   });
 });

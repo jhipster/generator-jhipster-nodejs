@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CLAIMS_NAMESPACE, extractAuthoritiesFromClaims } from './oauth2.authorities.ts';
+import { AuthService } from './auth.service.ts';
+import { CLAIMS_NAMESPACE, type OidcUser, extractAuthoritiesFromClaims, oidcUserOfClaims } from './oauth2.authorities.ts';
 
 describe('OAuth2 authorities', () => {
   it('should read the groups claim', () => {
@@ -20,5 +21,31 @@ describe('OAuth2 authorities', () => {
 
   it('should give no authority without roles', () => {
     expect(extractAuthoritiesFromClaims({ preferred_username: 'user' })).toEqual([]);
+  });
+
+  it('should give no authority for roles that are no list', () => {
+    expect(extractAuthoritiesFromClaims({ roles: 'ROLE_ADMIN' })).toEqual([]);
+  });
+
+  it('should build the user of the claims, its login the subject without a name and its language the one of the locale', () => {
+    expect(oidcUserOfClaims({ sub: 'ABC', locale: 'pt-BR', email: '', picture: 'http://image' })).toMatchObject({
+      login: 'abc',
+      email: undefined,
+      imageUrl: 'http://image',
+      langKey: 'pt',
+      authorities: [],
+    });
+    expect(oidcUserOfClaims({ preferred_username: 'User', given_name: 'First' })).toMatchObject({
+      login: 'user',
+      firstName: 'First',
+      imageUrl: '',
+      langKey: 'en',
+    });
+  });
+
+  it('should give the account of the user, without its ID token, or none', () => {
+    const authService = new AuthService();
+    expect(authService.getAccount({ login: 'user', idToken: 'token' } as OidcUser)).toEqual({ login: 'user' });
+    expect(authService.getAccount(undefined as never)).toBeUndefined();
   });
 });

@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+
+import { NestFactory } from '@nestjs/core';
+
+// The start of the application, without the application: its module, its HTTP server and its registration are not created.
+vi.mock('dotenv/config', () => ({}));
+vi.mock('./app.module.ts', () => ({ AppModule: class {} }));
+vi.mock('./app.config.ts', () => ({ configureApp: vi.fn() }));
+vi.mock('./swagger.ts', () => ({ setupSwagger: vi.fn() }));
+vi.mock('./tls.ts', () => ({ httpsOptions: vi.fn() }));
+<%_ if (serviceDiscoveryEureka) { _%>
+vi.mock('cloud-config-client', () => ({ default: { load: vi.fn() } }));
+<%_ } _%>
+
+describe('main', () => {
+<%_ if (serviceDiscoveryAny) { _%>
+  const register = vi.fn();
+<%_ } _%>
+  const app = {
+    enableShutdownHooks: vi.fn(),
+    listen: vi.fn(),
+    getHttpServer: () => ({ address: () => ({ port: 4321 }) }),
+<%_ if (serviceDiscoveryAny) { _%>
+    get: () => ({ register }),
+<%_ } _%>
+  };
+  let printed: string;
+  let exit: ReturnType<typeof vi.fn>;
+  let create: MockInstance<typeof NestFactory.create>;
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    printed = '';
+    for (const stream of [process.stdout, process.stderr]) {
+      vi.spyOn(stream, 'write').mockImplementation(chunk => {
+        printed += String(chunk);
+        return true;
+      });
+    }
+    create = vi.spyOn(NestFactory, 'create').mockResolvedValue(app as never);
+    exit = vi.spyOn(process, 'exit').mockReturnValue(undefined as never) as never;
+    vi.stubEnv('NODE_SERVER_PORT', '0');
+    vi.stubEnv('SERVER_ADDRESS', '');
+    vi.stubEnv('BACKEND_ENV', 'test');
+    vi.stubEnv('LOGGING_LEVEL_ROOT', 'INFO');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  /** Starts the application: main.ts does it when it is imported. */
+  const start = async (until: string): Promise<void> => {
+    await import('./main.ts');
+    await vi.waitFor(() => expect(printed).toContain(until));
+  };
+
+  it('listens on every address, and tells the port the system chose', async () => {
+    await start('Application listening on http port 4321');
+
+    expect(app.enableShutdownHooks).toHaveBeenCalledOnce();
+    expect(app.listen).toHaveBeenCalledExactlyOnceWith(0);
+    const { configureApp } = await import('./app.config.ts');
+    expect(configureApp).toHaveBeenCalledExactlyOnceWith(app);
+    const { setupSwagger } = await import('./swagger.ts');
+    expect(setupSwagger).not.toHaveBeenCalled();
+    expect(exit).not.toHaveBeenCalled();
+<%_ if (serviceDiscoveryAny) { _%>
+    // Once it listens, with the port the system chose.
+    await vi.waitFor(() => expect(register).toHaveBeenCalledExactlyOnceWith(4321));
+<%_ } _%>
+  });
+
+  it('listens on the address of the configuration, by HTTPS with its keystore', async () => {
+    vi.stubEnv('NODE_SERVER_PORT', '');
+    vi.stubEnv('SERVER_PORT', '8443');
+    vi.stubEnv('SERVER_ADDRESS', '127.0.0.1');
+    const { httpsOptions } = await import('./tls.ts');
+    const tls = { passphrase: 'password' };
+    vi.mocked(httpsOptions).mockReturnValueOnce(tls);
+
+    await start('Application listening on https address 127.0.0.1, port 4321');
+
+    expect(app.listen).toHaveBeenCalledExactlyOnceWith(8443, '127.0.0.1');
+    expect(create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ httpsOptions: tls }));
+  });
+
+  it('serves the API documentation with the api-docs profile', async () => {
+    vi.stubEnv('BACKEND_ENV', 'test,api-docs');
+
+    await start('Application listening');
+
+    const { setupSwagger } = await import('./swagger.ts');
+    expect(setupSwagger).toHaveBeenCalledExactlyOnceWith(app);
+  });
+<%_ if (!skipClient) { _%>
+
+  it('tells whether it serves the client', async () => {
+    const { config } = await import('./config.ts');
+    vi.spyOn(config, 'getClientPath').mockReturnValue(import.meta.dirname);
+    await start(`Serving static client resources on ${import.meta.dirname}`);
+
+    vi.resetModules();
+    const { config: other } = await import('./config.ts');
+    vi.spyOn(other, 'getClientPath').mockReturnValue(`${import.meta.dirname}/nope`);
+    await start('No client it has been found');
+  });
+<%_ } _%>
+
+  it.each([
+    ['its error', new Error('connect ECONNREFUSED')],
+    ['a value that is no error', 'connect ECONNREFUSED'],
+  ])('stops the process with a failure when it does not start, telling %s', async (_name, error) => {
+    create.mockRejectedValue(error);
+
+    await start('Application failed to start: connect ECONNREFUSED');
+
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledExactlyOnceWith(1));
+    expect(app.listen).not.toHaveBeenCalled();
+  });
+<%_ if (serviceDiscoveryEureka) { _%>
+
+  describe('with the JHipster Registry', () => {
+    beforeEach(() => {
+      vi.stubEnv('EUREKA_CLIENT_ENABLED', 'true');
+    });
+
+    it('loads the cloud config before it starts', async () => {
+      vi.stubEnv('CLOUD_CONFIG_URI', 'http://registry:8761/config');
+      const { default: cloudConfigClient } = await import('cloud-config-client');
+      vi.mocked(cloudConfigClient.load).mockResolvedValue({ properties: { 'sample.loaded': 'from the cloud' } } as never);
+
+      await start('Application listening');
+
+      expect(printed).toContain('Loading cloud config from http://registry:8761/config');
+      expect(cloudConfigClient.load).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ endpoint: 'http://registry:8761/config', profiles: expect.arrayContaining(['test']) }),
+      );
+      const { config } = await import('./config.ts');
+      expect(config.get('sample.loaded')).toBe('from the cloud');
+    });
+  });
+<%_ } _%>
+});

@@ -1,0 +1,61 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { ArgumentMetadata, ExecutionContext } from '@nestjs/common';
+import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
+import type { DataSource } from 'typeorm';
+
+import { PageRequestPipe, Pageable, type PageableOptions } from './pageable.ts';
+
+class Thing {}
+
+describe('PageRequestPipe', () => {
+  const getMetadata = vi.fn(() => ({
+    target: Thing,
+    findColumnWithPropertyPath: (property: string) => (property === 'name' ? {} : undefined),
+    findRelationWithPropertyPath: () => undefined,
+  }));
+  const pipe = new PageRequestPipe({ getMetadata } as unknown as DataSource);
+  const pageRequest = (query: Record<string, string>, options: Partial<PageableOptions>) =>
+    pipe.transform(query, {
+      type: 'custom',
+      data: { defaultSort: 'id,DESC', entityName: 'thing', ...options },
+    } as unknown as ArgumentMetadata);
+
+  it('reads the page, the size and the sort of the query, its sort one of the sortable properties of the entity', () => {
+    const request = pageRequest({ page: '2', size: '5', sort: 'name,desc' }, { entity: Thing });
+
+    expect(request).toMatchObject({ page: 2, size: 5 });
+    expect(request.asOrder()).toEqual({ name: 'DESC' });
+    expect(getMetadata).toHaveBeenCalledWith(Thing);
+  });
+
+  it('refuses a sort by another property, of the entity or of the listed ones', () => {
+    const notSortable = expect.objectContaining({ errorKey: 'notsortable', entityName: 'thing' });
+    expect(() => pageRequest({ sort: 'nope' }, { entity: Thing })).toThrow(notSortable);
+    expect(() => pageRequest({ sort: 'name' }, { properties: ['id'] })).toThrow(notSortable);
+  });
+
+  it('sorts by the default sort without one in the query', () => {
+    expect(pageRequest({}, { properties: ['id'] }).asOrder()).toEqual({ id: 'DESC' });
+  });
+});
+
+describe('Pageable', () => {
+  it('gives the query of the request and its options to the pipe', () => {
+    const options: PageableOptions = { defaultSort: 'id,ASC', entityName: 'thing' };
+    class Controller {
+      getAll(_page: unknown): void {}
+    }
+    Pageable(options)(Controller.prototype, 'getAll', 0);
+
+    const [argument] = Object.values(Reflect.getMetadata(ROUTE_ARGS_METADATA, Controller, 'getAll') as object) as {
+      data: unknown;
+      pipes: unknown[];
+      factory: (data: unknown, context: ExecutionContext) => unknown;
+    }[];
+    const context = { switchToHttp: () => ({ getRequest: () => ({ query: { page: '1' } }) }) } as unknown as ExecutionContext;
+    expect(argument.data).toBe(options);
+    expect(argument.pipes).toEqual([PageRequestPipe]);
+    expect(argument.factory(argument.data, context)).toEqual({ page: '1' });
+  });
+});

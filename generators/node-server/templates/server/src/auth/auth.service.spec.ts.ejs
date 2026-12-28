@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 import { AuthService } from './auth.service.ts';
+<%_ if (authenticationTypeJwt) { _%>
+import { type Payload, payloadAuthorities } from './payload.interface.ts';
+<%_ } _%>
 
 describe('AuthService', () => {
-  const user = { id: 1, login: 'user', email: 'user@localhost', password: 'hash of right', activated: true };
+  const user = { id: <%- databaseTypeMongodb ? "'1'" : 1 %>, login: 'user', email: 'user@localhost', password: 'hash of right', activated: true };
   const passwordService = {
     encode: (password: string) => Promise.resolve(`hash of ${password}`),
     matches: (password: string, hash: string) => Promise.resolve(hash === `hash of ${password}`),
@@ -78,4 +81,57 @@ describe('AuthService', () => {
 
     await expect(authService.authenticate('USER', 'right')).resolves.toBe(user);
   });
+
+  it('answers 401 when the user is removed during its login', async () => {
+    userService.findByFields.mockResolvedValueOnce(user).mockResolvedValue(undefined);
+    userService.findById.mockResolvedValue(undefined);
+
+    expect((await failureOf(authService.authenticate('user', 'right'))).getStatus()).toBe(HttpStatus.UNAUTHORIZED);
+    await expect(authService.getAccount(user.id)).resolves.toBeUndefined();
+  });
+
+  it('refuses to change the password or the settings of a user that no longer exists', async () => {
+    userService.findByFields.mockResolvedValue(undefined);
+
+    for (const change of [
+      authService.changePassword('user', 'right', 'a new password'),
+      authService.updateUserSettings('user', { login: 'user', email: 'user@localhost', password: '' }),
+    ]) {
+      const failure = await failureOf(change);
+      expect(failure.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+      expect(failure.message).toBe('Invalid login name!');
+    }
+  });
+
+  it('refuses to change the password without the current one', async () => {
+    userService.findByFields.mockResolvedValue(user);
+
+    expect((await failureOf(authService.changePassword('user', undefined, 'a new password'))).getStatus()).toBe(HttpStatus.BAD_REQUEST);
+  });
+<%_ if (authenticationTypeJwt) { _%>
+
+  it('refuses a login without its name or its password', async () => {
+    for (const login of [
+      { username: '', password: 'right' },
+      { username: 'user', password: '' },
+    ]) {
+      expect((await failureOf(authService.login(login))).getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    }
+    expect(userService.findByFields).not.toHaveBeenCalled();
+  });
+
+  it('gives a token without authority to a user without them', async () => {
+    userService.findByFields.mockResolvedValue(user);
+    userService.findById.mockResolvedValue(user);
+    const sign = vi.fn((_payload: Payload, _options: unknown) => 'the token');
+    const dependencies: unknown[] = [{ sign }, { get: () => '60' }, passwordService, {}, userService];
+    const service = new AuthService(...(dependencies as ConstructorParameters<typeof AuthService>));
+
+    await expect(service.login({ username: 'user', password: 'right' })).resolves.toEqual({ id_token: 'the token' });
+
+    expect(sign).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sub: 'user', auth: '' }), { expiresIn: 60 });
+    expect(payloadAuthorities(sign.mock.calls[0][0])).toEqual([]);
+    expect(payloadAuthorities({ sub: 'user', auth: 'ROLE_ADMIN ROLE_USER' })).toEqual(['ROLE_ADMIN', 'ROLE_USER']);
+  });
+<%_ } _%>
 });

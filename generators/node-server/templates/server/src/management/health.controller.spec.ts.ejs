@@ -81,4 +81,10 @@ describe('Health Controller', () => {
     expect(controller.readiness()).toEqual({ status: 'UP' });
   });
 <%_ } _%>
+
+  it('fails with an error that is not the health of a component', async () => {
+    const failure = new Error('The indicator failed');
+    check.mockRejectedValue(failure);
+    await expect(controller.health({ status: vi.fn() } as any)).rejects.toBe(failure);
+  });
 });

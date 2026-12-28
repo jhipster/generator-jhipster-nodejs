@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { describe, expect, it } from 'vitest';
-import { PageRequest } from './pagination.entity.ts';
+import { plainToInstance } from 'class-transformer';
+import { PageRequest, Sort } from './pagination.entity.ts';
 
 describe('PageRequest', () => {
   it('passing default number parameters', () => {
@@ -68,5 +69,29 @@ describe('PageRequest', () => {
     const isSortable = (property: string): boolean => property !== 'password';
     expect(() => new PageRequest(0, 20, 'password,asc', isSortable)).toThrow('Invalid sort property: password');
     expect(new PageRequest(0, 20, 'name,asc', isSortable).asOrder()).toEqual({ name: 'ASC' });
+  });
+
+  it('uses the default of a parameter that is no number, or no text', () => {
+    const pageRequest = new PageRequest('first', { size: '10' });
+    expect([pageRequest.page, pageRequest.size]).toEqual([0, 20]);
+    expect(new PageRequest(['2', '3']).page).toBe(2);
+  });
+});
+
+describe('Sort', () => {
+  it('sorts by the id, ascending, without a property', () => {
+    expect(new Sort()).toEqual({ property: 'id', direction: 'ASC' });
+    expect(new Sort('name')).toEqual({ property: 'name', direction: 'ASC' });
+  });
+
+  it('gives its order, nested for a property of a relationship', () => {
+    expect(new Sort('name, desc').asOrder()).toEqual({ name: 'DESC' });
+    expect(new Sort('region.name').asOrder()).toEqual({ region: { name: 'ASC' } });
+  });
+
+  it('is the type of the sort of a page read as an instance', () => {
+    const pageRequest = plainToInstance(PageRequest, { sort: [{ property: 'name', direction: 'DESC' }] });
+    expect(pageRequest.sort[0]).toBeInstanceOf(Sort);
+    expect(pageRequest.asOrder()).toEqual({ name: 'DESC' });
   });
 });

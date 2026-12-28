@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ArgumentMetadata } from '@nestjs/common';
+
+import { ParseBooleanPipe, ParseLongPipe, ParseUuidPipe } from './parse-id.pipe.ts';
+
+const parameter: ArgumentMetadata = { type: 'param', data: 'id' };
+
+describe('ParseLongPipe', () => {
+  it('reads a 64-bit signed integer', () => {
+    expect(new ParseLongPipe().transform('42', parameter)).toBe(42);
+    expect(new ParseLongPipe().transform('-1', parameter)).toBe(-1);
+  });
+
+  it.each(['abc', '1.5', '', '9223372036854775808', '-9223372036854775809'])('refuses %j', value => {
+    expect(() => new ParseLongPipe().transform(value, parameter)).toThrow(`Failed to convert 'id' with value: '${value}'`);
+  });
+});
+
+describe('ParseUuidPipe', () => {
+  it('reads a UUID', () => {
+    expect(new ParseUuidPipe().transform('6f0e3c1a-9b7d-4e52-8a41-0c2d5b7e9f13', parameter)).toBe('6f0e3c1a-9b7d-4e52-8a41-0c2d5b7e9f13');
+  });
+
+  it('refuses another text', () => {
+    expect(() => new ParseUuidPipe().transform('nope', parameter)).toThrow("Failed to convert 'id' with value: 'nope'");
+  });
+});
+
+describe('ParseBooleanPipe', () => {
+  const query: ArgumentMetadata = { type: 'query', data: 'eagerload' };
+  const parse = (value: unknown): boolean | undefined => new ParseBooleanPipe().transform(value, query);
+
+  it('reads the values of a boolean, based on the JHipster reference application, in any case', () => {
+    expect(['true', 'ON', 'Yes', '1'].map(parse)).toEqual([true, true, true, true]);
+    expect(['false', 'OFF', 'No', '0'].map(parse)).toEqual([false, false, false, false]);
+  });
+
+  it('gives none without a value', () => {
+    expect([undefined, ''].map(parse)).toEqual([undefined, undefined]);
+  });
+
+  it('refuses another value, a parameter given twice too', () => {
+    expect(() => parse('nope')).toThrow("Failed to convert 'eagerload' with value: 'nope'");
+    expect(() => parse(['true', 'false'])).toThrow(`Failed to convert 'eagerload' with value: '["true","false"]'`);
+  });
+});

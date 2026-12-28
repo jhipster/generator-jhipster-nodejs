@@ -1,0 +1,92 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { type CallHandler, type ExecutionContext, HttpStatus } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { of } from 'rxjs';
+
+import { FormBody, JsonBody, JsonBodyInterceptor } from './json-body.interceptor.ts';
+
+class Controller {
+  json(@JsonBody() _body: unknown): void {}
+
+  withReadOnly(@JsonBody({ readOnly: ['total'] }) _body: unknown): void {}
+
+  @FormBody()
+  form(): void {}
+
+  other(): void {}
+}
+
+interface SampleRequest {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: unknown;
+}
+
+const interceptor = new JsonBodyInterceptor(new Reflector());
+
+/** Calls a route with a request, or in another context than HTTP: whether its handler is called, else its error. */
+const call = (route: keyof Controller, { method = 'POST', headers = {}, body }: SampleRequest = {}, type = 'http'): boolean => {
+  const request = { method, headers, body, is: (mime: string) => headers['content-type'] === mime && mime };
+  const handler = Object.getOwnPropertyDescriptor(Controller.prototype, route)!.value as () => void;
+  const context = { getType: () => type, getHandler: () => handler, switchToHttp: () => ({ getRequest: () => request }) };
+  const handle = vi.fn(() => of(undefined));
+  interceptor.intercept(context as unknown as ExecutionContext, { handle } as CallHandler);
+  return handle.mock.calls.length === 1;
+};
+
+const refused = (status: HttpStatus, message: string): unknown => expect.objectContaining({ status, message });
+
+describe('JsonBodyInterceptor', () => {
+  it('accepts a JSON body, of a length told or not', () => {
+    expect(call('json', { headers: { 'content-type': 'application/json; charset=utf-8', 'content-length': '2' }, body: {} })).toBe(true);
+    expect(call('json', { headers: { 'content-type': 'application/merge-patch+json', 'transfer-encoding': 'chunked' }, body: [] })).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    ['POST', 'text/plain', "Content-Type 'text/plain;charset=UTF-8' is not supported"],
+    ['POST', 'text/plain; charset=ascii', "Content-Type 'text/plain; charset=ascii' is not supported"],
+    ['PATCH', 'text/plain', "Content-Type 'text/plain' is not supported"],
+    ['POST', 'json', `Invalid mime type "json": does not contain '/'`],
+  ])('refuses a %s of the type %s', (method, contentType, message) => {
+    const request = { method, headers: { 'content-type': contentType, 'content-length': '2' } };
+    expect(() => call('json', request)).toThrow(refused(HttpStatus.UNSUPPORTED_MEDIA_TYPE, message));
+  });
+
+  it('refuses a body without type, and a request without body', () => {
+    expect(() => call('json', { headers: { 'content-length': '2' } })).toThrow(
+      refused(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Content-Type 'application/octet-stream;charset=UTF-8' is not supported"),
+    );
+    const unread = refused(HttpStatus.BAD_REQUEST, 'Failed to read request');
+    expect(() => call('json')).toThrow(unread);
+    expect(() => call('json', { headers: { 'content-type': 'application/json' } })).toThrow(unread);
+  });
+
+  it('leaves the properties the route does not read out of its body', () => {
+    const headers = { 'content-type': 'application/json', 'content-length': '2' };
+    const body = { name: 'Ana', total: 'not a number' };
+    expect(call('withReadOnly', { headers, body })).toBe(true);
+    expect(body).toEqual({ name: 'Ana' });
+    // A body that is not an object is left to the validation.
+    expect(call('withReadOnly', { headers, body: null })).toBe(true);
+  });
+
+  it('takes a form only for a route of a form', () => {
+    expect(call('form', { headers: { 'content-type': 'application/x-www-form-urlencoded' } })).toBe(true);
+    expect(() => call('form', { headers: { 'content-type': 'application/json' } })).toThrow(
+      refused(HttpStatus.UNAUTHORIZED, 'Unauthorized'),
+    );
+  });
+
+  it('leaves a route without body, and a context without HTTP request, as they are', () => {
+    expect(call('other')).toBe(true);
+    expect(call('json', {}, 'rpc')).toBe(true);
+  });
+
+  it('marks no route for a parameter of a constructor', () => {
+    class Injected {}
+    expect(() => JsonBody()(Injected, undefined, 0)).not.toThrow();
+  });
+});

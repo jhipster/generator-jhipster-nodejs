@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { promisify } from 'node:util';
+import { Logger } from '@nestjs/common';
 import { Session } from './session.entity.ts';
-import { SessionStore } from './session.store.ts';
+import { PRUNE_INTERVAL, SessionStore } from './session.store.ts';
 
 /** The threshold of a criterion on the expiry, a LessThan of TypeORM or a $lt of MongoDB. */
 const lessThan = (criterion: any): number => new Date(criterion.value ?? criterion.$lt).getTime();
@@ -98,5 +99,56 @@ describe('SessionStore', () => {
     rows.push({ sid: 's1', login: 'user', expires: inOneHour, data: '{}' }, { sid: 's2', login: 'user', expires: anHourAgo, data: '{}' });
     await store.prune();
     expect(rows.map(row => row.sid)).toEqual(['s1']);
+  });
+
+  it('gives the errors of the database to the callbacks, or keeps them when nobody asks', async () => {
+    const failure = new Error('Connection terminated');
+    const fails = (): Promise<never> => Promise.reject(failure);
+    const failing = new SessionStore({ findOne: fails, find: fails, update: fails, delete: fails } as never);
+    const data = sessionData('user', inOneHour);
+
+    await expect(promisify(failing.get.bind(failing))('s1')).rejects.toBe(failure);
+    await expect(promisify(failing.set.bind(failing))('s1', data)).rejects.toBe(failure);
+    await expect(promisify(failing.touch.bind(failing))('s1', data)).rejects.toBe(failure);
+    await expect(promisify(failing.destroy.bind(failing))('s1')).rejects.toBe(failure);
+    await expect(allOf(failing)).rejects.toBe(failure);
+
+    failing.set('s1', data);
+    failing.touch('s1', data);
+    failing.destroy('s1');
+    await expect(failing.onModuleDestroy()).resolves.toBeUndefined();
+  });
+
+  it('keeps a session without callback, for 30 minutes when its cookie has no expiry', async () => {
+    store.set('s1', { cookie: {} } as never);
+    await store.onModuleDestroy();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].login).toBeNull();
+    expect(rows[0].expires.getTime()).toBeGreaterThan(Date.now());
+    store.touch('s1', sessionData(undefined, inOneHour));
+    await store.onModuleDestroy();
+    expect(rows[0].expires).toEqual(inOneHour);
+    store.destroy('s1');
+    await store.onModuleDestroy();
+    expect(rows).toHaveLength(0);
+  });
+
+  it('removes the expired sessions every hour, until the application closes', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const prune = vi.spyOn(store, 'prune').mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Connection terminated'));
+      store.onModuleInit();
+      await vi.advanceTimersByTimeAsync(PRUNE_INTERVAL);
+      expect(warn).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(PRUNE_INTERVAL);
+      expect(warn).toHaveBeenCalledExactlyOnceWith('The expired sessions could not be removed: Connection terminated');
+      await store.onModuleDestroy();
+      await vi.advanceTimersByTimeAsync(PRUNE_INTERVAL);
+      expect(prune).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      warn.mockRestore();
+    }
   });
 });

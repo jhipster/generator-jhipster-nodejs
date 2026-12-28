@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { hostname } from 'node:os';
+
 import { EurekaClient, EurekaService } from './eureka.service.ts';
 
 const config: Record<string, unknown> = {
@@ -35,8 +37,8 @@ const fakeClient = (start: { registered: boolean; error?: Error }) => {
   return { client, startHeartbeats, startRegistryFetches };
 };
 
-const register = (client: EurekaClient): void => {
-  const configService = { get: (key: string) => config[key] };
+const register = (client: EurekaClient, properties: Record<string, unknown> = {}): void => {
+  const configService = { get: (key: string) => ({ ...config, ...properties })[key] };
   const service = new (class extends EurekaService {
     protected createClient(): EurekaClient {
       return client;
@@ -65,6 +67,82 @@ describe('EurekaService', () => {
     const { client, startHeartbeats, startRegistryFetches } = fakeClient({ registered: true });
     register(client);
     expect(startHeartbeats).not.toHaveBeenCalled();
+    expect(startRegistryFetches).not.toHaveBeenCalled();
+  });
+
+  describe('its client', () => {
+    /** Registers with the properties given over the ones above: the service, its client and the options of the client. */
+    const registered = (properties: Record<string, unknown> = {}, port = 8081) => {
+      const { client } = fakeClient({ registered: true });
+      const createClient = vi.fn((_options: Record<string, any>) => client);
+      const configService = { get: (key: string) => ({ ...config, ...properties })[key] };
+      const service = new (class extends EurekaService {
+        protected createClient(options: Record<string, unknown>): EurekaClient {
+          return createClient(options);
+        }
+      })(configService as any);
+      service.register(port);
+      return { service, client, createClient, options: createClient.mock.calls[0]?.[0] };
+    };
+
+    /** The credentials the client sends to the server. */
+    const credentialsOf = (options: Record<string, any>): unknown => {
+      const done = vi.fn();
+      options.requestMiddleware({}, done);
+      expect(done).toHaveBeenCalledOnce();
+      return done.mock.calls[0][0].auth;
+    };
+
+    it('has the address of the application and of the server', () => {
+      const { options } = registered({ ipAddress: '10.0.0.1' });
+      expect(options.instance).toMatchObject({ hostName: '10.0.0.1', homePageUrl: 'http://10.0.0.1:8081/', vipAddress: 'app' });
+      expect(options.eureka).toMatchObject({ host: 'localhost', port: 8761, ssl: false, servicePath: '/eureka/apps/' });
+      expect(registered().options.instance.ipAddr).toBe('127.0.0.1');
+      expect(registered({ 'eureka.instance.prefer-ip-address': false }).options.instance.hostName).toBe(hostname());
+    });
+
+    it('uses the port of the protocol of a server without one', () => {
+      const portOf = (url: string): unknown => registered({ 'eureka.client.service-url.defaultZone': url }).options.eureka;
+      expect(portOf('https://registry/eureka/')).toMatchObject({ port: 443, ssl: true });
+      expect(portOf('http://registry/eureka/')).toMatchObject({ port: 80, ssl: false });
+    });
+
+    it('sends the credentials of the URL, else the ones of the registry', () => {
+      expect(credentialsOf(registered().options)).toEqual({ user: 'admin', password: 'admin' });
+      const url = { 'eureka.client.service-url.defaultZone': 'http://registry:8761/eureka/' };
+      const registry = { 'jhipster.registry.username': 'other', 'jhipster.registry.password': 'its password' };
+      expect(credentialsOf(registered({ ...url, ...registry }).options)).toEqual({ user: 'other', password: 'its password' });
+    });
+
+    it('is not created without Eureka, and stops with the application', async () => {
+      const { service, createClient } = registered({ 'eureka.client.enabled': false });
+      expect(createClient).not.toHaveBeenCalled();
+      await expect(service.beforeApplicationShutdown()).resolves.toBeUndefined();
+
+      for (const error of [undefined, new Error('server down')]) {
+        const { service: started, client } = registered();
+        const stop = vi.spyOn(client, 'stop').mockImplementation(callback => callback(error));
+        await started.beforeApplicationShutdown();
+        await started.beforeApplicationShutdown();
+        expect(stop).toHaveBeenCalledOnce();
+      }
+    });
+
+    it('is the one of eureka-js-client', () => {
+      const { options } = registered();
+      const service = new (class extends EurekaService {
+        create(): EurekaClient {
+          return this.createClient(options);
+        }
+      })({} as any);
+      expect(service.create()).toMatchObject({ config: { instance: { app: 'app' } } });
+    });
+  });
+
+  it('fetches no registry after a failed registration when the application does not', () => {
+    const { client, startHeartbeats, startRegistryFetches } = fakeClient({ registered: false, error: new Error('server down') });
+    register(client, { 'eureka.client.fetch-registry': false });
+    expect(startHeartbeats).toHaveBeenCalledOnce();
     expect(startRegistryFetches).not.toHaveBeenCalled();
   });
 });

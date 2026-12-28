@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ExecutionContext } from '@nestjs/common';
+import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
+
+import { AuthUser } from './auth-user.decorator.ts';
+
+describe('AuthUser', () => {
+  it('gives the user of the request to the parameter of a route', () => {
+    class SampleController {
+      account(@AuthUser() user: unknown): unknown {
+        return user;
+      }
+    }
+    const [{ factory }] = Object.values<{ factory: (data: unknown, context: ExecutionContext) => unknown }>(
+      Reflect.getMetadata(ROUTE_ARGS_METADATA, SampleController, 'account'),
+    );
+    const user = { login: 'user' };
+    const context = { switchToHttp: () => ({ getRequest: () => ({ user }) }) } as unknown as ExecutionContext;
+    expect(factory(undefined, context)).toBe(user);
+  });
+});

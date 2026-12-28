@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+
+import { HttpStatus } from '@nestjs/common';
+
+import { DataIntegrityViolationException } from './errors/data-integrity.ts';
+import { referenceById, relatedOf } from './reference-by-id.ts';
+
+interface Related {
+  id?: number | null;
+  name?: string;
+  secret?: string;
+}
+
+describe('the related record of an entity', () => {
+  const related: Related = { id: 7, name: 'North', secret: 'hidden' };
+
+  it('is referenced by its id alone', () => {
+    expect(referenceById(related, 'id')).toEqual({ id: 7 });
+  });
+
+  it('is refused without its id, a record the database does not have', () => {
+    for (const id of [undefined, null]) {
+      const reference = (): Related => referenceById({ ...related, id }, 'id');
+      expect(reference).toThrow(DataIntegrityViolationException);
+      expect(reference).toThrow(expect.objectContaining({ status: HttpStatus.BAD_REQUEST }));
+    }
+  });
+
+  it('is given by some of its properties', () => {
+    expect(relatedOf(related, ['id', 'name'])).toEqual({ id: 7, name: 'North' });
+  });
+
+  it('stays none when there is none', () => {
+    for (const none of [undefined, null] as (Related | null | undefined)[]) {
+      expect(referenceById(none, 'id')).toBe(none);
+      expect(relatedOf(none, ['id'])).toBe(none);
+    }
+  });
+});

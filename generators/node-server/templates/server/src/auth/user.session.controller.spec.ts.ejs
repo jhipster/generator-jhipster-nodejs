@@ -1,0 +1,58 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { UnauthorizedException } from '@nestjs/common';
+
+import { UserSessionController } from './user.session.controller.ts';
+
+describe('UserSessionController', () => {
+  const failure = new Error('Connection terminated');
+  const user = { login: 'user', activated: true };
+  const form = { username: 'user', password: 'its password' };
+  const response = { cookie: vi.fn() } as any;
+
+  const controllerOf = (
+    sessionStore: Record<string, unknown> = {},
+    rememberMeService: Record<string, unknown> = {},
+  ): UserSessionController =>
+    new UserSessionController({ authenticate: () => Promise.resolve(user) } as never, rememberMeService as never, sessionStore as never);
+
+  const requestOf = (session: Record<string, unknown>): any => ({ session, headers: {}, get: () => undefined });
+
+  it('refuses a login without its name, without its password or without form', async () => {
+    for (const incomplete of [undefined, {}, { username: 'user' }, { ...form, username: '' }, { ...form, password: '' }]) {
+      await expect(controllerOf().authenticate(requestOf({}), response, incomplete as never)).rejects.toBeInstanceOf(UnauthorizedException);
+    }
+  });
+
+  it('fails the login whose session could not be created or saved', async () => {
+    const regenerate = vi.fn((callback: (error?: Error) => void) => callback(failure));
+    await expect(controllerOf().authenticate(requestOf({ regenerate }), response, form)).rejects.toBe(failure);
+
+    const save = vi.fn((callback: (error?: Error) => void) => callback(failure));
+    regenerate.mockImplementation(callback => callback());
+    await expect(controllerOf().authenticate(requestOf({ regenerate, save }), response, form)).rejects.toBe(failure);
+  });
+
+  it('lists a session without address nor browser, a remember-me login and its session on one line', async () => {
+    const tokenDate = '2024-01-02';
+    const controller = controllerOf(
+      { sessionsOf: () => Promise.resolve([{ data: { series: 'a', tokenDate } }, { data: { series: 'b', tokenDate } }, { data: {} }]) },
+      { tokensOf: () => Promise.resolve([{ series: 'a', tokenDate: new Date(tokenDate), ipAddress: '127.0.0.1' }]) },
+    );
+    expect(await controller.getCurrentSessions(requestOf({ user }))).toEqual([
+      { series: 'a', tokenDate, ipAddress: '127.0.0.1', userAgent: null },
+      { series: 'b', tokenDate, ipAddress: null, userAgent: null },
+    ]);
+  });
+
+  it('fails the end of a session the database refuses', async () => {
+    const controller = controllerOf(
+      {
+        sessionsOf: () => Promise.resolve([{ sid: 's1', data: { series: 'a' } }]),
+        destroy: (_sid: string, callback: (error?: Error) => void) => callback(failure),
+      },
+      { removeSeries: () => Promise.resolve() },
+    );
+    await expect(controller.invalidateSession(requestOf({ user }), 'a')).rejects.toBe(failure);
+  });
+});

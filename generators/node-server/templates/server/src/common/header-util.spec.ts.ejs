@@ -1,0 +1,63 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import type { ConfigService } from '@nestjs/config';
+import type { Response } from 'express';
+
+import { Page, PageRequest } from './database/pagination.entity.ts';
+import { HeaderUtil } from './header-util.ts';
+
+describe('HeaderUtil', () => {
+  const headerUtil = new HeaderUtil({ get: () => 'shop' } as unknown as ConfigService<any, true>);
+  let headers: Record<string, string>;
+  let response: Response;
+
+  beforeEach(() => {
+    headers = {};
+    response = {
+      req: { url: '/api/things?sort=id,asc&page=9' },
+      set: (name: string, value: string) => (headers[name] = value),
+      hasHeader: (name: string) => name in headers,
+    } as unknown as Response;
+  });
+
+  it('gives the alert of a change of an entity, or of a user', () => {
+    headerUtil.addAlertHeaders(response, 'created', 'thing', '7');
+    expect(headers).toEqual({ 'X-shop-alert': '<%- enableTranslation ? 'shop.thing.created' : 'A new thing is created with identifier 7' %>', 'X-shop-params': '7' });
+
+    headers = {};
+    headerUtil.addAlertHeaders(response, 'deleted', undefined, 'ana');
+    expect(headers).toEqual({ 'X-shop-alert': '<%- enableTranslation ? 'userManagement.deleted' : 'A user is deleted with identifier ana' %>', 'X-shop-params': 'ana' });
+  });
+
+  it('keeps the alert a route wrote', () => {
+    headerUtil.createAlert(response, 'shop.thing.shipped', '7');
+    headerUtil.addAlertHeaders(response, 'updated', 'thing', '7');
+    expect(headers).toEqual({ 'X-shop-alert': 'shop.thing.shipped', 'X-shop-params': '7' });
+  });
+
+  it('gives the error of an entity', () => {
+    headerUtil.addFailureAlertHeaders(response, 'thing', 'idexists');
+    expect(headers).toEqual({ 'X-shop-error': 'error.idexists', 'X-shop-params': 'thing' });
+  });
+
+  /** The pages of the links of a page, by their relation. */
+  const linksOf = (page: number, total: number): Record<string, string | null> => {
+    headerUtil.addPaginationHeaders(response, new Page([], total, new PageRequest(page, 10)));
+    return Object.fromEntries(
+      headers.Link.split(/,(?=<)/).map(link => {
+        const [, url, relation] = /^<(.*)>; rel="(.*)"$/.exec(link)!;
+        const { pathname, searchParams } = new URL(url, 'http://localhost');
+        expect([pathname, searchParams.get('sort'), searchParams.get('size')]).toEqual(['/api/things', 'id,asc', '10']);
+        return [relation, searchParams.get('page')];
+      }),
+    );
+  };
+
+  it('gives the total and the links of the other pages', () => {
+    expect(linksOf(0, 25)).toEqual({ next: '1', last: '2', first: '0' });
+    expect(headers['X-Total-Count']).toBe('25');
+    expect(linksOf(1, 25)).toEqual({ next: '2', prev: '0', last: '2', first: '0' });
+    expect(linksOf(2, 25)).toEqual({ prev: '1', last: '2', first: '0' });
+    expect(linksOf(0, 0)).toEqual({ last: '0', first: '0' });
+  });
+});

@@ -1,0 +1,67 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { Logger } from '@nestjs/common';
+
+import { AuthService } from './auth.service.ts';
+import { UserOauth2Controller } from './user.oauth2.controller.ts';
+
+describe('UserOauth2Controller', () => {
+  const logoutUrl = 'http://localhost:9080/logout';
+  const controller = new UserOauth2Controller(new AuthService(), { logoutUrl } as never);
+
+  const responseOf = (): any => {
+    const res: any = { cookie: vi.fn(), redirect: vi.fn(), end: vi.fn() };
+    res.status = vi.fn(() => res);
+    return res;
+  };
+
+  it('keeps the user of the login in a new session', () => {
+    const user = { login: 'user' };
+    const session: Record<string, any> = { save: (callback: () => void) => callback() };
+    session.regenerate = (callback: () => void) => callback();
+    const res = responseOf();
+    controller.redirect({ user, session } as never, res);
+    expect(session).toMatchObject({ user, csrfToken: expect.any(String) });
+    expect(res.cookie).toHaveBeenCalledWith('XSRF-TOKEN', session.csrfToken, expect.anything());
+    expect(res.redirect).toHaveBeenCalledExactlyOnceWith('/');
+  });
+
+  it('answers 500 when the session of the login could not be created', () => {
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const session = { regenerate: (callback: (error: Error) => void) => callback(new Error('Connection terminated')) };
+    const res = responseOf();
+    controller.redirect({ user: { login: 'user' }, session } as never, res);
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(500);
+    expect(res.redirect).not.toHaveBeenCalled();
+    expect(session).not.toHaveProperty('user');
+    expect(error).toHaveBeenCalledWith('The session of the login could not be created: Connection terminated');
+    error.mockRestore();
+  });
+
+  it('leaves the login to its guard, which redirects to the provider', () => {
+    expect(controller.loginAuthOidc()).toBeUndefined();
+  });
+
+  it('gives the logout URL of the provider, back to the application, with the ID token of the session', async () => {
+    const requestOf = (idToken?: string, origin?: string): any => ({
+      session: { user: { login: 'user', idToken }, destroy: (callback: () => void) => callback() },
+      headers: { origin },
+      protocol: 'https',
+      get: () => 'app.example.com',
+    });
+    expect(await controller.logoutAuthOidc(requestOf('its token', 'http://localhost:9000'))).toEqual({
+      idToken: 'its token',
+      logoutUrl: `${logoutUrl}?id_token_hint=its+token&post_logout_redirect_uri=http%3A%2F%2Flocalhost%3A9000`,
+    });
+    expect(await controller.logoutAuthOidc(requestOf())).toEqual({
+      logoutUrl: `${logoutUrl}?post_logout_redirect_uri=https%3A%2F%2Fapp.example.com`,
+    });
+    expect(await controller.logoutAuthOidc({ session: {} } as never)).toBeUndefined();
+  });
+
+  it('gives the account of the user without its ID token, none without user', () => {
+    const service = new AuthService();
+    expect(service.getAccount({ login: 'user', idToken: 'its token' } as never)).toEqual({ login: 'user' });
+    expect(service.getAccount(undefined as never)).toBeUndefined();
+  });
+});
