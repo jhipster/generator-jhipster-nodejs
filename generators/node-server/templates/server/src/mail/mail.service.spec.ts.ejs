@@ -252,12 +252,12 @@ describe('MailService', () => {
   });
 
   it('should send a mail in the default language to a user without one, its subject without the parameters it is not given', async () => {
-    await mailService.sendEmailFromTemplate({ ...user, langKey: undefined }, 'activationEmail', 'email.activation.greeting');
+    await mailService.sendEmailFromTemplate({ ...user, langKey: undefined }, 'passwordResetEmail', 'email.reset.greeting');
 
     expect((await sentMail()).subject).not.toMatch(/\{\d+\}|email\./);
     expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ context: expect.objectContaining({ langKey: 'en' }) }));
 
-    await mailService.sendEmailFromTemplate(user, 'activationEmail', 'email.unknown');
+    await mailService.sendEmailFromTemplate(user, 'passwordResetEmail', 'email.unknown');
     expect((await sentMail(1)).subject).toBe('email.unknown');
   });
 

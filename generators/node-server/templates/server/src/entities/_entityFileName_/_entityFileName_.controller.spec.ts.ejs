@@ -1,15 +1,16 @@
 <%_ const pk = primaryKey.name;
-    const plainIdOf = digit => primaryKey.tsType === 'number' ? digit : `'id-${digit}'`;
-    const sqlIdOf = digit => primaryKey.typeUUID ? `'${digit.repeat(8)}-0000-4000-8000-000000000000'` : plainIdOf(digit);
-    const idOf = digit => databaseTypeMongodb ? `'${digit.repeat(24)}'` : sqlIdOf(digit);
+    // The values the end-to-end tests of the controller draw too (support/test-samples.js).
+    const { entityId, anotherId, fakeFields } = nodejsMockE2e;
     // The properties a PUT replaces, the ones of the controller.
     const replacedProperties = [
       ...fields.filter(field => !field.id && !field.transient && !field.restAccessReadOnly).map(field => [field.fieldName, 'null']),
       ...persistableRelationships.map(relationship => [relationship.propertyName, relationship.collection ? '[]' : 'null']),
     ];
-    // A value no field nor relationship takes.
+    // A value of another type than the first one, which no field nor relationship takes.
     const [invalidProperty] = replacedProperties[0] ?? [];
-    const invalidValue = persistableRelationships.some(relationship => relationship.propertyName === invalidProperty) ? '5' : '{ invalid: true }';
+    const invalidValue = fields.find(field => field.fieldName === invalidProperty)?.nodejsInvalidTypeValue ?? 5;
+    // A field the replaced record is given.
+    const keptField = fakeFields.find(([name]) => replacedProperties.some(([property]) => property === name));
     const derivedIdRelationship = primaryKey.derived ? relationships.find(relationship => relationship.id) : undefined;
 _%>
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +20,7 @@ import type { <%- entityClass %>Service } from './<%- entityFileName %>.service.
 import { <%- dtoClass %> } from './dto/<%- entityFileName %>.dto.ts';
 
 describe('<%- entityClass %>Controller', () => {
-  const id = <%- idOf('1') %>;
+  const id = <%- entityId %>;
   const service = { findById: vi.fn(), save: vi.fn(), update: vi.fn() };
   const controller = new <%- entityClass %>Controller(service as unknown as <%- entityClass %>Service);
   /** The record of a request, with the properties given. */
@@ -61,7 +62,7 @@ describe('<%- entityClass %>Controller', () => {
     for (const update of [controller.putId.bind(controller), controller.patchId.bind(controller)]) {
       await expect(update(id, bodyOf())).rejects.toMatchObject({ errorKey: 'idnull' });
       await expect(update(id, bodyOf({ <%- pk %>: null }))).rejects.toMatchObject({ errorKey: 'idnull' });
-      await expect(update(id, bodyOf({ <%- pk %>: <%- idOf('2') %> }))).rejects.toMatchObject({ errorKey: 'idinvalid' });
+      await expect(update(id, bodyOf({ <%- pk %>: <%- anotherId %> }))).rejects.toMatchObject({ errorKey: 'idinvalid' });
       await expect(update(id, bodyOf({ <%- pk %>: id }))).rejects.toMatchObject({ errorKey: 'idnotfound' });
     }
     expect(service.update).not.toHaveBeenCalled();
@@ -72,13 +73,13 @@ describe('<%- entityClass %>Controller', () => {
     const body = bodyOf({ <%- pk %>: id });
     service.findById.mockResolvedValueOnce(body);
 
-    const changed = bodyOf({ <%- pk %>: id, <%- invalidProperty %>: <%- invalidValue %> });
+    const changed = bodyOf({ <%- pk %>: id, <%- invalidProperty %>: <%- JSON.stringify(invalidValue) %> });
     await expect(controller.patchId(id, changed)).rejects.toMatchObject({ status: 400 });
     expect(service.update).not.toHaveBeenCalled();
   });
 
-  it('clears what a replaced record is not given', async () => {
-    const body = bodyOf({ <%- pk %>: id });
+  it('<%- keptField ? 'keeps what a replaced record is given, and clears the rest' : 'clears what a replaced record is not given' %>', async () => {
+    const body = bodyOf({ <%- pk %>: id<%- keptField ? `, ${keptField[0]}: ${JSON.stringify(keptField[1])}` : '' %> });
     service.findById.mockResolvedValueOnce(body);
     service.update.mockResolvedValueOnce(body);
 
@@ -87,7 +88,7 @@ describe('<%- entityClass %>Controller', () => {
       expect.objectContaining({
         <%- pk %>: id,
     <%_ for (const [property, cleared] of replacedProperties) { _%>
-        <%- property %>: <%- cleared %>,
+        <%- property %>: <%- property === keptField?.[0] ? JSON.stringify(keptField[1]) : cleared %>,
     <%_ } _%>
       }),
     );

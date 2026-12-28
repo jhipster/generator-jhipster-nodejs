@@ -1,7 +1,4 @@
 <%_ const pk = primaryKey.name;
-    const plainIdOf = digit => primaryKey.tsType === 'number' ? digit : `'id-${digit}'`;
-    const sqlIdOf = digit => primaryKey.typeUUID ? `'${digit.repeat(8)}-0000-4000-8000-000000000000'` : plainIdOf(digit);
-    const idOf = digit => databaseTypeMongodb ? `'${digit.repeat(24)}'` : sqlIdOf(digit);
     const stores = databaseTypeMongodb ? 'update' : 'save';
 _%>
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +13,7 @@ import { <%- entityClass %>Mapper } from './<%- entityFileName %>.mapper.ts';
 import { <%- entityClass %>Service } from './<%- entityFileName %>.service.ts';
 
 describe('<%- entityClass %>Service', () => {
-  const id = <%- idOf('1') %>;
+  const id = <%- nodejsStoredId %>;
   const repository = { findOne: vi.fn()<%- readOnly ? '' : `, ${stores}: vi.fn(), delete: vi.fn()` %> };
   const service = new <%- entityClass %>Service(repository as unknown as Repository<<%- entityClass %>>);
 
