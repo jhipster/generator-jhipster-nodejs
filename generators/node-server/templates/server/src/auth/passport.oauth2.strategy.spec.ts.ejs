@@ -24,5 +24,7 @@ describe('OAuth2 login strategy', () => {
     );
 
     expect(user).toMatchObject({ login: 'user', email: 'user@example.com', authorities: ['ROLE_USER'], idToken });
+    // Without ID token, the user of the access token.
+    expect(strategy.validate(token({ sub: 'abc' }), 'refresh', {}, undefined)).toMatchObject({ login: 'abc', idToken: undefined });
   });
 });

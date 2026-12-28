@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createRequire } from 'node:module';
+
+import { DataSource, type QueryRunner, Table } from 'typeorm';
+
+import {
+  type MigrationColumn,
+  addColumns,
+  auditColumns,
+  createForeignKeys,
+  createJoinTable,
+  createTable,
+  dropColumns,
+  dropForeignKeys,
+  replaceForeignKeys,
+} from './schema.ts';
+
+const require = createRequire(import.meta.url);
+
+/** A query runner of a database, not connected to it: what a migration asks it is kept by its functions. */
+const queryRunnerOf = (type: 'mysql' | 'mssql', table?: Table) => {
+  // The driver of TypeORM without the one of the database, which only a connection uses.
+  const connection = new DataSource({ type, driver: {}, database: 'app' });
+  const functions = {
+    getTable: vi.fn(() => Promise.resolve(table)),
+    createTable: vi.fn((_table: Table, _ifNotExist: boolean) => Promise.resolve()),
+    addColumns: vi.fn((_table: Table, _columns: unknown[]) => Promise.resolve()),
+    createIndices: vi.fn((_table: string, _indices: unknown[]) => Promise.resolve()),
+    query: vi.fn(() => Promise.resolve([{ count: 0 }])),
+  };
+  return { ...functions, queryRunner: { ...functions, connection, dataSource: connection } as unknown as QueryRunner };
+};
+
+describe('the tables of the migrations on MySQL and SQL Server', () => {
+  const columns: MigrationColumn[] = [
+    { name: 'id', type: 'uuid', primary: true },
+    { name: 'code', type: String, unique: true },
+    { name: 'countryId', type: Number, nullable: true },
+  ];
+
+  it('have a UUID of 36 characters and unique indices on MySQL', async () => {
+    const { queryRunner, createTable: created } = queryRunnerOf('mysql');
+    await createTable(queryRunner, 'book', columns, { relationUniques: ['countryId'] });
+
+    const [[table]] = created.mock.calls;
+    expect(table.columns.map(({ name, type, length }) => [name, type, length])).toEqual([
+      ['id', 'varchar', '36'],
+      ['code', 'varchar', '255'],
+      ['countryId', 'int', ''],
+    ]);
+    expect(table.uniques).toEqual([]);
+    expect(table.indices.map(({ columnNames, isUnique, where }) => ({ columnNames, isUnique, where }))).toEqual([
+      { columnNames: ['code'], isUnique: true, where: '' },
+      { columnNames: ['countryId'], isUnique: true, where: '' },
+    ]);
+  });
+
+  it('allow several nulls in a one-to-one relationship on SQL Server', async () => {
+    const { queryRunner, createTable: created } = queryRunnerOf('mssql');
+    await createTable(queryRunner, 'book', columns, { relationUniques: ['countryId'] });
+
+    const [[table]] = created.mock.calls;
+    expect(table.uniques).toEqual([]);
+    expect(table.indices).toMatchObject([{ columnNames: ['countryId'], isUnique: true, where: '"countryId" IS NOT NULL' }]);
+  });
+
+  it('have the unique indices of the columns added to them on MySQL', async () => {
+    const table = new Table({ name: 'book', columns: [{ name: 'id', type: 'int' }] });
+    const { queryRunner, addColumns: added, createIndices } = queryRunnerOf('mysql', table);
+    await addColumns(queryRunner, 'book', [{ name: 'code', type: String, nullable: true, unique: true }]);
+
+    expect(added).toHaveBeenCalledExactlyOnceWith(table, [expect.objectContaining({ name: 'code', isUnique: false })]);
+    expect(createIndices).toHaveBeenCalledExactlyOnceWith('book', [expect.objectContaining({ columnNames: ['code'], isUnique: true })]);
+  });
+
+  it('are the ones the database has', async () => {
+    const { queryRunner } = queryRunnerOf('mysql');
+    await expect(addColumns(queryRunner, 'book', columns)).rejects.toThrow('The table book does not exist');
+    await expect(dropForeignKeys(queryRunner, 'book', ['countryId'])).resolves.toBeUndefined();
+  });
+});
+
+describe('the relationships of the migrations', () => {
+  it('are created once, replaced with other actions, and dropped with their columns', async () => {
+    const dataSource = new DataSource({ type: 'better-sqlite3', database: ':memory:', driver: require('better-sqlite3') });
+    await dataSource.initialize();
+    const queryRunner = dataSource.createQueryRunner();
+    const id: MigrationColumn = { name: 'id', type: Number, primary: true, generated: 'increment' };
+    const actionsOf = async (): Promise<unknown[]> =>
+      (await queryRunner.getTable('book'))!.foreignKeys.map(({ columnNames, onDelete, onUpdate }) => [columnNames[0], onDelete, onUpdate]);
+    try {
+      await createTable(queryRunner, 'author', [id, ...auditColumns(queryRunner)]);
+      await createTable(queryRunner, 'book', [id, { name: 'title', type: String, nullable: true }]);
+      const authorId = { columnName: 'authorId', referencedTableName: 'author', referencedColumnName: 'id' };
+      await addColumns(queryRunner, 'book', [{ name: 'authorId', type: Number, nullable: true }], { relationUniques: ['authorId'] });
+      expect((await queryRunner.getTable('book'))!.uniques.map(({ columnNames }) => columnNames)).toEqual([['authorId']]);
+
+      await createForeignKeys(queryRunner, 'book', [authorId]);
+      expect(await actionsOf()).toEqual([['authorId', 'NO ACTION', 'NO ACTION']]);
+      // A column with a foreign key keeps the one it has.
+      await createForeignKeys(queryRunner, 'book', [{ ...authorId, onDelete: 'CASCADE' }]);
+      expect(await actionsOf()).toEqual([['authorId', 'NO ACTION', 'NO ACTION']]);
+      await replaceForeignKeys(queryRunner, 'book', [{ ...authorId, onDelete: 'CASCADE', onUpdate: 'SET NULL' }]);
+      expect(await actionsOf()).toEqual([['authorId', 'CASCADE', 'SET NULL']]);
+
+      const join = { type: Number, referencedColumnName: 'id' };
+      const createJoin = (): Promise<void> =>
+        createJoinTable(
+          queryRunner,
+          'rel_book__author',
+          { ...join, name: 'book_id', referencedTableName: 'book', onDelete: 'CASCADE', onUpdate: 'CASCADE' },
+          { ...join, name: 'author_id', referencedTableName: 'author' },
+        );
+      await createJoin();
+      const { foreignKeys } = (await queryRunner.getTable('rel_book__author'))!;
+      expect(Object.fromEntries(foreignKeys.map(({ columnNames, onDelete }) => [columnNames[0], onDelete]))).toEqual({
+        book_id: 'CASCADE',
+        author_id: 'NO ACTION',
+      });
+      // A database that has it keeps it.
+      await expect(createJoin()).resolves.toBeUndefined();
+
+      await dropColumns(queryRunner, 'book', ['title', 'unknown']);
+      await dropColumns(queryRunner, 'book', ['title']);
+      expect(await actionsOf()).toHaveLength(1);
+      await replaceForeignKeys(queryRunner, 'book', []);
+      await queryRunner.query('DROP TABLE "rel_book__author"');
+      await dropColumns(queryRunner, 'book', ['authorId']);
+      expect((await queryRunner.getTable('book'))!.columns.map(({ name }) => name)).toEqual(['id']);
+      expect(await actionsOf()).toEqual([]);
+    } finally {
+      await queryRunner.release();
+      await dataSource.destroy();
+    }
+  });
+});

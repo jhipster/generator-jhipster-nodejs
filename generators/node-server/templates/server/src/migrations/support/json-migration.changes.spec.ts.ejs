@@ -1,0 +1,66 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as fs from 'node:fs';
+
+import type { QueryRunner } from 'typeorm';
+
+import { type JsonMigrationChange, jsonMigrationChecksum, jsonMigrations, parseJsonMigration, runChanges } from './json-migration.ts';
+import * as schema from './schema.ts';
+
+vi.mock('node:fs', async importOriginal => {
+  const original = await importOriginal<typeof fs>();
+  return { ...original, readdirSync: vi.fn(original.readdirSync), readFileSync: vi.fn(original.readFileSync) };
+});
+
+vi.mock('./schema.ts', () => ({ createTable: vi.fn(), addNotNullConstraints: vi.fn() }));
+
+describe('the changes of the JSON migrations', () => {
+  const queryRunner = {} as QueryRunner;
+
+  it('add the constraint of the required columns', async () => {
+    await runChanges(queryRunner, [
+      { addNotNullConstraint: { tableName: 'book', columns: [{ name: 'title' }] } },
+    ]);
+
+    expect(schema.addNotNullConstraints).toHaveBeenCalledExactlyOnceWith(queryRunner, 'book', ['title']);
+  });
+
+  it('create the columns whose values the database generates', async () => {
+    await runChanges(queryRunner, [
+      { createTable: { tableName: 'book', columns: [{ name: 'id', type: 'uuid', generated: 'uuid', constraints: { primaryKey: true } }] } },
+    ]);
+
+    expect(vi.mocked(schema.createTable).mock.calls[0][2]).toMatchObject([{ name: 'id', type: 'uuid', primary: true, generated: 'uuid' }]);
+  });
+
+  it('are refused when they are no change, or unknown', async () => {
+    const file = JSON.stringify({ version: 1, name: 'Sample1704067260000', comment: '', changes: ['none'], rollback: [] });
+    expect(() => parseJsonMigration(file, '20240101000100-Sample')).toThrow(/the change 1 of its changes is not one of/);
+    await expect(runChanges(queryRunner, [{ renameTable: {} } as unknown as JsonMigrationChange])).rejects.toThrow(
+      'The change renameTable of a JSON migration is unknown',
+    );
+  });
+});
+
+describe('the JSON migrations of the folder', () => {
+  const files: Record<string, string> = {};
+  const migrationOf = (name: string, context?: string): string => {
+    const content = { version: 1, name, comment: name, ...(context ? { context } : {}), changes: [], rollback: [] };
+    return JSON.stringify({ ...content, checksum: jsonMigrationChecksum(content) });
+  };
+
+  beforeAll(() => {
+    files['20240102000100-Second.json'] = migrationOf('Second1704153660000');
+    files['20240101000100-First.json'] = migrationOf('First1704067260000');
+    files['20240103000100-FakeData.json'] = migrationOf('FakeData1704240060000', 'a-context');
+    vi.mocked(fs.readdirSync).mockReturnValue([...Object.keys(files), 'First.ts'] as never);
+    vi.mocked(fs.readFileSync).mockImplementation(file => files[String(file).split('/').at(-1)!]);
+  });
+
+  afterAll(() => {
+    vi.resetAllMocks();
+  });
+
+  it('are the ones of the active contexts, in the order of their files', () => {
+    expect(jsonMigrations().map(({ name }) => name)).toEqual(['First1704067260000', 'Second1704153660000']);
+  });
+});

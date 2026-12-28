@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+
+import { ByteLength, type IdType, IntegerDigits, IsId, IsRelated } from './dto-support.ts';
+
+/** The value a property of a DTO reads of a body, and the messages of its validation. */
+const read = (decorator: PropertyDecorator, value: unknown): { value: unknown; messages: string[] } => {
+  class SampleDTO {
+    value?: unknown;
+  }
+  decorator(SampleDTO.prototype, 'value');
+  const dto = plainToInstance(SampleDTO, { value });
+  return { value: dto.value, messages: validateSync(dto).flatMap(({ constraints = {} }) => Object.values(constraints)) };
+};
+
+const UUID = '6f0e3c1a-9b7d-4e52-8a41-0c2d5b7e9f13';
+
+describe('IntegerDigits', () => {
+  it('refuses a number of more digits before its point than its column stores', () => {
+    expect(read(IntegerDigits(2), -99.99).messages).toEqual([]);
+    expect(read(IntegerDigits(2), 100).messages).toEqual(['value must have at most 2 digits before its decimal point']);
+    // Left to the type validator of the field.
+    expect(read(IntegerDigits(2), '100').messages).toEqual([]);
+    expect(read(IntegerDigits(2, { message: 'too large' }), 100).messages).toEqual(['too large']);
+  });
+});
+
+describe('ByteLength', () => {
+  const blobOf = (size: number): string => Buffer.alloc(size).toString('base64');
+
+  it('refuses a blob of less or of more bytes', () => {
+    expect(read(ByteLength(1, 2), blobOf(2)).messages).toEqual([]);
+    expect(read(ByteLength(1, 2), blobOf(3)).messages).toEqual(['value must be between 1 and 2 bytes']);
+    expect(read(ByteLength(2), blobOf(100)).messages).toEqual([]);
+    expect(read(ByteLength(2), blobOf(1)).messages).toEqual(['value must be at least 2 bytes']);
+    expect(read(ByteLength(2), 5).messages).toEqual([]);
+  });
+});
+
+describe('IsId', () => {
+  it.each<[IdType, unknown, unknown]>([
+    ['number-or-text', '12', 12],
+    ['number-or-text', 12, 12],
+    ['number', 12, 12],
+    ['uuid', UUID, UUID],
+    ['text', 'any', 'any'],
+    ['number', null, null],
+    ['text', undefined, undefined],
+  ])('reads an id of type %s: %j', (type, given, value) => {
+    expect(read(IsId(type), given)).toEqual({ value, messages: [] });
+  });
+
+  it.each<[IdType, unknown]>([
+    ['number-or-text', '1.5'],
+    ['number-or-text', 1.5],
+    ['number', '12'],
+    ['uuid', 'any'],
+    ['uuid', 12],
+    ['text', 12],
+  ])('refuses an id that is not of type %s: %j', (type, given) => {
+    expect(read(IsId(type), given)).toEqual({ value: given, messages: [`value must be an id of type ${type}`] });
+  });
+});
+
+describe('IsRelated', () => {
+  it('reads the id of a related record, or of each record of a list', () => {
+    expect(read(IsRelated('id', 'number-or-text'), { id: '12', name: 'a' })).toEqual({ value: { id: 12, name: 'a' }, messages: [] });
+    const collection = read(IsRelated('id', 'uuid', true), [{ id: UUID }, {}]);
+    expect(collection).toEqual({ value: [{ id: UUID }, {}], messages: [] });
+    expect(read(IsRelated('id', 'number'), null).messages).toEqual([]);
+    expect(read(IsRelated('id', 'number', true), undefined).messages).toEqual([]);
+  });
+
+  it('refuses a value that is no record, or no list of them', () => {
+    const record = 'value must be a record with an id of type number';
+    const list = 'value must be a list of records with an id of type number';
+    for (const given of ['a', 1, [{ id: 1 }], { id: 'a' }]) {
+      expect(read(IsRelated('id', 'number'), given).messages).toEqual([record]);
+    }
+    for (const given of [{ id: 1 }, [{ id: 'a' }], [1], [null]]) {
+      expect(read(IsRelated('id', 'number', true), given).messages).toEqual([list]);
+    }
+  });
+});

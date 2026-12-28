@@ -1,0 +1,13 @@
+import { describe, expect, it } from 'vitest';
+
+import type { EntityMetadata } from 'typeorm';
+
+import { criteriaOf } from './criteria.ts';
+
+describe('the criteria of an entity', () => {
+  it('are none without a property to filter, read once', () => {
+    const metadata = { target: class {}, name: 'Sample', relations: [], columns: [] } as unknown as EntityMetadata;
+    expect(criteriaOf(metadata)).toEqual({});
+    expect(criteriaOf(metadata)).toBe(criteriaOf(metadata));
+  });
+});

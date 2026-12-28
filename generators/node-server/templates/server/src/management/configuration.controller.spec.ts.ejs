@@ -1,0 +1,36 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ConfigService } from '@nestjs/config';
+
+import type { ApplicationConfig } from '../application-config.ts';
+
+import { ConfigurationController } from './configuration.controller.ts';
+
+describe('ConfigurationController', () => {
+  const controllerOf = (showValues: string): ConfigurationController => {
+    const configuration = { management: { endpoint: { env: { 'show-values': showValues }, configprops: { 'show-values': showValues } } } };
+    return new ConfigurationController(new ConfigService(configuration) as unknown as ConfigService<ApplicationConfig, true>);
+  };
+  /** The values of a tree of properties. */
+  const valuesOf = (tree: object): unknown[] =>
+    Object.values(tree).flatMap(value => (typeof value === 'object' && value !== null ? valuesOf(value) : [value]));
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('shows the values of the configuration when it is told to, always', () => {
+    vi.stubEnv('SAMPLE_PROPERTY', 'its value');
+    const controller = controllerOf('always');
+    expect(controller.env().sources[0].properties).toHaveProperty('SAMPLE_PROPERTY', 'its value');
+    expect(controller.property('SAMPLE_PROPERTY').property).toEqual({ source: 'systemEnvironment', value: 'its value' });
+    expect(valuesOf(controller.configprops().prefixes)).not.toContain('******');
+  });
+
+  it('masks them else', () => {
+    vi.stubEnv('SAMPLE_PROPERTY', 'its value');
+    const controller = controllerOf('never');
+    expect(controller.property('SAMPLE_PROPERTY').property.value).toBe('******');
+    expect(new Set(valuesOf(controller.configprops().prefixes))).toEqual(new Set(['******']));
+  });
+});

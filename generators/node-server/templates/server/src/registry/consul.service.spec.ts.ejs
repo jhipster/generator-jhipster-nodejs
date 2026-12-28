@@ -1,0 +1,107 @@
+import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { hostname } from 'node:os';
+
+import { Logger } from '@nestjs/common';
+import Consul from 'consul';
+
+import { ConsulService } from './consul.service.ts';
+
+vi.mock('consul', () => ({ default: vi.fn() }));
+
+describe('ConsulService', () => {
+  const agent = { register: vi.fn(), deregister: vi.fn() };
+  let logs: Record<'log' | 'warn' | 'error', MockInstance>;
+
+  const serviceOf = (consul: Record<string, unknown> = {}, discovery: Record<string, unknown> = {}, ipAddress?: string): ConsulService => {
+    const properties: Record<string, unknown> = {
+      ipAddress,
+      'cloud.consul': {
+        enabled: true,
+        host: 'consul',
+        port: '8500',
+        discovery: {
+          'service-name': 'app',
+          'instance-id': 'app:1',
+          'prefer-ip-address': true,
+          'health-check-path': '/management/health',
+          'health-check-interval': '10s',
+          'health-check-timeout': '5s',
+          ...discovery,
+        },
+        ...consul,
+      },
+    };
+    return new ConsulService({ get: (key: string) => properties[key] } as never);
+  };
+
+  beforeEach(() => {
+    agent.register.mockReset();
+    agent.deregister.mockReset();
+    vi.mocked(Consul)
+      .mockReset()
+      .mockImplementation(function () {
+        return { agent: { service: agent } } as never;
+      });
+    logs = {
+      log: vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined),
+      warn: vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined),
+      error: vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined),
+    };
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('registers the application with its health check, and deregisters it once when it stops', async () => {
+    const service = serviceOf({}, {}, '10.0.0.1');
+    await service.register(8081);
+
+    expect(Consul).toHaveBeenCalledExactlyOnceWith({ host: 'consul', port: 8500 });
+    expect(agent.register).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        name: 'app',
+        id: 'app:1',
+        address: '10.0.0.1',
+        port: 8081,
+        check: expect.objectContaining({ http: 'http://10.0.0.1:8081/management/health', interval: '10s', timeout: '5s' }),
+      }),
+    );
+
+    await service.beforeApplicationShutdown();
+    await service.beforeApplicationShutdown();
+    expect(agent.deregister).toHaveBeenCalledExactlyOnceWith('app:1');
+  });
+
+  it('registers the address of this machine without one, or its name when the address is not preferred', async () => {
+    await serviceOf().register(8081);
+    await serviceOf({}, { 'prefer-ip-address': false }, '10.0.0.1').register(8081);
+    expect(agent.register.mock.calls.map(([{ address }]) => address)).toEqual(['127.0.0.1', hostname()]);
+  });
+
+  it('neither registers nor deregisters without Consul', async () => {
+    const service = serviceOf({ enabled: false });
+    await service.register(8081);
+    await service.beforeApplicationShutdown();
+    expect(Consul).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an error', new Error('ECONNREFUSED')],
+    ['a value that is no error', 'ECONNREFUSED'],
+  ])('keeps the application running when Consul does not answer, telling %s', async (_name, failure) => {
+    agent.register.mockRejectedValueOnce(failure);
+    const failed = serviceOf();
+    await failed.register(8081);
+    expect(logs.error).toHaveBeenCalledWith('Consul registration failed: ECONNREFUSED');
+    await failed.beforeApplicationShutdown();
+    expect(agent.deregister).not.toHaveBeenCalled();
+
+    agent.deregister.mockRejectedValueOnce(failure);
+    const service = serviceOf();
+    await service.register(8081);
+    await service.beforeApplicationShutdown();
+    expect(logs.warn).toHaveBeenCalledWith('Consul deregistration failed: ECONNREFUSED');
+  });
+});

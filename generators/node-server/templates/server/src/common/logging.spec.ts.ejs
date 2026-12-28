@@ -80,4 +80,25 @@ describe('LevelsConsoleLogger', () => {
       write.mockRestore();
     }
   });
+
+  it('should print the message of a logger without name, by the level of the ROOT logger', () => {
+    const levels = new LoggerLevels();
+    const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    try {
+      const logger = new LevelsConsoleLogger(levels);
+      logger.log('printed');
+      logger.debug('not printed');
+      expect(write).toHaveBeenCalledOnce();
+      expect(levels.has('ROOT')).toBe(true);
+      expect(levels.has('Other')).toBe(false);
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it('should list the ROOT logger first whatever the order of the others', () => {
+    const levels = new LoggerLevels();
+    for (const name of ['b', 'a', 'c']) levels.setLevel(name, 'INFO');
+    expect(Object.keys(levels.getLevels())).toEqual(['ROOT', 'a', 'b', 'c']);
+  });
 });

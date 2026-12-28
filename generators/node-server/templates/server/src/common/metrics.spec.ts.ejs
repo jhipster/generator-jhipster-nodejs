@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MetricsService } from './metrics.ts';
+import { EventEmitter } from 'node:events';
+import { of } from 'rxjs';
+import { MetricsInterceptor, MetricsService } from './metrics.ts';
 
 describe('MetricsService', () => {
   it('should give the requests by status and by endpoint, like the jhimetrics endpoint', () => {
@@ -39,5 +41,41 @@ describe('MetricsService', () => {
     expect(prometheus).toContain('http_server_requests_seconds_count{method="GET",uri="/api/regions",status="200",outcome="SUCCESS"} 1');
     expect(prometheus).toContain('http_server_requests_seconds_max{method="GET",uri="/api/regions",status="200",outcome="SUCCESS"} 0.25');
     expect(prometheus).toContain('process_cpu_user_seconds_total');
+  });
+
+  it('should tell the outcome of every status', async () => {
+    const metricsService = new MetricsService();
+    for (const status of [101, 204, 302, 404, 503]) metricsService.recordRequest('GET', '/api/regions', status, 1);
+
+    const prometheus = await metricsService.prometheus();
+
+    for (const outcome of ['INFORMATIONAL', 'SUCCESS', 'REDIRECTION', 'CLIENT_ERROR', 'SERVER_ERROR']) {
+      expect(prometheus).toContain(`outcome="${outcome}"`);
+    }
+  });
+});
+
+describe('MetricsInterceptor', () => {
+  const handled = of('handled');
+  const next = { handle: () => handled };
+
+  it('should record a request once its response is sent, by the path of its route or as an unknown one', () => {
+    const metricsService = new MetricsService();
+    const interceptor = new MetricsInterceptor(metricsService);
+    for (const route of [{ path: '/api/regions/:id' }, undefined]) {
+      const response = Object.assign(new EventEmitter(), { statusCode: 200 });
+      const http = { getRequest: () => ({ method: 'GET', route }), getResponse: () => response };
+      expect(interceptor.intercept({ getType: () => 'http', switchToHttp: () => http } as never, next)).toBe(handled);
+      response.statusCode = 404;
+      response.emit('finish');
+    }
+
+    const { endpoints, requests } = metricsService.nodeMetrics();
+    expect(Object.keys(endpoints)).toEqual(['/api/regions/:id', 'UNKNOWN']);
+    expect(requests.percode['404'].count).toBe(2);
+  });
+
+  it('should leave a context without HTTP request as it is', () => {
+    expect(new MetricsInterceptor(new MetricsService()).intercept({ getType: () => 'rpc' } as never, next)).toBe(handled);
   });
 });

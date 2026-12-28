@@ -39,5 +39,9 @@ describe('RequestAuthenticator', () => {
   it('fails with the error of the server, not as a token refused', async () => {
     const error = new Error('connect ECONNREFUSED 127.0.0.1:5432');
     await expect(authenticate(error, false)).rejects.toBe(error);
+    await expect(authenticate('ECONNREFUSED', false)).rejects.toMatchObject({
+      message: 'The authentication failed',
+      cause: 'ECONNREFUSED',
+    });
   });
 });

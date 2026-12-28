@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PersistentToken } from './persistent-token.entity.ts';
-import { REPLACED_TOKEN_VALIDITY, RememberMeService, TOKEN_VALIDITY } from './remember-me.service.ts';
+import { REPLACED_TOKEN_VALIDITY, RememberMeService, TOKEN_VALIDITY, rememberedSeries } from './remember-me.service.ts';
 
 /** A repository of tokens in memory. */
 const repository = (rows: PersistentToken[]): any => ({
@@ -119,5 +119,30 @@ describe('RememberMeService', () => {
     expect(await service.tokensOf('other')).toHaveLength(1);
     await service.removeOf('user');
     expect(rows.map(row => row.login)).toEqual(['other']);
+  });
+
+  it('forgets the tokens replaced a while ago, and answers the logout of an invalid cookie', async () => {
+    const res = response();
+    await service.remember(request(), res, 'user');
+    const second = response();
+    await service.autoLogin(request(cookieOf(res)), second);
+    vi.useFakeTimers({ now: Date.now() + REPLACED_TOKEN_VALIDITY + 1 });
+    // The login replacing the token of the second cookie forgets the first one.
+    expect(await service.autoLogin(request(cookieOf(second)), response())).toBe('user');
+
+    const logout = response();
+    await service.forget(request('remember-me=unknown'), logout);
+    expect(logout.clearCookie).toHaveBeenCalledOnce();
+    await service.forget(request(cookieOf(res)), response());
+    expect(rows).toHaveLength(1);
+    const without = response();
+    await service.forget(request(), without);
+    expect(without.clearCookie).not.toHaveBeenCalled();
+  });
+
+  it('tells the series of the cookie of a request, if any', () => {
+    expect(rememberedSeries(request())).toBeUndefined();
+    expect(rememberedSeries(request('remember-me=unknown'))).toBeUndefined();
+    expect(rememberedSeries(request(`remember-me=${Buffer.from('series:token').toString('base64url')}`))).toBe('series');
   });
 });

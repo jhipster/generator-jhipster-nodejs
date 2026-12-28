@@ -480,6 +480,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/auth/bearer-challenge.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/decorators/auth-user.decorator.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/decorators/auth-user.decorator.ts": {
     "stateCleared": "modified",
   },
@@ -508,6 +511,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/auth/passport.jwt.strategy.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/path-rules.middleware.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/path-rules.middleware.ts": {
@@ -549,6 +555,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/common/database/column-types.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/pageable.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/database/pageable.ts": {
     "stateCleared": "modified",
   },
@@ -562,6 +571,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-support.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/dto/dto-validators.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/acceptable-response.interceptor.ts": {
@@ -582,6 +594,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/common/errors/error-constants.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/errors/json-body.interceptor.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/errors/json-body.interceptor.ts": {
     "stateCleared": "modified",
   },
@@ -597,7 +612,13 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/common/errors/problem.exception.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/errors/route-methods.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/errors/route-methods.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/header-util.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/header-util.ts": {
@@ -607,6 +628,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/common/interceptors/logging.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/interceptors/response-headers.interceptor.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/interceptors/response-headers.interceptor.ts": {
@@ -624,13 +648,22 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/common/metrics.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/parse-id.pipe.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/parse-id.pipe.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/reference-by-id.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/reference-by-id.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/request.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/sortable-properties.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/sortable-properties.ts": {
@@ -672,6 +705,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/config/tls/keystore-samples.p12": {
     "stateCleared": "modified",
   },
+  "server/src/main.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/main.ts": {
     "stateCleared": "modified",
   },
@@ -679,6 +715,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/management/api-docs.service.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/management/configuration.controller.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/management/configuration.controller.ts": {
@@ -714,6 +753,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/migrations/support/contexts.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/json-migration.changes.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/json-migration.schema.json": {
     "stateCleared": "modified",
   },
@@ -723,16 +765,25 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/migrations/support/json-migration.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/schema.databases.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/schema.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {
     "stateCleared": "modified",
   },
+  "server/src/orm.config.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/orm.config.ts": {
     "stateCleared": "modified",
   },
   "server/src/registry/consul.module.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/registry/consul.service.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/registry/consul.service.ts": {
@@ -905,6 +956,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/auth/bearer-challenge.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/decorators/auth-user.decorator.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/decorators/auth-user.decorator.ts": {
     "stateCleared": "modified",
   },
@@ -948,6 +1002,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/auth/password.service.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/path-rules.middleware.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/path-rules.middleware.ts": {
@@ -1001,6 +1058,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/common/database/column-types.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/pageable.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/database/pageable.ts": {
     "stateCleared": "modified",
   },
@@ -1014,6 +1074,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-support.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/dto/dto-validators.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/acceptable-response.interceptor.ts": {
@@ -1034,6 +1097,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/common/errors/error-constants.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/errors/json-body.interceptor.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/errors/json-body.interceptor.ts": {
     "stateCleared": "modified",
   },
@@ -1049,7 +1115,13 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/common/errors/problem.exception.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/errors/route-methods.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/errors/route-methods.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/header-util.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/header-util.ts": {
@@ -1059,6 +1131,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/common/interceptors/logging.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/interceptors/response-headers.interceptor.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/interceptors/response-headers.interceptor.ts": {
@@ -1076,13 +1151,22 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/common/metrics.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/parse-id.pipe.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/parse-id.pipe.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/reference-by-id.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/reference-by-id.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/request.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/sortable-properties.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/sortable-properties.ts": {
@@ -1136,6 +1220,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/mail/mail-settings.provider.ts": {
     "stateCleared": "modified",
   },
+  "server/src/mail/mail.module.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/mail/mail.module.ts": {
     "stateCleared": "modified",
   },
@@ -1145,6 +1232,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/mail/mail.service.ts": {
     "stateCleared": "modified",
   },
+  "server/src/main.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/main.ts": {
     "stateCleared": "modified",
   },
@@ -1152,6 +1242,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/management/api-docs.service.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/management/configuration.controller.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/management/configuration.controller.ts": {
@@ -1193,6 +1286,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/migrations/support/contexts.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/json-migration.changes.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/json-migration.schema.json": {
     "stateCleared": "modified",
   },
@@ -1202,10 +1298,16 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/migrations/support/json-migration.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/schema.databases.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/schema.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/orm.config.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/orm.config.ts": {
@@ -1254,6 +1356,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/users/user.entity.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/users/user.mapper.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/users/user.mapper.ts": {
@@ -1423,6 +1528,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/auth/csrf.middleware.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/decorators/auth-user.decorator.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/decorators/auth-user.decorator.ts": {
     "stateCleared": "modified",
   },
@@ -1453,6 +1561,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/auth/oauth2.authorities.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/oauth2.config.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/oauth2.config.ts": {
     "stateCleared": "modified",
   },
@@ -1463,6 +1574,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/src/auth/passport.oauth2.strategy.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/path-rules.middleware.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/path-rules.middleware.ts": {
@@ -1495,6 +1609,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/auth/session.store.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/user.oauth2.controller.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/user.oauth2.controller.ts": {
     "stateCleared": "modified",
   },
@@ -1516,6 +1633,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/common/database/column-types.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/pageable.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/database/pageable.ts": {
     "stateCleared": "modified",
   },
@@ -1529,6 +1649,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-support.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/dto/dto-validators.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/acceptable-response.interceptor.ts": {
@@ -1549,6 +1672,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/common/errors/error-constants.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/errors/json-body.interceptor.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/errors/json-body.interceptor.ts": {
     "stateCleared": "modified",
   },
@@ -1564,7 +1690,13 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/common/errors/problem.exception.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/errors/route-methods.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/errors/route-methods.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/header-util.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/header-util.ts": {
@@ -1574,6 +1706,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/src/common/interceptors/logging.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/interceptors/response-headers.interceptor.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/interceptors/response-headers.interceptor.ts": {
@@ -1591,13 +1726,22 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/common/metrics.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/parse-id.pipe.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/parse-id.pipe.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/reference-by-id.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/reference-by-id.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/request.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/sortable-properties.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/sortable-properties.ts": {
@@ -1639,6 +1783,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/config/tls/keystore-samples.p12": {
     "stateCleared": "modified",
   },
+  "server/src/main.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/main.ts": {
     "stateCleared": "modified",
   },
@@ -1646,6 +1793,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/src/management/api-docs.service.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/management/configuration.controller.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/management/configuration.controller.ts": {
@@ -1684,6 +1834,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/migrations/support/contexts.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/json-migration.changes.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/json-migration.schema.json": {
     "stateCleared": "modified",
   },
@@ -1693,10 +1846,16 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/migrations/support/json-migration.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/schema.databases.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/schema.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/orm.config.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/orm.config.ts": {
@@ -2331,6 +2490,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/auth/bearer-challenge.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/decorators/auth-user.decorator.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/decorators/auth-user.decorator.ts": {
     "stateCleared": "modified",
   },
@@ -2374,6 +2536,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/auth/password.service.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/path-rules.middleware.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/path-rules.middleware.ts": {
@@ -2427,6 +2592,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/common/database/column-types.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/pageable.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/database/pageable.ts": {
     "stateCleared": "modified",
   },
@@ -2440,6 +2608,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-support.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/dto/dto-validators.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/acceptable-response.interceptor.ts": {
@@ -2460,6 +2631,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/common/errors/error-constants.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/errors/json-body.interceptor.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/errors/json-body.interceptor.ts": {
     "stateCleared": "modified",
   },
@@ -2475,7 +2649,13 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/common/errors/problem.exception.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/errors/route-methods.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/errors/route-methods.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/header-util.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/header-util.ts": {
@@ -2485,6 +2665,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/common/interceptors/logging.interceptor.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/interceptors/response-headers.interceptor.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/interceptors/response-headers.interceptor.ts": {
@@ -2502,13 +2685,22 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/common/metrics.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/parse-id.pipe.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/parse-id.pipe.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/reference-by-id.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/reference-by-id.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/request.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/sortable-properties.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/sortable-properties.ts": {
@@ -2562,6 +2754,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/mail/mail-settings.provider.ts": {
     "stateCleared": "modified",
   },
+  "server/src/mail/mail.module.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/mail/mail.module.ts": {
     "stateCleared": "modified",
   },
@@ -2571,6 +2766,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/mail/mail.service.ts": {
     "stateCleared": "modified",
   },
+  "server/src/main.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/main.ts": {
     "stateCleared": "modified",
   },
@@ -2578,6 +2776,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/management/api-docs.service.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/management/configuration.controller.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/management/configuration.controller.ts": {
@@ -2619,6 +2820,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/migrations/support/contexts.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/json-migration.changes.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/json-migration.schema.json": {
     "stateCleared": "modified",
   },
@@ -2628,10 +2832,16 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/migrations/support/json-migration.ts": {
     "stateCleared": "modified",
   },
+  "server/src/migrations/support/schema.databases.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/migrations/support/schema.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/migrations/support/schema.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/orm.config.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/orm.config.ts": {
@@ -2680,6 +2890,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/users/user.entity.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/users/user.mapper.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/users/user.mapper.ts": {

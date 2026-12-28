@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
-import { ArgumentsHost, BadRequestException, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import { ArgumentsHost, BadRequestException, HttpException, HttpStatus, Logger, NotFoundException } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 
 import { HeaderUtil } from '../header-util.ts';
@@ -8,14 +8,17 @@ import { UNEXPECTED_DETAIL } from './error-constants.ts';
 import { ProblemDetailsFilter } from './problem-details.filter.ts';
 
 describe('ProblemDetailsFilter', () => {
-  const filter = new ProblemDetailsFilter({} as HeaderUtil, {} as HttpAdapterHost);
+  const addFailureAlertHeaders = vi.fn();
   let error: MockInstance<Logger['error']>;
   let status: number | undefined;
   let body: Record<string, unknown> | undefined;
+  let headers: Record<string, string>;
 
-  const answer = (thrown: unknown): void => {
+  const answer = (thrown: unknown, { headersSent = false, method = 'POST', adapterHost = {} as HttpAdapterHost } = {}): void => {
+    const filter = new ProblemDetailsFilter({ addFailureAlertHeaders } as unknown as HeaderUtil, adapterHost);
+    headers = {};
     const response = {
-      headersSent: false,
+      headersSent,
       status(code: number) {
         status = code;
         return this;
@@ -27,12 +30,19 @@ describe('ProblemDetailsFilter', () => {
         body = json;
         return this;
       },
-      setHeader() {
+      setHeader(name: string, value: string) {
+        headers[name] = value;
+        return this;
+      },
+      end() {
         return this;
       },
     };
     const host = {
-      switchToHttp: () => ({ getRequest: () => ({ method: 'POST', originalUrl: '/api/things' }), getResponse: () => response }),
+      switchToHttp: () => ({
+        getRequest: () => ({ method, originalUrl: '/api/things' }),
+        getResponse: () => response,
+      }),
     } as unknown as ArgumentsHost;
     filter.catch(thrown, host);
   };
@@ -92,5 +102,52 @@ describe('ProblemDetailsFilter', () => {
     expect(status).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
     expect(body).toMatchObject({ message: 'error.http.500', detail: UNEXPECTED_DETAIL });
     expect(error).toHaveBeenCalledOnce();
+  });
+
+  it('logs an error thrown once the response is sent, and answers nothing more', () => {
+    answer(new Error('Connection terminated'), { headersSent: true });
+
+    expect(status).toBeUndefined();
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it('logs a value thrown that is no error, and an error without stack', () => {
+    answer('Connection terminated');
+    expect(error).toHaveBeenLastCalledWith('POST /api/things 500', 'Connection terminated');
+    answer(Object.assign(new Error('Connection terminated'), { stack: undefined }));
+    expect(error).toHaveBeenLastCalledWith('POST /api/things 500', 'Error: Connection terminated');
+  });
+
+  it('answers the message of an exception, a text or a list of them', () => {
+    answer(new HttpException('Not now', HttpStatus.CONFLICT));
+    expect(body).toMatchObject({ status: 409, detail: 'Not now' });
+    answer(new BadRequestException(['one', 'two']));
+    expect(body).toMatchObject({ status: 400, detail: 'one, two' });
+    answer(new BadRequestException('Unexpected token', { cause: new SyntaxError('Unexpected token') }));
+    expect(body).toMatchObject({ status: 400, detail: 'Failed to read request' });
+  });
+
+  it('answers the methods of the routes of a path to another method, and to its OPTIONS alone', () => {
+    const url = '/api/things';
+    const withRoutes = (methods: Record<string, boolean>): HttpAdapterHost => {
+      const layer = { route: { path: '/api/things', methods }, match: () => true };
+      return { httpAdapter: { getInstance: () => ({ router: { stack: [layer] } }) } } as unknown as HttpAdapterHost;
+    };
+    answer(new NotFoundException(`Cannot POST ${url}`), { adapterHost: withRoutes({ get: true }) });
+    expect(status).toBe(HttpStatus.METHOD_NOT_ALLOWED);
+    expect(headers).toEqual({ Allow: 'GET' });
+    expect(body).toMatchObject({ detail: "Request method 'POST' is not supported" });
+
+    for (const [methods, allowed] of [
+      [{ get: true }, 'GET,HEAD,OPTIONS'],
+      [{ post: true }, 'POST,OPTIONS'],
+    ] as const) {
+      answer(new NotFoundException(`Cannot OPTIONS ${url}`), { method: 'OPTIONS', adapterHost: withRoutes(methods) });
+      expect(status).toBe(HttpStatus.OK);
+      expect(headers).toEqual({ Allow: allowed });
+    }
+
+    answer(new NotFoundException(`Cannot POST ${url}`), { adapterHost: withRoutes({}) });
+    expect(body).toMatchObject({ status: 404, detail: 'Not Found' });
   });
 });

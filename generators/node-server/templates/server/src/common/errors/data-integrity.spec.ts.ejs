@@ -154,4 +154,30 @@ describe('integrityViolationException', () => {
     expect(integrityViolationException(violation, { method: 'POST', body: {} })).toBeUndefined();
     expect(integrityViolationException(violation, { method: 'DELETE' }, dataSource)).toBeUndefined();
   });
+
+  it('leaves a column of more than one table, the table not told, to an unexpected error', () => {
+    const twoTables = {
+      entityMetadatas: ['Book', 'Movie'].map(name => ({
+        name,
+        tableName: name.toLowerCase(),
+        columns: [{ databaseName: 'title', propertyName: 'title' }],
+      })),
+    } as unknown as DataSource;
+    expect(integrityViolationException({ kind: 'notNull', column: 'title' }, { method: 'POST' }, twoTables)).toBeUndefined();
+    expect(integrityViolationException({ kind: 'notNull', table: 'movie', column: 'title' }, { method: 'POST' }, twoTables)).toBeDefined();
+  });
+
+  it('reads the violation of an error without message, or without the statement of its query', () => {
+    expect(integrityViolationOf({ code: 'SQLITE_CONSTRAINT_TRIGGER' })).toEqual({ kind: 'other' });
+    expect(integrityViolationOf({ number: 547 })).toEqual({ kind: 'foreignKey' });
+    expect(integrityViolationOf({ number: 515 })).toEqual({ kind: 'notNull' });
+    expect(integrityViolationOf({ code: 'ER_BAD_NULL_ERROR', errno: 1048, message: "Column 'title' cannot be null" })).toEqual({
+      kind: 'notNull',
+      table: undefined,
+      column: 'title',
+    });
+    expect(integrityViolationOf('an error')).toBeUndefined();
+    // Another error of MongoDB, no violation.
+    expect(integrityViolationOf({ code: 50, message: 'operation exceeded time limit' })).toBeUndefined();
+  });
 });

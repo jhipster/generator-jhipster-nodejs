@@ -1,0 +1,68 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { SessionUserMiddleware } from './session-user.middleware.ts';
+
+describe('SessionUserMiddleware', () => {
+  const user = { login: 'user', email: 'user@localhost', activated: true, password: 'its hash', activationKey: 'a key', resetKey: 'a key' };
+  const userService = { findByFields: vi.fn() };
+  const rememberMeService = { autoLogin: vi.fn(), removeOf: vi.fn() };
+  const next = vi.fn();
+
+  const use = async (session?: Record<string, unknown>, cookie?: string): Promise<void> => {
+    const middleware = new SessionUserMiddleware(userService as never, rememberMeService as never);
+    await middleware.use({ session, headers: { cookie }, ip: '127.0.0.1', get: () => undefined } as never, {} as never, next);
+    expect(next).toHaveBeenCalledExactlyOnceWith();
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('reads the user of the session again, without its secrets', async () => {
+    userService.findByFields.mockResolvedValue(user);
+    const session = { user: { login: 'user' } };
+    await use(session);
+    expect(session.user).toEqual({ login: 'user', email: 'user@localhost', activated: true });
+  });
+
+  it.each([
+    ['removed', undefined],
+    ['deactivated', { ...user, activated: false }],
+  ])('ends the session of a user %s', async (_name, found) => {
+    userService.findByFields.mockResolvedValue(found);
+    const destroy = vi.fn((callback: () => void) => callback());
+    await use({ user: { login: 'user' }, destroy });
+    expect(destroy).toHaveBeenCalledOnce();
+  });
+
+  it('logs in the user of the remember-me cookie, with the CSRF token of the client or a new one', async () => {
+    userService.findByFields.mockResolvedValue(user);
+    rememberMeService.autoLogin.mockResolvedValue('user');
+    const session: Record<string, unknown> = {};
+    await use(session, 'XSRF-TOKEN=t0k');
+    expect(session).toMatchObject({ user: { login: 'user' }, csrfToken: 't0k', series: expect.any(String), ipAddress: '127.0.0.1' });
+    expect(session.user).not.toHaveProperty('password');
+
+    next.mockReset();
+    const other: Record<string, unknown> = {};
+    await use(other);
+    expect(other.csrfToken).toEqual(expect.any(String));
+  });
+
+  it('removes the remember-me logins of a user removed or deactivated', async () => {
+    userService.findByFields.mockResolvedValue({ ...user, activated: false });
+    rememberMeService.autoLogin.mockResolvedValue('user');
+    const session = {};
+    await use(session);
+    expect(session).toEqual({});
+    expect(rememberMeService.removeOf).toHaveBeenCalledExactlyOnceWith('user');
+  });
+
+  it('lets a request without login or without session pass', async () => {
+    await use({});
+    next.mockReset();
+    await use(undefined);
+    expect(userService.findByFields).not.toHaveBeenCalled();
+    expect(rememberMeService.removeOf).not.toHaveBeenCalled();
+  });
+});

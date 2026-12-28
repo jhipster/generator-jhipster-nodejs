@@ -8,7 +8,7 @@ enum Level {
   LOW = 'LOW',
 }
 
-class SampleDTO {
+class Sample<%- dtoSuffix %> {
   @IsNotEmpty()
   @Length(2, 20)
   name?: unknown;
@@ -36,12 +36,12 @@ class SampleDTO {
 }
 
 @ObjectName('sampleManagement')
-class NamedDTO extends SampleDTO {}
+class NamedDTO extends Sample<%- dtoSuffix %> {}
 
 class ExtendedNamedDTO extends NamedDTO {}
 
-const exceptionOf = async (values: Partial<SampleDTO>): Promise<unknown> =>
-  validationException(await validate(Object.assign(new SampleDTO(), { name: 'Ana', ...values })));
+const exceptionOf = async (values: Partial<Sample<%- dtoSuffix %>>): Promise<unknown> =>
+  validationException(await validate(Object.assign(new Sample<%- dtoSuffix %>(), { name: 'Ana', ...values })));
 
 describe('validationException', () => {
   it('is the validation of the fields for a missing value, a rule or a pattern of the entity', async () => {
@@ -59,7 +59,7 @@ describe('validationException', () => {
   });
 
   it('gives each field error the code of its constraint, based on the JHipster reference application', async () => {
-    const codeOf = async (values: Partial<SampleDTO>): Promise<unknown> =>
+    const codeOf = async (values: Partial<Sample<%- dtoSuffix %>>): Promise<unknown> =>
       ((await exceptionOf(values)) as ValidationException).problem.fieldErrors?.map(({ field, code }) => `${field} ${code}`);
     expect(await codeOf({ name: undefined })).toEqual(['name NotNull']);
     expect(await codeOf({ name: 'A' })).toEqual(['name Size']);
@@ -81,5 +81,29 @@ describe('validationException', () => {
       const exception = validationException(await validate(body)) as ValidationException;
       expect(exception.problem.fieldErrors).toEqual([expect.objectContaining({ objectName: 'sampleManagement', field: 'name' })]);
     }
+  });
+
+  it('gives the errors of the nested objects by their path, and the code of a constraint it does not know its name', () => {
+    const exception = new ValidationException([
+      {
+        property: 'address',
+        children: [{ target: new Sample<%- dtoSuffix %>(), property: 'street', value: 'A', constraints: { isStreet: 'street must be a street' } }],
+      },
+    ]);
+    expect(exception.problem.fieldErrors).toEqual([
+      { objectName: 'sample', field: 'address.street', message: 'street must be a street', code: 'isStreet' },
+    ]);
+  });
+
+  it('gives a missing value the first constraint it fails, when none is of its type nor required', () => {
+    const exception = new ValidationException([{ property: 'name', constraints: { isStreet: 'name must be a street' } }]);
+    expect(exception.problem.fieldErrors).toEqual([
+      { objectName: '', field: 'name', message: 'name must be a street', code: 'NotNull' },
+    ]);
+  });
+
+  it('is a body that is not read for a value of another type in a nested object', () => {
+    const children = [{ property: 'number', value: 'x', constraints: { isInt: 'number must be an integer' } }];
+    expect(validationException([{ property: 'address', value: {}, children }])).not.toBeInstanceOf(ValidationException);
   });
 });

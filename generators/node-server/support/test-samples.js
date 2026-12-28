@@ -166,6 +166,12 @@ export const mutateTestSamples = ({ databaseTypeSql }) => ({
       validValues: Object.fromEntries(definedValues(validatedFields, 'fieldName')),
     };
   },
+  // The id of a stored record in the tests of the service of the entity, as a TypeScript literal: on MongoDB the one of a
+  // document, which the service looks for only.
+  nodejsStoredId: entity => {
+    entity.resetFakerSeed('nodejs-stored-id');
+    return databaseTypeSql ? entity.primaryKey.fields[0].generateFakeData('ts') : `'${entity.faker.database.mongodbObjectId()}'`;
+  },
   // The values of a creation and of an update of the database end-to-end tests, as the API exchanges them.
   nodejsDatabaseE2e: entity => {
     if (!entity.entityRestLayer) return undefined;

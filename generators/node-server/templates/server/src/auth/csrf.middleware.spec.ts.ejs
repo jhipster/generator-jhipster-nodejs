@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
-import { <%- authenticationTypeSession ? 'checkLoginCsrfToken, ' : '' %>CsrfMiddleware } from './csrf.middleware.ts';
+import { <%- authenticationTypeSession ? 'checkLoginCsrfToken, ' : '' %>CsrfMiddleware, cookieOf } from './csrf.middleware.ts';
 
 const call = (
   method: string,
@@ -128,5 +128,10 @@ describe('CsrfMiddleware', () => {
     const { res } = call('GET', session);
     expect(session.csrfToken).toEqual(expect.any(String));
     expect(res.cookie).toHaveBeenCalledWith('XSRF-TOKEN', session.csrfToken, expect.any(Object));
+  });
+
+  it('reads a cookie that is not encoded as none', () => {
+    expect(cookieOf({ headers: { cookie: 'XSRF-TOKEN=%E0%A4%A' } } as any, 'XSRF-TOKEN')).toBeUndefined();
+    expect(cookieOf({ headers: { cookie: 'a=1; XSRF-TOKEN=%20t0k' } } as any, 'XSRF-TOKEN')).toBe(' t0k');
   });
 });

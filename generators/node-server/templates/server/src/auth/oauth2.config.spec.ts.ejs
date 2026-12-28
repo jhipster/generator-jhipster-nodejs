@@ -1,0 +1,46 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { OAuth2Config } from './oauth2.config.ts';
+
+describe('OAuth2Config', () => {
+  const configOf = (issuerUri: string, audience?: string): OAuth2Config => {
+    const properties: Record<string, unknown> = {
+      'jhipster.security.oauth2.client.provider.oidc.issuer-uri': issuerUri,
+      'jhipster.security.oauth2.audience': audience,
+    };
+    return new OAuth2Config({ get: (key: string) => properties[key] } as never);
+  };
+
+  beforeEach(() => {
+    vi.stubEnv('NODE_CLIENT_PROVIDER_OIDC_ISSUER_URI', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('should have the endpoints of Keycloak, the ones of the server at the issuer it reaches from a container', () => {
+    vi.stubEnv('NODE_CLIENT_PROVIDER_OIDC_ISSUER_URI', 'http://keycloak:9080/realms/jhipster');
+    expect(configOf('http://localhost:9080/realms/jhipster', 'account, api://default,')).toMatchObject({
+      isOktaProvider: false,
+      issuer: 'http://localhost:9080/realms/jhipster',
+      authorizationURL: 'http://localhost:9080/realms/jhipster/protocol/openid-connect/auth',
+      tokenURL: 'http://keycloak:9080/realms/jhipster/protocol/openid-connect/token',
+      logoutUrl: 'http://localhost:9080/realms/jhipster/protocol/openid-connect/logout',
+      jwksUri: 'http://keycloak:9080/realms/jhipster/protocol/openid-connect/certs',
+      audience: ['account', 'api://default'],
+    });
+  });
+
+  it('should have the endpoints of Okta, and no audience without one', () => {
+    const issuer = 'https://dev-1.okta.com/oauth2/default';
+    expect(configOf(issuer)).toMatchObject({
+      isOktaProvider: true,
+      authorizationURL: `${issuer}/v1/authorize`,
+      tokenURL: `${issuer}/v1/token`,
+      logoutUrl: `${issuer}/v1/logout`,
+      jwksUri: `${issuer}/v1/keys`,
+      audience: [],
+    });
+  });
+});

@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+
+import type { EntityMetadata } from 'typeorm';
+
+import { NotSortable, <%- databaseTypeMongodb ? 'documentOrder, ' : '' %>isSortableProperty } from './sortable-properties.ts';
+
+class Audited {
+  @NotSortable()
+  secret?: string;
+}
+
+class Region {
+  name?: string;
+
+  @NotSortable()
+  image?: string;
+}
+
+class Country extends Audited {
+  name?: string;
+
+  region?: Region;
+
+  @NotSortable()
+  reviewer?: object;
+}
+
+/** The metadata of an entity: its columns, by their names in the database, and its relationships. */
+const metadataOf = (target: unknown, columns: Record<string, string>, relations: Record<string, object> = {}): EntityMetadata =>
+  ({
+    target,
+    findColumnWithPropertyPath: (property: string) => (columns[property] ? { databaseName: columns[property] } : undefined),
+    findRelationWithPropertyPath: (property: string) => relations[property],
+  }) as unknown as EntityMetadata;
+
+const region = metadataOf(Region, { name: 'name', image: 'image' });
+const user = metadataOf('User', { login: 'login', email: 'email' });
+const owned = { isOwning: true, isManyToMany: false };
+const country = metadataOf(
+  Country,
+  { id: '_id', name: 'country_name', secret: 'secret' },
+  {
+    region: { ...owned, inverseEntityMetadata: region },
+    reviewer: { ...owned, inverseEntityMetadata: user },
+    capital: { ...owned, isOwning: false, inverseEntityMetadata: region },
+    languages: { ...owned, isManyToMany: true, inverseEntityMetadata: region },
+  },
+);
+
+describe('isSortableProperty', () => {
+  it('accepts a column of the entity, and one of an entity it relates to by a relationship to one it owns', () => {
+    expect(isSortableProperty(country, 'name')).toBe(true);
+    expect(isSortableProperty(country, 'region.name')).toBe(true);
+    // An entity schema has the name of its entity as its target.
+    expect(isSortableProperty(user, 'email')).toBe(true);
+  });
+
+  it('refuses a relationship, a collection, an inverse side, a deeper path and what is not a column', () => {
+    for (const property of ['region', 'nope', 'nope.name', 'region.nope', 'region.name.first', 'capital.name', 'languages.name']) {
+      expect(isSortableProperty(country, property), property).toBe(false);
+    }
+  });
+
+  it('refuses the properties marked, the ones of the class it extends and of the related entity too', () => {
+    for (const property of ['secret', 'region.image', 'reviewer.login']) {
+      expect(isSortableProperty(country, property), property).toBe(false);
+    }
+  });
+});
+<%_ if (databaseTypeMongodb) { _%>
+
+describe('documentOrder', () => {
+  it('gives the order by the names of the fields of the documents', () => {
+    expect(documentOrder(country, { id: 'ASC', name: 'DESC', nope: 'ASC' })).toEqual({ _id: 'ASC', country_name: 'DESC', nope: 'ASC' });
+    expect(documentOrder(country)).toBeUndefined();
+  });
+});
+<%_ } _%>

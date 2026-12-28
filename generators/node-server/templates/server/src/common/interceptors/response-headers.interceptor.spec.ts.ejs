@@ -1,0 +1,84 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { CallHandler, ExecutionContext } from '@nestjs/common';
+import { INTERCEPTORS_METADATA } from '@nestjs/common/constants.js';
+import { Reflector } from '@nestjs/core';
+import { lastValueFrom, of } from 'rxjs';
+
+import { Page, PageRequest } from '../database/pagination.entity.ts';
+import type { HeaderUtil } from '../header-util.ts';
+
+import {
+  AlertHeaders,
+  AlertHeadersInterceptor,
+  type AlertHeadersOptions,
+  Paginated,
+  PaginationHeadersInterceptor,
+} from './response-headers.interceptor.ts';
+
+const addAlertHeaders = vi.fn();
+const addPaginationHeaders = vi.fn();
+const headerUtil = { addAlertHeaders, addPaginationHeaders } as unknown as HeaderUtil;
+const response = { location: vi.fn() };
+
+const contextOf = (handler: () => unknown): ExecutionContext =>
+  ({
+    getHandler: () => handler,
+    switchToHttp: () => ({ getRequest: () => ({ params: { id: '9' } }), getResponse: () => response }),
+  }) as unknown as ExecutionContext;
+
+const answering = (result: unknown): CallHandler => ({ handle: () => of(result) });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('AlertHeadersInterceptor', () => {
+  const answer = (options: AlertHeadersOptions, result: unknown): Promise<unknown> => {
+    class Controller {
+      @AlertHeaders(options)
+      route(): void {}
+    }
+    const handler = Object.getOwnPropertyDescriptor(Controller.prototype, 'route')!.value as () => unknown;
+    return lastValueFrom(new AlertHeadersInterceptor(new Reflector(), headerUtil).intercept(contextOf(handler), answering(result)));
+  };
+
+  it('gives the alert of the record answered, and its location', async () => {
+    const record = { id: 7 };
+    const location = (id: string): string => `/api/things/${id}`;
+    await expect(answer({ action: 'created', entityName: 'thing', param: 'id', location }, record)).resolves.toBe(record);
+
+    expect(addAlertHeaders).toHaveBeenCalledExactlyOnceWith(response, 'created', 'thing', '7');
+    expect(response.location).toHaveBeenCalledExactlyOnceWith('/api/things/7');
+  });
+
+  it('gives the alert of the record of the path without one answered', async () => {
+    await answer({ action: 'deleted', param: 'id' }, undefined);
+
+    expect(addAlertHeaders).toHaveBeenCalledExactlyOnceWith(response, 'deleted', undefined, '9');
+    expect(response.location).not.toHaveBeenCalled();
+  });
+});
+
+describe('PaginationHeadersInterceptor', () => {
+  const answer = (result: unknown): Promise<unknown> =>
+    lastValueFrom(new PaginationHeadersInterceptor(headerUtil).intercept(contextOf(vi.fn()), answering(result)));
+
+  it('answers the records of a page with its headers', async () => {
+    const page = new Page([{ id: 1 }], 1, new PageRequest());
+    await expect(answer(page)).resolves.toBe(page.content);
+    expect(addPaginationHeaders).toHaveBeenCalledExactlyOnceWith(response, page);
+  });
+
+  it('leaves another answer as it is', async () => {
+    const records = [{ id: 1 }];
+    await expect(answer(records)).resolves.toBe(records);
+    expect(addPaginationHeaders).not.toHaveBeenCalled();
+  });
+
+  it('is the interceptor of a paginated route', () => {
+    const route = (): void => undefined;
+    Paginated()({}, 'getAll', { value: route });
+    expect(Reflect.getMetadata(INTERCEPTORS_METADATA, route)).toEqual([PaginationHeadersInterceptor]);
+  });
+});

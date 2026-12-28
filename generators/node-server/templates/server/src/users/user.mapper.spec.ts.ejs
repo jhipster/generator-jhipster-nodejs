@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+
+import { instanceToPlain } from 'class-transformer';
+
+import { Authority } from './authority.entity.ts';
+import { Managed<%- userLoginVmClass %>, <%- user.dtoClass %> } from './dto/user.dto.ts';
+import { <%- user.persistClass %> } from './user.entity.ts';
+import { UserMapper } from './user.mapper.ts';
+
+describe('UserMapper', () => {
+  it('gives the authorities by their names in the DTO, and as records in the entity', () => {
+    const entity = UserMapper.fromDTOtoEntity(Object.assign(new <%- user.dtoClass %>(), { login: 'user', authorities: ['ROLE_USER'] }));
+    expect(entity).toBeInstanceOf(<%- user.persistClass %>);
+    expect(entity.authorities).toEqual([Object.assign(new Authority(), { name: 'ROLE_USER' })]);
+    expect(UserMapper.fromEntityToDTO(entity)).toMatchObject({ login: 'user', authorities: ['ROLE_USER'] });
+  });
+
+  it('keeps a user without its authorities, or none', () => {
+    expect(UserMapper.fromDTOtoEntity({ login: 'user' } as <%- user.dtoClass %>).authorities).toBeUndefined();
+    expect(UserMapper.fromEntityToDTO({ login: 'user' } as <%- user.persistClass %>).authorities).toBeUndefined();
+    expect(UserMapper.fromDTOtoEntity(null)).toBeUndefined();
+    expect(UserMapper.fromEntityToDTO(undefined)).toBeUndefined();
+  });
+
+  it('never gives the password of a user registering in a response', () => {
+    const user = Object.assign(new Managed<%- userLoginVmClass %>(), { login: 'user', password: 'its password' });
+    expect(instanceToPlain(user)).toMatchObject({ login: 'user' });
+    expect(instanceToPlain(user)).not.toHaveProperty('password');
+  });
+});

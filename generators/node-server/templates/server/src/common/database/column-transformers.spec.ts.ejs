@@ -43,4 +43,9 @@ describe('column transformers', () => {
   it.each(['PT', 'P', 'P1DT', '1H', 'PTXS'])('should refuse %s, not an ISO-8601 duration', text => {
     expect(() => parseDuration(text)).toThrow('is not an ISO-8601 duration');
   });
+
+  it('should store a number or a blob as it is', () => {
+    expect(numberTransformer.to(25179)).toBe(25179);
+    expect(blobTransformer.to('aGlwc3Rlcg==')).toBe('aGlwc3Rlcg==');
+  });
 });

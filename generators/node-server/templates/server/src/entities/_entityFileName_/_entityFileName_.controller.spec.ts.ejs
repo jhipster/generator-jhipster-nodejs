@@ -1,0 +1,103 @@
+<%_ const pk = primaryKey.name;
+    // The values the end-to-end tests of the controller draw too (support/test-samples.js).
+    const { entityId, anotherId, fakeFields } = nodejsMockE2e;
+    // The properties a PUT replaces, the ones of the controller.
+    const replacedProperties = [
+      ...fields.filter(field => !field.id && !field.transient && !field.restAccessReadOnly).map(field => [field.fieldName, 'null']),
+      ...persistableRelationships.map(relationship => [relationship.propertyName, relationship.collection ? '[]' : 'null']),
+    ];
+    // A property with a value its validators refuse, a number for a text: none for a text without a limit, like a TextBlob.
+    const refusesNumber = field => field.fieldIsEnum || ['minlength', 'maxlength', 'pattern', 'minbytes', 'maxbytes'].some(rule => field.fieldValidateRules?.includes(rule));
+    const [invalidProperty, invalidValue] = replacedProperties
+      .map(([property]) => [property, fields.find(field => field.fieldName === property)])
+      .map(([property, field]) => [property, field?.nodejsInvalidTypeValue ?? (!field || refusesNumber(field) ? 5 : undefined)])
+      .find(([, value]) => value !== undefined) ?? [];
+    // A field the replaced record is given.
+    const keptField = fakeFields.find(([name]) => replacedProperties.some(([property]) => property === name));
+    const derivedIdRelationship = primaryKey.derived ? relationships.find(relationship => relationship.id) : undefined;
+_%>
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { <%- entityClass %>Controller } from './<%- entityFileName %>.controller.ts';
+import type { <%- entityClass %>Service } from './<%- entityFileName %>.service.ts';
+import { <%- dtoClass %> } from './dto/<%- entityFileName %>.dto.ts';
+
+describe('<%- entityClass %>Controller', () => {
+  const id = <%- entityId %>;
+  const service = { findById: vi.fn(), save: vi.fn(), update: vi.fn() };
+  const controller = new <%- entityClass %>Controller(service as unknown as <%- entityClass %>Service);
+  /** The record of a request, with the properties given. */
+  const bodyOf = (properties: object = {}): <%- dtoClass %> => Object.assign(new <%- dtoClass %>(), properties);
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('refuses a new record <%- primaryKey.autoGenerate ? 'with an id' : 'without an id, or with the one of a record' %>', async () => {
+<%_ if (primaryKey.autoGenerate) { _%>
+    await expect(controller.post(bodyOf({ <%- pk %>: id }))).rejects.toMatchObject({ errorKey: 'idexists' });
+<%_ } else { _%>
+    await expect(controller.post(bodyOf())).rejects.toMatchObject({ errorKey: 'idnull' });
+    await expect(controller.post(bodyOf({ <%- pk %>: null }))).rejects.toMatchObject({ errorKey: 'idnull' });
+  <%_ if (primaryKey.typeString) { _%>
+    for (const segment of ['', '..', 'a/b']) {
+      await expect(controller.post(bodyOf({ <%- pk %>: segment }))).rejects.toMatchObject({ errorKey: 'idinvalid' });
+    }
+  <%_ } _%>
+    service.findById.mockResolvedValueOnce(bodyOf({ <%- pk %>: id }));
+    await expect(controller.post(bodyOf({ <%- pk %>: id }))).rejects.toMatchObject({ errorKey: 'idexists' });
+<%_ } _%>
+    expect(service.save).not.toHaveBeenCalled();
+  });
+<%_ if (derivedIdRelationship) { _%>
+
+  it('refuses a new record without the one its id comes from', async () => {
+    for (const <%- derivedIdRelationship.propertyName %> of [undefined, null]) {
+      const body = bodyOf({ <%- primaryKey.autoGenerate ? '' : `${pk}: id, ` %><%- derivedIdRelationship.propertyName %> });
+      await expect(controller.post(body)).rejects.toMatchObject({ errorKey: 'null' });
+    }
+    expect(service.save).not.toHaveBeenCalled();
+  });
+<%_ } _%>
+<%_ if (updatableEntity) { _%>
+
+  it('refuses an update without the id of its path, or of no record', async () => {
+    for (const update of [controller.putId.bind(controller), controller.patchId.bind(controller)]) {
+      await expect(update(id, bodyOf())).rejects.toMatchObject({ errorKey: 'idnull' });
+      await expect(update(id, bodyOf({ <%- pk %>: null }))).rejects.toMatchObject({ errorKey: 'idnull' });
+      await expect(update(id, bodyOf({ <%- pk %>: <%- anotherId %> }))).rejects.toMatchObject({ errorKey: 'idinvalid' });
+      await expect(update(id, bodyOf({ <%- pk %>: id }))).rejects.toMatchObject({ errorKey: 'idnotfound' });
+    }
+    expect(service.update).not.toHaveBeenCalled();
+  });
+  <%_ if (invalidProperty) { _%>
+
+  it('refuses a value of another type in a partial update', async () => {
+    const body = bodyOf({ <%- pk %>: id });
+    service.findById.mockResolvedValueOnce(body);
+
+    const changed = bodyOf({ <%- pk %>: id, <%- invalidProperty %>: <%- JSON.stringify(invalidValue) %> });
+    await expect(controller.patchId(id, changed)).rejects.toMatchObject({ status: 400 });
+    expect(service.update).not.toHaveBeenCalled();
+  });
+  <%_ } _%>
+  <%_ if (replacedProperties.length > 0) { _%>
+
+  it('<%- keptField ? 'keeps what a replaced record is given, and clears the rest' : 'clears what a replaced record is not given' %>', async () => {
+    const body = bodyOf({ <%- pk %>: id<%- keptField ? `, ${keptField[0]}: ${JSON.stringify(keptField[1])}` : '' %> });
+    service.findById.mockResolvedValueOnce(body);
+    service.update.mockResolvedValueOnce(body);
+
+    expect(await controller.putId(id, body)).toBe(body);
+    expect(service.update).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        <%- pk %>: id,
+    <%_ for (const [property, cleared] of replacedProperties) { _%>
+        <%- property %>: <%- property === keptField?.[0] ? JSON.stringify(keptField[1]) : cleared %>,
+    <%_ } _%>
+      }),
+    );
+  });
+  <%_ } _%>
+<%_ } _%>
+});
