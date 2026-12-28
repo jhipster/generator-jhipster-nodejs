@@ -8,7 +8,7 @@ enum Level {
   LOW = 'LOW',
 }
 
-class SampleDTO {
+class Sample<%- dtoSuffix %> {
   @IsNotEmpty()
   @Length(2, 20)
   name?: unknown;
@@ -36,12 +36,12 @@ class SampleDTO {
 }
 
 @ObjectName('sampleManagement')
-class NamedDTO extends SampleDTO {}
+class NamedDTO extends Sample<%- dtoSuffix %> {}
 
 class ExtendedNamedDTO extends NamedDTO {}
 
-const exceptionOf = async (values: Partial<SampleDTO>): Promise<unknown> =>
-  validationException(await validate(Object.assign(new SampleDTO(), { name: 'Ana', ...values })));
+const exceptionOf = async (values: Partial<Sample<%- dtoSuffix %>>): Promise<unknown> =>
+  validationException(await validate(Object.assign(new Sample<%- dtoSuffix %>(), { name: 'Ana', ...values })));
 
 describe('validationException', () => {
   it('is the validation of the fields for a missing value, a rule or a pattern of the entity', async () => {
@@ -59,7 +59,7 @@ describe('validationException', () => {
   });
 
   it('gives each field error the code of its constraint, based on the JHipster reference application', async () => {
-    const codeOf = async (values: Partial<SampleDTO>): Promise<unknown> =>
+    const codeOf = async (values: Partial<Sample<%- dtoSuffix %>>): Promise<unknown> =>
       ((await exceptionOf(values)) as ValidationException).problem.fieldErrors?.map(({ field, code }) => `${field} ${code}`);
     expect(await codeOf({ name: undefined })).toEqual(['name NotNull']);
     expect(await codeOf({ name: 'A' })).toEqual(['name Size']);
@@ -87,7 +87,7 @@ describe('validationException', () => {
     const exception = new ValidationException([
       {
         property: 'address',
-        children: [{ target: new SampleDTO(), property: 'street', value: 'A', constraints: { isStreet: 'street must be a street' } }],
+        children: [{ target: new Sample<%- dtoSuffix %>(), property: 'street', value: 'A', constraints: { isStreet: 'street must be a street' } }],
       },
     ]);
     expect(exception.problem.fieldErrors).toEqual([

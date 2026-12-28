@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { instanceToPlain } from 'class-transformer';
 
 import { Authority } from './authority.entity.ts';
-import { ManagedUserDTO, <%- user.dtoClass %> } from './dto/user.dto.ts';
+import { Managed<%- userLoginVmClass %>, <%- user.dtoClass %> } from './dto/user.dto.ts';
 import { <%- user.persistClass %> } from './user.entity.ts';
 import { UserMapper } from './user.mapper.ts';
 
@@ -23,7 +23,7 @@ describe('UserMapper', () => {
   });
 
   it('never gives the password of a user registering in a response', () => {
-    const user = Object.assign(new ManagedUserDTO(), { login: 'user', password: 'its password' });
+    const user = Object.assign(new Managed<%- userLoginVmClass %>(), { login: 'user', password: 'its password' });
     expect(instanceToPlain(user)).toMatchObject({ login: 'user' });
     expect(instanceToPlain(user)).not.toHaveProperty('password');
   });

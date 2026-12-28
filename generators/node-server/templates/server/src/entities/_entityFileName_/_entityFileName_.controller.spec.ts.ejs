@@ -6,9 +6,12 @@
       ...fields.filter(field => !field.id && !field.transient && !field.restAccessReadOnly).map(field => [field.fieldName, 'null']),
       ...persistableRelationships.map(relationship => [relationship.propertyName, relationship.collection ? '[]' : 'null']),
     ];
-    // A value of another type than the first one, which no field nor relationship takes.
-    const [invalidProperty] = replacedProperties[0] ?? [];
-    const invalidValue = fields.find(field => field.fieldName === invalidProperty)?.nodejsInvalidTypeValue ?? 5;
+    // A property with a value its validators refuse, a number for a text: none for a text without a limit, like a TextBlob.
+    const refusesNumber = field => field.fieldIsEnum || ['minlength', 'maxlength', 'pattern', 'minbytes', 'maxbytes'].some(rule => field.fieldValidateRules?.includes(rule));
+    const [invalidProperty, invalidValue] = replacedProperties
+      .map(([property]) => [property, fields.find(field => field.fieldName === property)])
+      .map(([property, field]) => [property, field?.nodejsInvalidTypeValue ?? (!field || refusesNumber(field) ? 5 : undefined)])
+      .find(([, value]) => value !== undefined) ?? [];
     // A field the replaced record is given.
     const keptField = fakeFields.find(([name]) => replacedProperties.some(([property]) => property === name));
     const derivedIdRelationship = primaryKey.derived ? relationships.find(relationship => relationship.id) : undefined;
@@ -67,7 +70,7 @@ describe('<%- entityClass %>Controller', () => {
     }
     expect(service.update).not.toHaveBeenCalled();
   });
-  <%_ if (replacedProperties.length > 0) { _%>
+  <%_ if (invalidProperty) { _%>
 
   it('refuses a value of another type in a partial update', async () => {
     const body = bodyOf({ <%- pk %>: id });
@@ -77,6 +80,8 @@ describe('<%- entityClass %>Controller', () => {
     await expect(controller.patchId(id, changed)).rejects.toMatchObject({ status: 400 });
     expect(service.update).not.toHaveBeenCalled();
   });
+  <%_ } _%>
+  <%_ if (replacedProperties.length > 0) { _%>
 
   it('<%- keptField ? 'keeps what a replaced record is given, and clears the rest' : 'clears what a replaced record is not given' %>', async () => {
     const body = bodyOf({ <%- pk %>: id<%- keptField ? `, ${keptField[0]}: ${JSON.stringify(keptField[1])}` : '' %> });
