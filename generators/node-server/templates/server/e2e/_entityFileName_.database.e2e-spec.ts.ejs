@@ -19,11 +19,18 @@
         .filter(target => target.readOnly)
         .map(target => [target.persistClass, target.nodejsEntityPath]),
     )];
+    // The audit fields a response never gives, but the ones that are names of the entity or of its related records too.
+    const givenNames = [
+      ...relationships.map(relationship => relationship.propertyName),
+      ...[locals, ...storedRelationships.map(relationship => relationship.otherEntity).filter(otherEntity => !otherEntity.builtInUser)]
+        .flatMap(({ fields }) => fields.map(field => field.fieldName)),
+    ];
+    const auditNames = ['createdBy', 'createdDate', 'lastModifiedBy', 'lastModifiedDate'].filter(name => !givenNames.includes(name));
     // The fields read only in the REST API with a value, which the service of the entity sets.
     const readOnlyFields = readOnly ? [] : fields.filter(field => field.fieldName in created.readOnlyValues);
 _%>
 <%_ const { pathId } = nodejsTestRecord; _%>
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from '<%- authenticationTypeSession ? './csrf-request.ts' : 'supertest' %>';
@@ -119,10 +126,16 @@ _%>
   it('<%- readOnly ? 'should read every field of a stored record' : `should store every field and read it back, then ${nodejsUpdatable ? 'update and ' : ''}delete it` %>', async () => {
     const server = app.getHttpServer();
     const { body: stored } = await <%- nodejsTestRecord.store(newValues) %>;
+    // Not left to the next tests, which store the same values.
+    onTestFailed(async () => {
+      await <%- nodejsTestRecord.remove(`stored.${primaryKey.name}`) %>;
+    });
     const { body: read } = await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(200);
     expect(read).toMatchObject(expected(createdValues));
+<%_ if (auditNames.length > 0) { _%>
     // Based on the JHipster reference application, the entity is not audited: no audit field, of a related record neither.
-    expect(JSON.stringify(read)).not.toMatch(/"(createdBy|createdDate|lastModifiedBy|lastModifiedDate)"/);
+    expect(JSON.stringify(read)).not.toMatch(/"(<%- auditNames.join('|') %>)":/);
+<%_ } _%>
 <%_ if (nodejsUpdatable) { _%>
 
     await request(server)
