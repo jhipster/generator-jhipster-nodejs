@@ -6,6 +6,7 @@ import { HeaderUtil } from '../header-util.ts';
 
 import { UNEXPECTED_DETAIL } from './error-constants.ts';
 import { ProblemDetailsFilter } from './problem-details.filter.ts';
+import { BadRequestAlertException, NotFoundAlertException } from './problem.exception.ts';
 
 describe('ProblemDetailsFilter', () => {
   const addFailureAlertHeaders = vi.fn();
@@ -55,6 +56,18 @@ describe('ProblemDetailsFilter', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('answers an alert of an entity by its key, without its default message, and tells it in the headers', () => {
+    answer(new BadRequestAlertException('Not issued', 'thing', 'notissued'));
+    expect(status).toBe(HttpStatus.BAD_REQUEST);
+    expect(body).toMatchObject({ message: 'error.notissued', params: 'thing' });
+    expect(JSON.stringify(body)).not.toContain('Not issued');
+    expect(addFailureAlertHeaders).toHaveBeenLastCalledWith(expect.anything(), 'thing', 'notissued');
+
+    answer(new NotFoundAlertException('Entity not found', 'thing', 'idnotfound'));
+    expect(status).toBe(HttpStatus.NOT_FOUND);
+    expect(addFailureAlertHeaders).toHaveBeenLastCalledWith(expect.anything(), 'thing', 'idnotfound');
   });
 
   it('logs an unexpected error at the error level with its stack, and answers 500 without its message', () => {

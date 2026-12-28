@@ -1,5 +1,7 @@
 <%_ const UserEntity = user.persistClass;
     const anyProfile = initialUsers.some(({ profiles }) => profiles);
+    // Whether an initial user has no password, the one of nobody.
+    const anyWithoutPassword = initialUsers.some(({ password, passwordHash }) => !password && !passwordHash);
     // The access of an initial user, the hash of a password only when it is not known: a known one is encoded with the rounds
     // of the configuration. A $2y$ hash, the same as a $2b$ one, has the prefix the bcrypt of Node.js reads.
     const access = ({ activated, password, passwordHash }) => ({
@@ -8,8 +10,10 @@
       passwordHash: password ? undefined : passwordHash?.replace(/^\$2y\$/, () => '$2b$'),
     });
 _%>
+<%_ if (anyWithoutPassword) { _%>
 import { randomBytes } from 'crypto';
 
+<%_ } _%>
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { <%- UserEntity %> } from '../users/user.entity.ts';
 import { config<%- anyProfile ? ', isProfileActive' : '' %> } from '../config.ts';
@@ -80,8 +84,10 @@ export class SeedUsersRoles1570200490072 implements MigrationInterface {
     const users = await Promise.all(
       initialUsers<%- anyProfile ? '.map(inActiveProfiles)' : '' %>.map(async ({ password, passwordHash, authorities: roles, ...user }): Promise<<%- UserEntity %>> => ({
         ...user,
+<%_ if (anyWithoutPassword) { _%>
         // Without a password, the one of nobody.
-        password: passwordHash ?? (await encodePassword(password ?? randomBytes(32).toString('hex'), rounds)),
+<%_ } _%>
+        password: passwordHash ?? (await encodePassword(<%- anyWithoutPassword ? "password ?? randomBytes(32).toString('hex')" : 'password!' %>, rounds)),
         authorities: roles.map(name => authorities.get(name)!),
         imageUrl: '',
         createdBy: 'system',

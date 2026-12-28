@@ -1,9 +1,12 @@
+<%_ const anyMethods = nodejsPathRules.some(rule => rule.methods); _%>
 /** The access of a path: public, of an authenticated user, or of an administrator. */
 export type PathAccess = 'permitAll' | 'authenticated' | 'admin';
 
 export interface PathRule {
+<%_ if (anyMethods) { _%>
   /** The methods of the rule, all of them when not given. */
   methods?: string[];
+<%_ } _%>
   /** The path pattern, based on the ones of the JHipster reference application. */
   pattern: string;
   access: PathAccess;
@@ -68,6 +71,6 @@ export function isFirewallRejected(method: string, url: string): boolean {
 }
 
 /** The access of a request, by the first rule matching it, undefined when none does. */
-export function pathAccess(method: string, path: string): PathAccess | undefined {
-  return PATH_MATCHERS.find(rule => (!rule.methods || rule.methods.includes(method)) && rule.path.test(path))?.access;
+export function pathAccess(<%- anyMethods ? 'method' : '_method' %>: string, path: string): PathAccess | undefined {
+  return PATH_MATCHERS.find(rule => <%- anyMethods ? '(!rule.methods || rule.methods.includes(method)) && ' : '' %>rule.path.test(path))?.access;
 }

@@ -1,0 +1,23 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { UserService } from '../users/user.service.ts';
+import { RegistrationService } from './registration.service.ts';
+
+describe('RegistrationService', () => {
+  const userService = { findByFields: vi.fn(), save: vi.fn((user: unknown) => Promise.resolve(user)) };
+  const registrationService = new RegistrationService(userService as unknown as UserService);
+
+  it('activates the user of an activation key, once', async () => {
+    userService.findByFields.mockResolvedValueOnce({ login: 'user', activated: false, activationKey: 'key' });
+
+    await expect(registrationService.activateRegistration('key')).resolves.toMatchObject({ activated: true, activationKey: null });
+    await expect(registrationService.activateRegistration('key')).resolves.toBeUndefined();
+  });
+
+  it('looks for no user without an activation key', async () => {
+    userService.findByFields.mockClear();
+
+    await expect(registrationService.activateRegistration('')).resolves.toBeUndefined();
+    expect(userService.findByFields).not.toHaveBeenCalled();
+  });
+});

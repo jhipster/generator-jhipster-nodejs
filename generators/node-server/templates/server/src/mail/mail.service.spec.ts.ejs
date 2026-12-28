@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { existsSync, readFileSync } from 'fs';
+import type * as fsModule from 'fs';
 
 import { MailerService } from '@nestjs-modules/mailer';
 import { Global, Module } from '@nestjs/common';
@@ -8,6 +10,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { MailError, type MailSettings, MailSettingsProvider } from './mail-settings.provider.ts';
 import { MailModule } from './mail.module.ts';
 import { MailService<%- generateUserManagement ? ', parseProperties' : '' %> } from './mail.service.ts';
+
+vi.mock('fs', async importOriginal => {
+  const fs = await importOriginal<typeof fsModule>();
+  return { ...fs, existsSync: vi.fn(fs.existsSync), readFileSync: vi.fn(fs.readFileSync) };
+});
 
 describe('MailService', () => {
   let moduleRef: TestingModule;
@@ -196,6 +203,16 @@ describe('MailService', () => {
     await mailService.sendPasswordResetMail({ ...user, langKey: 'unknown' });
 
     expect((await sentMail()).subject).toBe('<%- baseName %> password reset');
+  });
+
+  it('should use the messages file of the language of the user, read once', async () => {
+    vi.mocked(existsSync).mockReturnValueOnce(true).mockReturnValueOnce(true);
+    vi.mocked(readFileSync).mockClear().mockReturnValueOnce('email.reset.title=The title of the language');
+    for (const index of [0, 1]) {
+      await mailService.sendPasswordResetMail({ ...user, langKey: 'xx' });
+      expect((await sentMail(index)).subject).toBe('The title of the language');
+    }
+    expect(vi.mocked(readFileSync).mock.calls.filter(([file]) => String(file).endsWith('messages_xx.properties'))).toHaveLength(1);
   });
 
   it('should use the default messages for a langKey that is not a language tag', async () => {

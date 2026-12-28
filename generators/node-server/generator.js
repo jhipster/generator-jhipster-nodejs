@@ -606,6 +606,7 @@ export default class extends BaseApplicationGenerator {
             : `${npm} run start:server`,
           'start:server': `${npm} run start -w server`,
           'test:server': `${npm} test -w server`,
+          'test:server:coverage': `${npm} run test:cov -w server`,
           'test:server:e2e': `${npm} run test:e2e -w server`,
           test: `${npm} test --workspaces`,
           ...(clientFrameworkAny

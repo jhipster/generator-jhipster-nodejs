@@ -81,12 +81,19 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
 
     it('should test the server with Vitest', () => {
       result.assertJsonFileContent('server/package.json', {
-        scripts: { test: 'vitest run', 'test:e2e': 'vitest run --config ./vitest.config.e2e.ts --coverage --silent' },
+        scripts: {
+          test: 'vitest run',
+          'test:cov': 'vitest run --config ./vitest.config.coverage.ts --coverage --silent',
+          'test:e2e': 'vitest run --config ./vitest.config.e2e.ts --coverage --silent',
+        },
         devDependencies: { vitest: /./, vite: /./, '@vitest/coverage-v8': /./ },
       });
       const { dependencies, devDependencies } = result.fs.readJSON(join(result.cwd, 'server/package.json'));
       expect(Object.keys({ ...dependencies, ...devDependencies }).filter(name => name.includes('jest'))).toEqual([]);
       result.assertFile(['server/vitest.config.ts', 'server/vitest.config.e2e.ts']);
+      // The unit and the end-to-end tests together cover the whole server.
+      result.assertFileContent('server/vitest.config.coverage.ts', 'thresholds: { 100: true }');
+      result.assertJsonFileContent('package.json', { scripts: { 'test:server:coverage': 'npm run test:cov -w server' } });
       result.assertNoFile('server/e2e/jest.e2e.config.json');
     });
 

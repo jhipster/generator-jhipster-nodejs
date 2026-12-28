@@ -21,4 +21,11 @@ describe('BodyValidationPipe', () => {
     await expect(pipe.transform({ page: 'x' }, { type: 'query', metatype: PageParams })).rejects.toThrow();
     await expect(pipe.transform({ page: 'x' }, { type: 'param', metatype: PageParams })).rejects.toThrow();
   });
+
+  it('refuses a body that is no object with 400', async () => {
+    for (const body of [null, 'a text', [{ page: 1 }]]) {
+      await expect(pipe.transform(body, { type: 'body', metatype: PageParams })).rejects.toMatchObject({ status: 400 });
+    }
+    await expect(pipe.transform({ page: 1 }, { type: 'body', metatype: PageParams })).resolves.toEqual({ page: 1 });
+  });
 });

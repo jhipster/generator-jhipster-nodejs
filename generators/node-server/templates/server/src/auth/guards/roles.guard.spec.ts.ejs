@@ -1,0 +1,42 @@
+import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { describe, expect, it } from 'vitest';
+import { Roles } from '../decorators/roles.decorator.ts';
+import { RoleType } from '../role-type.ts';
+import { RolesGuard } from './roles.guard.ts';
+
+@Roles([RoleType.ADMIN])
+class AdminRoutes {
+  list(): void {}
+
+  @Roles([RoleType.USER])
+  read(): void {}
+}
+
+class Routes {
+  open(): void {}
+}
+
+/** The context of a route handler of a controller, for a request of a user or without one. */
+const contextOf = (controller: new () => object, handler: string, user?: object): ExecutionContext =>
+  ({
+    getClass: () => controller,
+    getHandler: () => (controller.prototype as Record<string, unknown>)[handler],
+    switchToHttp: () => ({ getRequest: () => ({ user }) }),
+  }) as unknown as ExecutionContext;
+
+describe('RolesGuard', () => {
+  const guard = new RolesGuard(new Reflector());
+
+  it('lets the users with a role of the route pass, the ones of its handler else of its controller', () => {
+    expect(guard.canActivate(contextOf(AdminRoutes, 'list', { authorities: [RoleType.USER, RoleType.ADMIN] }))).toBe(true);
+    expect(guard.canActivate(contextOf(AdminRoutes, 'read', { authorities: [RoleType.USER] }))).toBe(true);
+    expect(guard.canActivate(contextOf(Routes, 'open'))).toBe(true);
+  });
+
+  it('refuses the other ones with 403', () => {
+    for (const user of [undefined, {}, { authorities: [RoleType.USER] }]) {
+      expect(() => guard.canActivate(contextOf(AdminRoutes, 'list', user))).toThrow(ForbiddenException);
+    }
+  });
+});

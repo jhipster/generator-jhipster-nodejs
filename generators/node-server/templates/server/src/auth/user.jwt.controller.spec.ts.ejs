@@ -1,0 +1,20 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { Response } from 'express';
+
+import type { AuthService } from './auth.service.ts';
+import { UserJWTController } from './user.jwt.controller.ts';
+
+describe('UserJWTController', () => {
+  it('gives the token of a login in the body and in the Authorization header', async () => {
+    const authService = { login: vi.fn().mockResolvedValue({ id_token: 'the token' }) };
+    const setHeader = vi.fn();
+    const login = { username: 'user', password: 'right' };
+
+    const controller = new UserJWTController(authService as unknown as AuthService);
+    await expect(controller.authorize(login, { setHeader } as unknown as Response)).resolves.toEqual({ id_token: 'the token' });
+
+    expect(authService.login).toHaveBeenCalledExactlyOnceWith(login);
+    expect(setHeader).toHaveBeenCalledExactlyOnceWith('Authorization', 'Bearer the token');
+  });
+});

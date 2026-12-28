@@ -141,6 +141,19 @@ describe('main', () => {
       const { config } = await import('./config.ts');
       expect(config.get('sample.loaded')).toBe('from the cloud');
     });
+
+    it('loads it from the registry of this machine without its URI', async () => {
+      const { default: cloudConfigClient } = await import('cloud-config-client');
+      vi.mocked(cloudConfigClient.load).mockResolvedValue({ properties: {} } as never);
+      const { config } = await import('./config.ts');
+      config['cloud.config.uri'] = '';
+
+      await start('Application listening');
+
+      expect(cloudConfigClient.load).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ endpoint: expect.stringMatching(/@localhost:8761\/config$/) }),
+      );
+    });
   });
 <%_ } _%>
 });

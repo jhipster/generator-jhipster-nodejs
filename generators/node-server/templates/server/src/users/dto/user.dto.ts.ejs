@@ -111,6 +111,7 @@ export class <%- userLoginVmClass %> {
   @Exclude()
   resetDate?: Date;
 }
+<%_ if (generateUserRegistration) { _%>
 
 /** A user registering, with a password, based on the JHipster reference application. */
 export class Managed<%- userLoginVmClass %> extends <%- userLoginVmClass %> {
@@ -124,6 +125,7 @@ export class Managed<%- userLoginVmClass %> extends <%- userLoginVmClass %> {
   // Initialized like the redeclaration of a property must be (useDefineForClassFields), the body sets it.
   override password: string = undefined!;
 }
+<%_ } _%>
 <%_ if (user) { _%>
 
 /** A user of the public user list, based on the JHipster reference application: its id and login only. */

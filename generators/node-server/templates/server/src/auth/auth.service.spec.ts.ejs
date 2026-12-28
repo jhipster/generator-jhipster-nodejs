@@ -12,7 +12,7 @@ describe('AuthService', () => {
     encode: (password: string) => Promise.resolve(`hash of ${password}`),
     matches: (password: string, hash: string) => Promise.resolve(hash === `hash of ${password}`),
   };
-  let userService: { findByFields: ReturnType<typeof vi.fn>; findById: ReturnType<typeof vi.fn> };
+  let userService: Record<'findByFields' | 'findById' | 'saveWithPassword', ReturnType<typeof vi.fn>>;
   let authService: AuthService;
 
   const failureOf = (promise: Promise<unknown>): Promise<HttpException> =>
@@ -22,7 +22,7 @@ describe('AuthService', () => {
     );
 
   beforeEach(() => {
-    userService = { findByFields: vi.fn(), findById: vi.fn() };
+    userService = { findByFields: vi.fn(), findById: vi.fn(), saveWithPassword: vi.fn() };
     // The services the login does not use stay empty.
     const dependencies: unknown[] = [
 <%_ if (authenticationTypeJwt) { _%>
@@ -80,6 +80,12 @@ describe('AuthService', () => {
     userService.findById.mockResolvedValue(user);
 
     await expect(authService.authenticate('USER', 'right')).resolves.toBe(user);
+    expect(userService.findByFields).toHaveBeenNthCalledWith(1, { where: { login: 'user' } });
+
+    // By its mail too.
+    userService.findByFields.mockClear();
+    await expect(authService.authenticate('User@localhost', 'right')).resolves.toBe(user);
+    expect(userService.findByFields).toHaveBeenNthCalledWith(1, { where: { email: 'user@localhost' } });
   });
 
   it('answers 401 when the user is removed during its login', async () => {
@@ -103,12 +109,27 @@ describe('AuthService', () => {
     }
   });
 
+  it('changes the password of a user giving the current one', async () => {
+    userService.findByFields.mockResolvedValue(user);
+
+    await authService.changePassword('user', 'right', 'a new password');
+
+    expect(userService.saveWithPassword.mock.calls[0].slice(0, 3)).toEqual([user, 'a new password', 'user']);
+  });
+
   it('refuses to change the password without the current one', async () => {
     userService.findByFields.mockResolvedValue(user);
 
     expect((await failureOf(authService.changePassword('user', undefined, 'a new password'))).getStatus()).toBe(HttpStatus.BAD_REQUEST);
   });
 <%_ if (authenticationTypeJwt) { _%>
+
+  it('gives the user of the subject of a token', async () => {
+    userService.findByFields.mockResolvedValue(user);
+
+    await expect(authService.validateUser({ sub: 'user', auth: '' })).resolves.toBe(user);
+    expect(userService.findByFields).toHaveBeenCalledExactlyOnceWith({ where: { login: 'user' } });
+  });
 
   it('refuses a login without its name or its password', async () => {
     for (const login of [
@@ -118,6 +139,19 @@ describe('AuthService', () => {
       expect((await failureOf(authService.login(login))).getStatus()).toBe(HttpStatus.BAD_REQUEST);
     }
     expect(userService.findByFields).not.toHaveBeenCalled();
+  });
+
+  it('gives a token of the longer validity to remember the user', async () => {
+    userService.findByFields.mockResolvedValue(user);
+    userService.findById.mockResolvedValue(user);
+    const sign = vi.fn(() => 'the token');
+    const get = (key: string): string => (key.endsWith('-for-remember-me') ? '600' : '60');
+    const dependencies: unknown[] = [{ sign }, { get }, passwordService, {}, userService];
+    const service = new AuthService(...(dependencies as ConstructorParameters<typeof AuthService>));
+
+    await service.login({ username: 'user', password: 'right', rememberMe: true });
+
+    expect(sign).toHaveBeenCalledExactlyOnceWith(expect.anything(), { expiresIn: 600 });
   });
 
   it('gives a token without authority to a user without them', async () => {

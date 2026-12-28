@@ -1,13 +1,67 @@
 import { describe, expect, it } from 'vitest';
 
-import type { EntityMetadata } from 'typeorm';
+import { createRequire } from 'node:module';
 
-import { criteriaOf } from './criteria.ts';
+import { DataSource, type EntityMetadata, EntitySchema } from 'typeorm';
+
+import { type CriteriaProperty, Filterable, criteriaOf, criteriaWhere } from './criteria.ts';
+
+const require = createRequire(import.meta.url);
 
 describe('the criteria of an entity', () => {
   it('are none without a property to filter, read once', () => {
     const metadata = { target: class {}, name: 'Sample', relations: [], columns: [] } as unknown as EntityMetadata;
     expect(criteriaOf(metadata)).toEqual({});
     expect(criteriaOf(metadata)).toBe(criteriaOf(metadata));
+  });
+
+  it('fail with an error that is not the type of a value', () => {
+    const failure = new Error('Connection terminated');
+    const related = (): never => {
+      throw failure;
+    };
+    const criteria: Record<string, CriteriaProperty> = { tagId: { property: 'id', kind: 'range', type: 'number', related } };
+    expect(() => criteriaWhere({ 'tagId.equals': '1' }, criteria)).toThrow(failure);
+  });
+
+  it('find the records with one of their many related records, each once', async () => {
+    class Tag {
+      id!: number;
+    }
+    class Book {
+      id!: number;
+      tags!: Tag[];
+    }
+    Filterable({ kind: 'range', type: 'number', name: 'tagId' })(Book.prototype, 'tags');
+    const id = { type: Number, primary: true } as const;
+    const dataSource = new DataSource({
+      type: 'better-sqlite3',
+      database: ':memory:',
+      driver: require('better-sqlite3'),
+      synchronize: true,
+      entities: [
+        new EntitySchema({ name: 'Tag', target: Tag, columns: { id } }),
+        new EntitySchema<Book>({
+          name: 'Book',
+          target: Book,
+          columns: { id },
+          relations: { tags: { type: 'many-to-many', target: 'Tag', joinTable: true } },
+        }),
+      ],
+    });
+    await dataSource.initialize();
+    try {
+      const tags = await dataSource.getRepository(Tag).save([{ id: 1 }, { id: 2 }]);
+      const books = dataSource.getRepository(Book);
+      await books.save([{ id: 10, tags }, { id: 20, tags: [tags[1]] }, { id: 30 }]);
+      const idsOf = async (query: Record<string, string>): Promise<number[]> =>
+        (await books.find({ where: criteriaWhere(query, criteriaOf(books.metadata)), order: { id: 'ASC' } })).map(book => book.id);
+
+      expect(await idsOf({ 'tagId.in': '1,2' })).toEqual([10, 20]);
+      expect(await idsOf({ 'tagId.equals': '1' })).toEqual([10]);
+      expect(await idsOf({ 'tagId.specified': 'false' })).toEqual([30]);
+    } finally {
+      await dataSource.destroy();
+    }
   });
 });

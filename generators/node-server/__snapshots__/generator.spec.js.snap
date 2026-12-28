@@ -498,6 +498,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/src/auth/guards/auth.guard.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/guards/roles.guard.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/guards/roles.guard.ts": {
     "stateCleared": "modified",
   },
@@ -508,6 +511,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/auth/jwt.config.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/passport.jwt.strategy.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/passport.jwt.strategy.ts": {
@@ -538,9 +544,6 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/common/common.module.ts": {
-    "stateCleared": "modified",
-  },
-  "server/src/common/database/abstract-auditing.entity.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/database/column-transformers.spec.ts": {
@@ -574,6 +577,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-validators.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/acceptable-response.interceptor.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/acceptable-response.interceptor.ts": {
@@ -810,6 +816,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
   "server/typeorm-migration.ts": {
     "stateCleared": "modified",
   },
+  "server/vitest.config.coverage.ts": {
+    "stateCleared": "modified",
+  },
   "server/vitest.config.e2e.ts": {
     "stateCleared": "modified",
   },
@@ -983,6 +992,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/auth/guards/auth.guard.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/guards/roles.guard.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/guards/roles.guard.ts": {
     "stateCleared": "modified",
   },
@@ -993,6 +1005,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/auth/jwt.config.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/passport.jwt.strategy.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/passport.jwt.strategy.ts": {
@@ -1025,6 +1040,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/auth/registration.controller.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/registration.service.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/registration.service.ts": {
     "stateCleared": "modified",
   },
@@ -1035,6 +1053,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/auth/role-type.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/user.jwt.controller.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/user.jwt.controller.ts": {
@@ -1077,6 +1098,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-validators.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/acceptable-response.interceptor.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/acceptable-response.interceptor.ts": {
@@ -1379,6 +1403,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/typeorm-migration.ts": {
     "stateCleared": "modified",
   },
+  "server/vitest.config.coverage.ts": {
+    "stateCleared": "modified",
+  },
   "server/vitest.config.e2e.ts": {
     "stateCleared": "modified",
   },
@@ -1549,6 +1576,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/auth/guards/oauth2-login.guard.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/guards/roles.guard.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/guards/roles.guard.ts": {
     "stateCleared": "modified",
   },
@@ -1618,9 +1648,6 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
   "server/src/common/common.module.ts": {
     "stateCleared": "modified",
   },
-  "server/src/common/database/abstract-auditing.entity.ts": {
-    "stateCleared": "modified",
-  },
   "server/src/common/database/column-transformers.spec.ts": {
     "stateCleared": "modified",
   },
@@ -1652,6 +1679,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-validators.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/acceptable-response.interceptor.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/acceptable-response.interceptor.ts": {
@@ -1880,6 +1910,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/typeorm-migration.ts": {
+    "stateCleared": "modified",
+  },
+  "server/vitest.config.coverage.ts": {
     "stateCleared": "modified",
   },
   "server/vitest.config.e2e.ts": {
@@ -2325,11 +2358,11 @@ $ npm run lint
 # fix lint issues
 $ npm run lint:fix
 
-# test coverage of unit tests
-$ npm run test:cov
-
-# e2e tests with full app coverage report
+# e2e tests with their coverage report
 $ npm run test:e2e
+
+# unit and e2e tests with their coverage together, which fails under 100%
+$ npm run test:cov
 
 \`\`\`
 
@@ -2517,6 +2550,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/auth/guards/auth.guard.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/guards/roles.guard.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/guards/roles.guard.ts": {
     "stateCleared": "modified",
   },
@@ -2527,6 +2563,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/auth/jwt.config.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/passport.jwt.strategy.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/passport.jwt.strategy.ts": {
@@ -2559,6 +2598,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/auth/registration.controller.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/registration.service.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/registration.service.ts": {
     "stateCleared": "modified",
   },
@@ -2569,6 +2611,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/auth/role-type.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/user.jwt.controller.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/user.jwt.controller.ts": {
@@ -2611,6 +2656,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-validators.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/acceptable-response.interceptor.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/acceptable-response.interceptor.ts": {
@@ -2911,6 +2959,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/typeorm-migration.ts": {
+    "stateCleared": "modified",
+  },
+  "server/vitest.config.coverage.ts": {
     "stateCleared": "modified",
   },
   "server/vitest.config.e2e.ts": {

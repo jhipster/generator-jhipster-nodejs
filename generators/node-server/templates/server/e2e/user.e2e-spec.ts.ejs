@@ -354,6 +354,12 @@ describe('User', () => {
         }
     });
 
+    it('/PUT update a user without its id is not found', () =>
+        request(app.getHttpServer())
+            .put('/api/admin/users/unknownuser')
+            .send({ ...testUserRequestObject, login: 'unknownuser', email: 'unknownuser@localhost.it' })
+            .expect(404));
+
     it('/PUT update an unknown user is not found, based on the JHipster reference application', () =>
         request(app.getHttpServer())
             .put('/api/admin/users/unknownuser')
