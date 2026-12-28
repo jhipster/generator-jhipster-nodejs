@@ -149,6 +149,16 @@ _%>
     await <%- nodejsTestRecord.remove(`stored.${primaryKey.name}`) %>;
     await request(server).get(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(404);
   });
+<%_ if (primaryKey.autoGenerate && !readOnly) { _%>
+
+  it('should create a record with a null <%- primaryKey.name %>, the one the clients send', async () => {
+    const server = app.getHttpServer();
+    const { body: stored } = await request(server).post('/api/<%- entityApiUrl %>').send({ ...createdValues<%- spreads[entityInstance] ?? '' %>, <%- primaryKey.name %>: null }).expect(201);
+    expect(stored.<%- primaryKey.name %>).toBeTruthy();
+
+    await request(server).delete(`/api/<%- entityApiUrl %>/${<%- pathId(`stored.${primaryKey.name}`) %>}`).expect(204);
+  });
+<%_ } _%>
 <%_ if (readOnlyFields.length > 0) { _%>
 
   // The values of the fields read only in the REST API (@readonly of the JDL), which a request gives in vain.

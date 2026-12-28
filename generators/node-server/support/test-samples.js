@@ -5,9 +5,9 @@ import { apiFakeEntity, apiFakeValue, apiValue } from './api-fake-data.js';
 
 /**
  * The samples of an entity with values no two records share: a spec stores one for each of its tests through a required
- * one-to-one relationship, about seven of them.
+ * one-to-one relationship, at most sixteen of them, and one more for each other required relationship to the same entity.
  */
-const UNIQUE_SAMPLES = 30;
+const UNIQUE_SAMPLES = 60;
 
 /**
  * The test samples of the entities (e2e/samples), like the test samples of the Angular client of JHipster: a sample of a
