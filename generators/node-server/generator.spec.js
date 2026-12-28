@@ -699,6 +699,13 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         .withBlueprintConfig({});
     });
 
+    it('should listen on this machine only in development', () => {
+      result.assertFileContent('server/src/config/application-dev.yml', '\n  address: 127.0.0.1\n');
+      for (const profile of ['prod', 'test']) {
+        result.assertNoFileContent(`server/src/config/application-${profile}.yml`, '\n  address:');
+      }
+    });
+
     it('should limit the routes that log in or take a password or a key', () => {
       result.assertFile(['server/src/auth/rate-limit.ts', 'server/e2e/rate-limit.e2e-spec.ts']);
       result.assertFileContent('server/src/auth/auth.module.ts', 'RateLimitModule,');
@@ -849,6 +856,10 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         .withJHipsterGenerators()
         .withConfiguredBlueprint()
         .withBlueprintConfig({});
+    });
+
+    it('should listen on every address in development, the registry and the other applications reaching it', () => {
+      result.assertNoFileContent('server/src/config/application-dev.yml', '\n  address:');
     });
 
     it('should register in Consul with the health check of the application once it listens', () => {

@@ -29,6 +29,11 @@ logging:
 
 server:
   port: <%- serverPort %>
+<%_ if (!serviceDiscoveryAny) { _%>
+  # This machine only, as the accounts and the secrets of development are samples: SERVER_ADDRESS=0.0.0.0 opens the server
+  # to the network.
+  address: <%- loopbackAddress %>
+<%_ } _%>
   # The URL the browser reaches through a proxy of the local networks, like the development server of the client: its
   # X-Forwarded-* headers read for the hosts of this machine.
   forward-headers-strategy: native

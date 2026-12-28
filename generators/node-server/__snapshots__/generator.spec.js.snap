@@ -2281,6 +2281,18 @@ runs, like \`prod\`.
 An optional \`.env\` file, ignored by git, holds local settings, like secrets: the application loads it with
 [dotenv](https://www.npmjs.com/package/dotenv) when it exists. A variable set in the environment wins over both files.
 
+### Development server on the network
+
+The development server listens on this machine only (\`server.address\` of
+[application-dev.yml](src/config/application-dev.yml)), as its accounts and its secrets are samples. On a trusted network, open
+it to the other devices with \`SERVER_ADDRESS\`, in the environment or in the \`.env\` file:
+
+\`\`\`bash
+$ SERVER_ADDRESS=0.0.0.0 npm start
+\`\`\`
+
+The other profiles, like \`prod\`, listen on every address unless \`SERVER_ADDRESS\` is set.
+
 ### Profiles
 
 Based on the profiles of the JHipster reference application, **BACKEND_ENV** is a comma separated list of profiles, for
