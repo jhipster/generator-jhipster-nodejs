@@ -1336,6 +1336,14 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
             changelogDate: '20240101000001',
             fields: [{ fieldName: 'code', fieldType: 'String', options: { id: true } }],
           },
+          {
+            name: 'Declared',
+            changelogDate: '20240101000002',
+            fields: ['createdBy', 'lastModifiedBy', 'lastModifiedDate', 'undeclared'].map(fieldName => ({
+              fieldName,
+              fieldType: 'String',
+            })),
+          },
         ])
         .withOptions({ ignoreNeedlesError: true })
         .withJHipsterGenerators()
@@ -1345,6 +1353,11 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     it('should test the audit fields that are no name of the entity', () => {
       result.assertFileContent('server/e2e/made.database.e2e-spec.ts', '/"(createdDate|lastModifiedBy|lastModifiedDate)":/');
       result.assertFileContent('server/e2e/given.database.e2e-spec.ts', '/"(createdBy|createdDate|lastModifiedBy|lastModifiedDate)":/');
+    });
+
+    it('should send a partial update a property the entity does not declare', () => {
+      result.assertFileContent('server/e2e/made.e2e-spec.ts', / lastModifiedBy: '/);
+      result.assertFileContent('server/e2e/declared.e2e-spec.ts', / undeclared2: '/);
     });
   });
 

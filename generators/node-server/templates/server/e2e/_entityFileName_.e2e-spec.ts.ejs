@@ -815,7 +815,9 @@ _%>
   <%_ const clearedField = writableFields.find(field => !field.transient && !field.fieldValidationRequired && field.fieldType !== 'byte[]' && fakeFields.some(([propertyName]) => propertyName === field.propertyName));
       // An audit field, unless a field or a relationship of the entity has its name.
       const declaredNames = [...fields.map(field => field.fieldName), ...relationships.map(relationship => relationship.propertyName)];
-      const undeclaredName = ['lastModifiedBy', 'createdBy', 'lastModifiedDate'].find(name => !declaredNames.includes(name)) ?? 'undeclared';
+      // One name more than the declared ones: at least one of them is not declared.
+      const undeclaredName = ['lastModifiedBy', 'createdBy', 'lastModifiedDate', 'undeclared', ...declaredNames.map((_, index) => `undeclared${index + 2}`)]
+        .find(name => !declaredNames.includes(name));
   _%>
     it('/PATCH partial update <%- entityApiUrl %> from id', async () => {
         const response = await request(app.getHttpServer())
