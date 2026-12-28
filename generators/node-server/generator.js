@@ -789,6 +789,12 @@ export default class extends BaseApplicationGenerator {
               // The setup of the tests, named like a test (setup.test.js) though it has none.
               'server/e2e/setup.test.js',
             ],
+            '5.0.0-beta.2': [
+              // The tests of the guards are together in guards.spec.ts.
+              'server/src/auth/guards/auth.guard.spec.ts',
+              // The audit fields are the ones of the built-in user only.
+              [!application.generateBuiltInUserEntity, 'server/src/common/database/abstract-auditing.entity.ts'],
+            ],
           });
         }
       },

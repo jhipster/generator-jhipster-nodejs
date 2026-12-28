@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+<%_ if (generateUserManagement) { _%>
 import { existsSync, readFileSync } from 'fs';
 import type * as fsModule from 'fs';
+<%_ } _%>
 
 import { MailerService } from '@nestjs-modules/mailer';
 import { Global, Module } from '@nestjs/common';
@@ -11,11 +13,13 @@ import { MailError, type MailSettings, MailSettingsProvider } from './mail-setti
 import { MailModule } from './mail.module.ts';
 import { MailService<%- generateUserManagement ? ', parseProperties' : '' %> } from './mail.service.ts';
 
+<%_ if (generateUserManagement) { _%>
 vi.mock('fs', async importOriginal => {
   const fs = await importOriginal<typeof fsModule>();
   return { ...fs, existsSync: vi.fn(fs.existsSync), readFileSync: vi.fn(fs.readFileSync) };
 });
 
+<%_ } _%>
 describe('MailService', () => {
   let moduleRef: TestingModule;
   let mailService: MailService;

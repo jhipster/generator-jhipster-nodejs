@@ -16,22 +16,23 @@ import { <%- dtoClass %> } from './dto/<%- entityFileName %>.dto.ts';
  * A <%- entityClass %> mapper object.
  */
 export class <%- entityClass %>Mapper {
-
+<%_ if (!readOnly) { _%>
   static fromDTOtoEntity(entityDTO: <%- dtoClass %>): <%- persistClass %>;
   static fromDTOtoEntity(entityDTO: <%- dtoClass %> | null | undefined): <%- persistClass %> | undefined;
   static fromDTOtoEntity(entityDTO: <%- dtoClass %> | null | undefined): <%- persistClass %> | undefined {
     if (!entityDTO) {
       return undefined;
     }
-<%_ if (inverseProperties.length > 0) { _%>
+  <%_ if (inverseProperties.length > 0) { _%>
     // The relationships the other entity owns are not stored from this one.
     const { <%- inverseProperties.map(property => `${property}: _${property}`).join(', ') %>, ...fields } = entityDTO;
     return Object.assign(new <%- persistClass %>(), fields);
-<%_ } else { _%>
+  <%_ } else { _%>
     return Object.assign(new <%- persistClass %>(), entityDTO);
-<%_ } _%>
+  <%_ } _%>
   }
 
+<%_ } _%>
   static fromEntityToDTO(entity: <%- persistClass %>): <%- dtoClass %>;
   static fromEntityToDTO(entity: <%- persistClass %> | null | undefined): <%- dtoClass %> | undefined;
   static fromEntityToDTO(entity: <%- persistClass %> | null | undefined): <%- dtoClass %> | undefined {

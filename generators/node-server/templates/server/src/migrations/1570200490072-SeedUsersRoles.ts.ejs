@@ -16,10 +16,14 @@ import { randomBytes } from 'crypto';
 <%_ } _%>
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { <%- UserEntity %> } from '../users/user.entity.ts';
-import { config<%- anyProfile ? ', isProfileActive' : '' %> } from '../config.ts';
+import { config } from '../config.ts';
 import { encodePassword } from '../auth/password-util.ts';
 import { Authority } from '../users/authority.entity.ts';
+<%_ if (anyProfile) { _%>
+import { inActiveProfiles, type InitialUserAccess } from './support/initial-users.ts';
+<%_ } _%>
 
+<%_ if (!anyProfile) { _%>
 /** The access of an initial user: its password as a text, encoded once stored, or its BCrypt hash. A user without one cannot log in. */
 interface InitialUserAccess {
   activated: boolean;
@@ -27,6 +31,7 @@ interface InitialUserAccess {
   passwordHash?: string;
 }
 
+<%_ } _%>
 /** A user the application is created with. */
 type InitialUser = Pick<<%- UserEntity %>, 'login' | 'firstName' | 'lastName' | 'email' | 'langKey'> &
   InitialUserAccess & {
@@ -53,21 +58,6 @@ const initialUsers: InitialUser[] = [
   },
 <%_ } _%>
 ];
-<%_ if (anyProfile) { _%>
-
-/** An initial user with its access in the active profiles: a profile giving a password replaces the one of the user. */
-const inActiveProfiles = ({ profiles = {}, ...user }: InitialUser): InitialUser =>
-  Object.entries(profiles)
-    .filter(([profile]) => isProfileActive(profile))
-    .reduce<InitialUser>(
-      (values, [, access]) => ({
-        ...values,
-        ...(access.password || access.passwordHash ? { password: undefined, passwordHash: undefined } : {}),
-        ...access,
-      }),
-      user,
-    );
-<%_ } _%>
 
 /** The authorities and the users the application is created with, based on the ones of the JHipster reference application. */
 export class SeedUsersRoles1570200490072 implements MigrationInterface {

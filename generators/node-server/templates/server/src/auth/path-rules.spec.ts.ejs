@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFirewallRejected, isRejectedUrl, pathAccess, pathPatternRegExp, requestPath } from './path-rules.ts';
+import { isFirewallRejected, isRejectedUrl, isRuleOf, pathAccess, pathPatternRegExp, requestPath } from './path-rules.ts';
 
 describe('path rules', () => {
   it('matches the paths under a ** pattern, its own path included, whatever their case', () => {
@@ -59,6 +59,13 @@ describe('path rules', () => {
       true,
       false,
     ]);
+  });
+
+  it('matches a rule by its methods, every one without them, and its path', () => {
+    const path = pathPatternRegExp('/api/things');
+    expect(['GET', 'POST'].map(method => isRuleOf({ path }, method, '/api/things'))).toEqual([true, true]);
+    expect(['GET', 'POST'].map(method => isRuleOf({ methods: ['POST'], path }, method, '/api/things'))).toEqual([false, true]);
+    expect(isRuleOf({ methods: ['POST'], path }, 'POST', '/api/others')).toBe(false);
   });
 
   it('gives the access of the first rule matching a request', () => {

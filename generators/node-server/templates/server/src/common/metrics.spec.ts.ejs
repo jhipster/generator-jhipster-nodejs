@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
-import { cpus } from 'os';
+import { availableParallelism, cpus } from 'os';
 import type * as osModule from 'os';
 import { of } from 'rxjs';
 import { MetricsInterceptor, MetricsService } from './metrics.ts';
@@ -46,17 +46,21 @@ describe('MetricsService', () => {
   it('should give the processor use since the previous call, none without time between them', () => {
     const times = { user: 10, nice: 0, sys: 0, idle: 30, irq: 0 };
     const cpu = { model: '', speed: 0 };
-    vi.mocked(cpus).mockReturnValue([{ ...cpu, times }]);
-    const time = vi.spyOn(process.hrtime, 'bigint').mockReturnValue(1000n);
+    // One reading of the clock and of the processors when it is created, then one for each call.
+    const later = { ...cpu, times: { ...times, user: 20, idle: 60 } };
+    vi.mocked(cpus)
+      .mockReturnValueOnce([{ ...cpu, times }])
+      .mockReturnValueOnce([{ ...cpu, times }])
+      .mockReturnValueOnce([later]);
+    const time = vi.spyOn(process.hrtime, 'bigint').mockReturnValue(0n);
+    const usage = vi.spyOn(process, 'cpuUsage').mockReturnValue({ user: 0, system: 0 });
     const metricsService = new MetricsService();
     expect(metricsService.nodeMetrics().process).toMatchObject({ cpuUsage: 0, systemCpuUsage: 0 });
 
-    // A quarter of the time of the processor.
-    vi.mocked(cpus).mockReturnValue([{ ...cpu, times: { ...times, user: 20, idle: 60 } }]);
-    time.mockReturnValue(1_000_001_000n);
-    const { cpuUsage, systemCpuUsage } = metricsService.nodeMetrics().process;
-    expect(systemCpuUsage).toBe(0.25);
-    expect(cpuUsage).toBeGreaterThan(0);
+    // A second later: half of it used by the process, a quarter of the time of the processor by the system.
+    time.mockReturnValue(1_000_000_000n);
+    usage.mockReturnValue({ user: 400_000, system: 100_000 });
+    expect(metricsService.nodeMetrics().process).toMatchObject({ cpuUsage: 0.5 / availableParallelism(), systemCpuUsage: 0.25 });
   });
 
   it('should give the requests in the format of Prometheus, like the timer of Micrometer', async () => {

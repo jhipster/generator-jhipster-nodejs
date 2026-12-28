@@ -1,11 +1,16 @@
 <%_ const pk = primaryKey.name;
     const stores = databaseTypeMongodb ? 'update' : 'save';
+    // The ids MongoDB generates, objects the responses give as a text.
+    const objectId = databaseTypeMongodb && primaryKey.autoGenerate;
 _%>
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+<%_ if (objectId) { _%>
+import { instanceToPlain } from 'class-transformer';
+<%_ } _%>
 import type { Repository } from 'typeorm';
 
-<%_ if (!readOnly) { _%>
+<%_ if (!readOnly || objectId) { _%>
 import { <%- dtoClass %> } from './dto/<%- entityFileName %>.dto.ts';
 <%_ } _%>
 import { <%- entityClass %> } from './<%- entityFileName %>.entity.ts';
@@ -31,9 +36,20 @@ describe('<%- entityClass %>Service', () => {
   });
 
   it('maps no record to none', () => {
+<%_ if (!readOnly) { _%>
     expect(<%- entityClass %>Mapper.fromDTOtoEntity(undefined)).toBeUndefined();
+<%_ } _%>
     expect(<%- entityClass %>Mapper.fromEntityToDTO(null)).toBeUndefined();
   });
+<%_ if (objectId) { _%>
+
+  it('gives the id of a document as a text in a response', () => {
+    for (const stored of [id, { toHexString: () => id }]) {
+      const dto = Object.assign(new <%- dtoClass %>(), { <%- pk %>: stored });
+      expect(instanceToPlain(dto)).toMatchObject({ <%- pk %>: id });
+    }
+  });
+<%_ } _%>
 <%_ if (databaseTypeMongodb) { _%>
 
   it('finds no document by an id that is not an ObjectId<%- readOnly ? '' : ', and deletes none' %>', async () => {

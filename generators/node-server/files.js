@@ -94,6 +94,11 @@ export const serverFiles = {
     },
     {
       path: SERVER_NODEJS_DIR,
+      condition: ctx => ctx.generateBuiltInAuthorityEntity && ctx.initialUsers.some(({ profiles }) => profiles),
+      templates: ['src/migrations/support/initial-users.ts', 'src/migrations/support/initial-users.spec.ts'],
+    },
+    {
+      path: SERVER_NODEJS_DIR,
       templates: [
         'src/users/dto/user.dto.ts',
         'src/management/management.controller.ts',
@@ -126,9 +131,8 @@ export const serverFiles = {
         'src/common/database/pageable.spec.ts',
         'src/common/database/pagination.entity.spec.ts',
         'src/auth/guards/roles.guard.ts',
-        'src/auth/guards/roles.guard.spec.ts',
         'src/auth/guards/auth.guard.ts',
-        'src/auth/guards/auth.guard.spec.ts',
+        'src/auth/guards/guards.spec.ts',
         'src/auth/path-rules.ts',
         'src/auth/path-rules.spec.ts',
         'src/auth/path-rules.middleware.ts',

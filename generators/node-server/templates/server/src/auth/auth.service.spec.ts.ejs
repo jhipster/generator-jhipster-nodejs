@@ -21,21 +21,16 @@ describe('AuthService', () => {
       (error: unknown) => error as HttpException,
     );
 
+  /** The service of the tests<%- authenticationTypeJwt ? ', with the signer of its tokens and its configuration' : '' %>. */
+  const serviceWith = (<%- authenticationTypeJwt ? 'sign: unknown = undefined, get: unknown = undefined' : '' %>): AuthService => {
+    // The services the login does not use stay empty.
+    const dependencies: unknown[] = [<%- authenticationTypeJwt ? '{ sign }, { get }, ' : '' %>passwordService, <%- generateBuiltInAuthorityEntity ? '{}, ' : '' %>userService];
+    return new AuthService(...(dependencies as ConstructorParameters<typeof AuthService>));
+  };
+
   beforeEach(() => {
     userService = { findByFields: vi.fn(), findById: vi.fn(), saveWithPassword: vi.fn() };
-    // The services the login does not use stay empty.
-    const dependencies: unknown[] = [
-<%_ if (authenticationTypeJwt) { _%>
-      {},
-      {},
-<%_ } _%>
-      passwordService,
-<%_ if (generateBuiltInAuthorityEntity) { _%>
-      {},
-<%_ } _%>
-      userService,
-    ];
-    authService = new AuthService(...(dependencies as ConstructorParameters<typeof AuthService>));
+    authService = serviceWith();
   });
 
   it('answers 500 when the user cannot be looked up, the database unavailable, without its cause in the message', async () => {
@@ -146,10 +141,8 @@ describe('AuthService', () => {
     userService.findById.mockResolvedValue(user);
     const sign = vi.fn(() => 'the token');
     const get = (key: string): string => (key.endsWith('-for-remember-me') ? '600' : '60');
-    const dependencies: unknown[] = [{ sign }, { get }, passwordService, {}, userService];
-    const service = new AuthService(...(dependencies as ConstructorParameters<typeof AuthService>));
 
-    await service.login({ username: 'user', password: 'right', rememberMe: true });
+    await serviceWith(sign, get).login({ username: 'user', password: 'right', rememberMe: true });
 
     expect(sign).toHaveBeenCalledExactlyOnceWith(expect.anything(), { expiresIn: 600 });
   });
@@ -158,10 +151,8 @@ describe('AuthService', () => {
     userService.findByFields.mockResolvedValue(user);
     userService.findById.mockResolvedValue(user);
     const sign = vi.fn((_payload: Payload, _options: unknown) => 'the token');
-    const dependencies: unknown[] = [{ sign }, { get: () => '60' }, passwordService, {}, userService];
-    const service = new AuthService(...(dependencies as ConstructorParameters<typeof AuthService>));
 
-    await expect(service.login({ username: 'user', password: 'right' })).resolves.toEqual({ id_token: 'the token' });
+    await expect(serviceWith(sign, () => '60').login({ username: 'user', password: 'right' })).resolves.toEqual({ id_token: 'the token' });
 
     expect(sign).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sub: 'user', auth: '' }), { expiresIn: 60 });
     expect(payloadAuthorities(sign.mock.calls[0][0])).toEqual([]);

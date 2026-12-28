@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-// The end-to-end tests of the REST API (supertest), on the test profile. The lcov report is read by SonarQube.
+// The end-to-end tests of the REST API (supertest), on the test profile.
 export default defineConfig({
   test: {
     name: 'e2e',
@@ -9,11 +9,5 @@ export default defineConfig({
     testTimeout: 10000,
     // Each file starts the application, slower with the coverage of every test.
     hookTimeout: 30000,
-    coverage: {
-      include: ['src/**/*.ts'],
-      // The specs next to the code are tests, not code to cover.
-      exclude: ['src/**/*.spec.ts'],
-      reporter: ['text', 'lcov'],
-    },
   },
 });
