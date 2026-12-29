@@ -82,9 +82,6 @@ const migrationTimestampOffsets = {
   RemovedEntity: MIGRATION_TIMESTAMP_OFFSET,
 };
 
-/** The kinds of the migrations of the entities, which start the names of their classes. */
-export const migrationKinds = Object.keys(migrationTimestampOffsets);
-
 /**
  * The class and the file of a migration of an entity, by its kind and the date of its changelog: its class ends with its
  * timestamp, the order TypeORM runs it in, and its file starts with the date of its changelog, so the files of the
@@ -740,7 +737,8 @@ export const removedEntityMigration = ({ entityName, changelogDate, previousEnti
  * `<timestamp>-<kind><Entity>`, which a changelog of an update recorded then keeps.
  */
 export const migrationOfFile = fileName => {
-  const [, changelogDate, kind, entityClass] = new RegExp(`^(\\d{14})-(${migrationKinds.join('|')})(\\w+)$`).exec(fileName) ?? [];
+  const [, changelogDate, kind, entityClass] =
+    new RegExp(`^(\\d{14})-(${Object.keys(migrationTimestampOffsets).join('|')})(\\w+)$`).exec(fileName) ?? [];
   if (changelogDate) {
     return { fileName, className: migrationName(kind, entityClass, changelogDate).className };
   }
