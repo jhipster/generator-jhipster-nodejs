@@ -893,6 +893,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/e2e/forwarded-headers.e2e-spec.ts": {
     "stateCleared": "modified",
   },
+  "server/e2e/jwt.e2e-spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/e2e/management.e2e-spec.ts": {
     "stateCleared": "modified",
   },
@@ -2425,6 +2428,9 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/e2e/forwarded-headers.e2e-spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/e2e/jwt.e2e-spec.ts": {
     "stateCleared": "modified",
   },
   "server/e2e/management.e2e-spec.ts": {

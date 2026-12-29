@@ -28,11 +28,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
 <%_ if (generateBuiltInUserEntity) { _%>
-  /** The user of the token, read from the database: 401 when it no longer exists. */
+  /** The user of the token, read from the database: 401 when the token is no longer valid for it. */
   async validate(payload: Payload): Promise<<%- user.dtoClass %>> {
     const user = await this.authService.validateUser(payload);
     if (!user) {
-      throw new UnauthorizedException({ message: 'user does not exist' });
+      throw new UnauthorizedException({ message: 'The credentials of the token changed' });
     }
     return user;
   }

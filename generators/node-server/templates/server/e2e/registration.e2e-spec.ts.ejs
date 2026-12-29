@@ -178,6 +178,45 @@ describe('Registration', () => {
         expect(problem.detail).toBeUndefined();
     });
 
+    it('/POST register keeps the user an administrator deactivated: its login and mail are used', async () => {
+        const deactivated = await service.save({ ...userAuthenticated, activated: false }, 'admin');
+
+        const { body: loginProblem } = await request(app.getHttpServer())
+            .post('/api/register')
+            .send({ ...testUserDTO, login: testUserAuthenticated.login })
+            .expect(400);
+        expect(loginProblem).toMatchObject({ message: 'error.userexists' });
+        const { body: emailProblem } = await request(app.getHttpServer())
+            .post('/api/register')
+            .send({ ...testUserDTO, email: testUserAuthenticated.email })
+            .expect(400);
+        expect(emailProblem).toMatchObject({ message: 'error.emailexists' });
+
+        const kept = (await service.findByFields({ where: { login: testUserAuthenticated.login } }))!;
+        expect(kept).toMatchObject({ email: deactivated.email, password: deactivated.password, activated: false });
+        expect(String(kept.id)).toBe(String(deactivated.id));
+    });
+
+    it('a registered user an administrator activates has no activation key anymore, deactivated after', async () => {
+        await request(app.getHttpServer()).post('/api/register').send(testUserDTO).expect(201);
+        const login = testUserDTO.login.toLowerCase();
+        const registeredUser = (await service.findByFields({ where: { login } }))!;
+        userAuthenticated = { ...userAuthenticated, authorities: ['ROLE_ADMIN'] };
+        for (const activated of [true, false]) {
+            await request(app.getHttpServer())
+                .put(`/api/admin/users/${login}`)
+                .send({ id: registeredUser.id, login, email: registeredUser.email, activated, langKey: 'en', authorities: ['ROLE_USER'] })
+                .expect(200);
+        }
+
+        await request(app.getHttpServer()).get('/api/activate').query({ key: registeredUser.activationKey }).expect(400);
+        await request(app.getHttpServer()).post('/api/register').send(testUserDTO).expect(400);
+        const kept = (await service.findByFields({ where: { login } }))!;
+        expect(kept.activated).toBe(false);
+        expect(String(kept.id)).toBe(String(registeredUser.id));
+        await service.delete(kept);
+    });
+
     it('/GET activate account', async () => {
         await request(app.getHttpServer()).post('/api/register').send(testUserDTO).expect(201);
         const { activationKey } = (await service.findByFields({ where: { login: testUserDTO.login.toLowerCase() } }))!;

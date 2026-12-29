@@ -1,3 +1,7 @@
+<%_ if (generateUserManagement) { _%>
+import { createHash } from 'node:crypto';
+
+<%_ } _%>
 /**
  * The claims of a JWT, based on the tokens of the JHipster reference application: the login as the subject, and the
  * authorities separated by spaces.
@@ -5,8 +9,26 @@
 export interface Payload {
   sub: string;
   auth: string;
-  userId?: <%- databaseType === 'sql' ? 'number' : 'string' %>;
+  userId?: <%- user?.primaryKey.tsType ?? (databaseTypeSql ? 'number' : 'string') %>;
+<%_ if (generateUserManagement) { _%>
+  /** The stamp of the credentials of the user at its login (credentialsStamp). */
+  credentials?: string;
+<%_ } _%>
 }
+<%_ if (generateUserManagement) { _%>
+
+/**
+ * The stamp of the credentials of a user, the one of the tokens of the JHipster reference application: it changes with the
+ * password and the authorities, and tells neither.
+ */
+export function credentialsStamp({ password, authorities = [] }: { password?: string; authorities?: string[] }): string {
+  const digest = createHash('sha256').update(String(password));
+  for (const authority of [...authorities].sort()) {
+    digest.update(`\n${authority}`);
+  }
+  return digest.digest().subarray(0, 16).toString('base64url');
+}
+<%_ } _%>
 
 /** The authorities of the `auth` claim. */
 export function payloadAuthorities(payload: Payload): string[] {

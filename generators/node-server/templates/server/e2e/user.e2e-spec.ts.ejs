@@ -1,3 +1,7 @@
+<%_ // The id of no user, of the type of the ids of the users.
+    const unknownTextId = databaseTypeMongodb ? "'000000000000000000000042'" : "'00000000-0000-4000-8000-000000000042'";
+    const unknownUserId = user.primaryKey.tsType === 'number' ? '42' : unknownTextId;
+_%>
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from '<%- authenticationTypeSession ? './csrf-request.ts' : 'supertest' %>';
@@ -123,7 +127,7 @@ describe('User', () => {
         const problem = (
             await request(app.getHttpServer())
                 .post('/api/admin/users')
-                .send({ ...testUserRequestObject, id: <%- databaseTypeMongodb ? "'000000000000000000000042'" : '42' %> })
+                .send({ ...testUserRequestObject, id: <%- unknownUserId %> })
                 .expect(400)
         ).body;
 
@@ -357,7 +361,7 @@ describe('User', () => {
     it('/PUT update an unknown user is not found, based on the JHipster reference application', () =>
         request(app.getHttpServer())
             .put('/api/admin/users/unknownuser')
-            .send({ ...testUserRequestObject, login: 'unknownuser', email: 'unknownuser@localhost.it', id: <%- databaseTypeMongodb ? "'000000000000000000000042'" : '42' %> })
+            .send({ ...testUserRequestObject, login: 'unknownuser', email: 'unknownuser@localhost.it', id: <%- unknownUserId %> })
             .expect(404));
 
     it('/GET user with a login name gives its authorities', async () => {
