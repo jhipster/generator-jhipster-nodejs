@@ -498,7 +498,7 @@ export const loadUpdateData = async (
     const given = columns
       .filter((_column, column) => existing[index][`c${column}`] === null)
       .map(({ name }): [string, unknown] => [name, values[name]])
-      .filter(([name, value]) => value !== undefined && !taken.get(name)?.has(String(value)));
+      .filter(([name, value]) => !taken.get(name)?.has(String(value)) && value !== undefined);
     if (given.length === 0) continue;
     await queryRunner.query(
       `UPDATE ${escape(tableName)} SET ${given
