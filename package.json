@@ -54,7 +54,7 @@
   },
   "dependencies": {
     "chalk": "^5.3.0",
-    "generator-jhipster": "github:jhipster/generator-jhipster#5d0873d2f1948fc2679a830faa2ef8c820298d15",
+    "generator-jhipster": "github:jhipster/generator-jhipster#e3e5b696239200f58f54751d6ee1015cb60a0129",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
@@ -77,6 +77,6 @@
     "node": "^24.15.0 || >=26.13.0"
   },
   "allowScripts": {
-    "github:jhipster/generator-jhipster#5d0873d2f1948fc2679a830faa2ef8c820298d15": true
+    "github:jhipster/generator-jhipster#e3e5b696239200f58f54751d6ee1015cb60a0129": true
   }
 }
