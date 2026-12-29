@@ -85,6 +85,8 @@ describe('the data of the migrations', () => {
     ]);
 
     expect(updated).toBe(1);
+    // A row without values fills nothing.
+    expect(await loadUpdateData(queryRunner, 'book', 'id', added, [{ pages: null }, {}])).toBe(0);
     expect(await queryRunner.query('SELECT "title", "pages", "published" FROM "book" ORDER BY "id"')).toEqual([
       { title: 'one', pages: 10, published: '2024-01-01 10:00:00.000' },
       { title: 'two', pages: 5, published: null },

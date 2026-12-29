@@ -71,10 +71,8 @@ export class LoggerLevels {
 
   /** Every known logger by name, the ROOT logger first then by name, based on the JHipster reference application. */
   getLevels(): Record<string, LoggerLevel> {
-    const names = [...new Set([...this.known, ...this.configured.keys()])].sort((a, b) =>
-      a === ROOT ? -1 : b === ROOT ? 1 : a.localeCompare(b),
-    );
-    return Object.fromEntries(names.map(name => [name, this.getLevel(name)]));
+    const names = [...new Set([...this.known, ...this.configured.keys()])].filter(name => name !== ROOT).sort((a, b) => a.localeCompare(b));
+    return Object.fromEntries([ROOT, ...names].map(name => [name, this.getLevel(name)]));
   }
 
   isEnabled(name: string | undefined, logLevel: LogLevel): boolean {

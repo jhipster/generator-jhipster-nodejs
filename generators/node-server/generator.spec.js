@@ -81,12 +81,19 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
 
     it('should test the server with Vitest', () => {
       result.assertJsonFileContent('server/package.json', {
-        scripts: { test: 'vitest run', 'test:e2e': 'vitest run --config ./vitest.config.e2e.ts --coverage --silent' },
+        scripts: {
+          test: 'vitest run',
+          'test:cov': 'vitest run --config ./vitest.config.coverage.ts --coverage --silent',
+          'test:e2e': 'vitest run --config ./vitest.config.e2e.ts --silent',
+        },
         devDependencies: { vitest: /./, vite: /./, '@vitest/coverage-v8': /./ },
       });
       const { dependencies, devDependencies } = result.fs.readJSON(join(result.cwd, 'server/package.json'));
       expect(Object.keys({ ...dependencies, ...devDependencies }).filter(name => name.includes('jest'))).toEqual([]);
       result.assertFile(['server/vitest.config.ts', 'server/vitest.config.e2e.ts']);
+      // The unit and the end-to-end tests together cover the whole server.
+      result.assertFileContent('server/vitest.config.coverage.ts', 'thresholds: { 100: true }');
+      result.assertJsonFileContent('package.json', { scripts: { 'test:server:coverage': 'npm run test:cov -w server' } });
       result.assertNoFile('server/e2e/jest.e2e.config.json');
     });
 
@@ -1374,6 +1381,7 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       const service = 'server/src/entities/country/country.service.ts';
       result.assertFileContent(service, 'async findAndCount(');
       result.assertNoFileContent(service, /async (save|update|deleteById)\(/);
+      result.assertNoFileContent('server/src/entities/country/country.mapper.ts', 'fromDTOtoEntity');
     });
 
     it('should test that its methods that write are not supported, with its records stored in the database', () => {
@@ -1739,6 +1747,7 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertFileContent(migration, 'profiles: {"secret-samples":{"password":"known"},"test":{"activated":true}},');
       result.assertFileContent(migration, '"passwordHash":"$2b$10$hash",');
       result.assertFileContent(migration, 'initialUsers.map(inActiveProfiles).map(');
+      result.assertFile(['server/src/migrations/support/initial-users.ts', 'server/src/migrations/support/initial-users.spec.ts']);
       result.assertNoFileContent(migration, 'login: "admin"');
     });
 
@@ -1793,7 +1802,7 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       'server/.env',
     ];
     // An existing project is read from the disk: its .yo-rc.json, with the blueprintVersion JHipster records, and its files.
-    const writeExistingProject = blueprintVersion => dir => {
+    const writeExistingProject = (blueprintVersion, files) => dir => {
       writeFileSync(
         join(dir, '.yo-rc.json'),
         JSON.stringify({
@@ -1806,16 +1815,16 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
           'generator-jhipster-nodejs': { blueprintVersion },
         }),
       );
-      for (const file of oldFiles) {
+      for (const file of files) {
         mkdirSync(dirname(join(dir, file)), { recursive: true });
         writeFileSync(join(dir, file), '');
       }
     };
     // JHipster records the blueprintVersion, and gives the former one to cleanupBlueprintFiles, without reproducibleTests.
-    const regenerate = blueprintVersion =>
+    const regenerate = (blueprintVersion, files = oldFiles) =>
       helpers
         .run(SUB_GENERATOR_NAMESPACE)
-        .doInDir(writeExistingProject(blueprintVersion))
+        .doInDir(writeExistingProject(blueprintVersion, files))
         .withOptions({ ignoreNeedlesError: true, reproducibleTests: false })
         .withJHipsterGenerators()
         .withConfiguredBlueprint();
@@ -1859,6 +1868,19 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       it('should move the files of 4.2.0 to the feature modules', () => {
         result.assertNoFile(['server/src/module/auth.module.ts', 'server/src/security/index.ts']);
         result.assertFile(['server/src/auth/auth.module.ts', 'server/src/auth/index.ts']);
+      });
+    });
+
+    describe('generated with 5.0.0-beta.1', () => {
+      const removedFiles = ['server/src/common/database/abstract-auditing.entity.ts', 'server/src/auth/guards/auth.guard.spec.ts'];
+
+      beforeAll(async function () {
+        await regenerate('5.0.0-beta.1', removedFiles);
+      });
+
+      it('should remove the files removed since, which its tests do not cover', () => {
+        result.assertNoFile(removedFiles);
+        result.assertFile('server/src/auth/guards/guards.spec.ts');
       });
     });
 

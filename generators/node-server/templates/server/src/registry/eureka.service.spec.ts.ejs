@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { hostname } from 'node:os';
 
+import { activeProfiles } from '../config.ts';
 import { EurekaClient, EurekaService } from './eureka.service.ts';
 
 const config: Record<string, unknown> = {
@@ -68,6 +69,22 @@ describe('EurekaService', () => {
     register(client);
     expect(startHeartbeats).not.toHaveBeenCalled();
     expect(startRegistryFetches).not.toHaveBeenCalled();
+  });
+
+  it('logs the requests to the server in development only', () => {
+    const { client } = fakeClient({ registered: true });
+    const level = vi.fn();
+    client.logger = { level };
+    register(client);
+    expect(level).toHaveBeenLastCalledWith('warn');
+
+    activeProfiles.push('dev');
+    try {
+      register(client);
+    } finally {
+      activeProfiles.pop();
+    }
+    expect(level).toHaveBeenLastCalledWith('debug');
   });
 
   describe('its client', () => {

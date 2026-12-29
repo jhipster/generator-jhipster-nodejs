@@ -63,6 +63,15 @@ describe('ormConfig', () => {
 <%_ } _%>
 <%_ if (databaseTypeMongodb) { _%>
 
+  it('reads the database of the application without another configuration', async () => {
+    const create = vi.spyOn(MongoMemoryServer, 'create').mockResolvedValue({ instanceInfo: { port: 4321, dbName: 'memory' } } as never);
+    try {
+      expect(await ormConfig()).toMatchObject({ type: 'mongodb', port: 4321, database: 'memory' });
+    } finally {
+      create.mockRestore();
+    }
+  });
+
   it('starts the MongoDB server in memory again when another one took its port, three times at most', async () => {
     const inUse = new Error('Port "27017" already in use');
     const create = vi.spyOn(MongoMemoryServer, 'create');

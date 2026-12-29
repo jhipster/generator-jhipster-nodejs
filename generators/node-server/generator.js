@@ -601,6 +601,7 @@ export default class extends BaseApplicationGenerator {
             : `${npm} run start:server`,
           'start:server': `${npm} run start -w server`,
           'test:server': `${npm} test -w server`,
+          'test:server:coverage': `${npm} run test:cov -w server`,
           'test:server:e2e': `${npm} run test:e2e -w server`,
           test: `${npm} test --workspaces`,
           ...(clientFrameworkAny
@@ -782,6 +783,12 @@ export default class extends BaseApplicationGenerator {
             '5.0.0-beta.1': [
               // The setup of the tests, named like a test (setup.test.js) though it has none.
               'server/e2e/setup.test.js',
+            ],
+            '5.0.0-beta.2': [
+              // The tests of the guards are together in guards.spec.ts.
+              'server/src/auth/guards/auth.guard.spec.ts',
+              // The audit fields are the ones of the built-in user only.
+              [!application.generateBuiltInUserEntity, 'server/src/common/database/abstract-auditing.entity.ts'],
             ],
           });
         }

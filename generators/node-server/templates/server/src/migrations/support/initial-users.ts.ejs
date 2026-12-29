@@ -1,0 +1,24 @@
+import { isProfileActive } from '../../config.ts';
+
+/** The access of an initial user: its password as a text, encoded once stored, or its BCrypt hash. A user without one cannot log in. */
+export interface InitialUserAccess {
+  activated: boolean;
+  password?: string;
+  passwordHash?: string;
+}
+
+/** An initial user with its access in the active profiles: a profile giving a password replaces the one of the user. */
+export const inActiveProfiles = <User extends InitialUserAccess>({
+  profiles,
+  ...user
+}: User & { profiles?: Record<string, Partial<InitialUserAccess>> }): Omit<User, 'profiles'> =>
+  Object.entries(profiles ?? {})
+    .filter(([profile]) => isProfileActive(profile))
+    .reduce<Omit<User, 'profiles'>>(
+      (values, [, access]) => ({
+        ...values,
+        ...(access.password || access.passwordHash ? { password: undefined, passwordHash: undefined } : {}),
+        ...access,
+      }),
+      user,
+    );

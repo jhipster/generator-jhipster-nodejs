@@ -91,3 +91,62 @@ describe('lowerCaseUuids', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('1 UUIDs of badge.key'));
   });
 });
+
+describe('lowerCaseUuids of the other databases', () => {
+  const columns = [
+    { table: 'badge', column: 'key', unique: true },
+    { table: 'absent', column: 'key', unique: true },
+    { table: 'badge', column: 'absent', unique: false },
+  ];
+  /** A query runner of a type of database, not connected, whose table has a UUID in upper case. */
+  const runnerOf = (type: string) => ({
+    dataSource: { driver: { options: { type }, escape: (name: string) => name } },
+    query: vi.fn((query: string) => Promise.resolve(query.startsWith('SELECT COUNT') ? [{ count: '1' }] : [])),
+    hasTable: vi.fn((table: string) => Promise.resolve(table === 'badge')),
+    hasColumn: vi.fn((_table: string, column: string) => Promise.resolve(column === 'key')),
+    getTables: vi.fn(),
+    dropForeignKey: vi.fn(),
+    createForeignKey: vi.fn(),
+  });
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('changes nothing on a database that finds a UUID whatever its case', async () => {
+    const queryRunner = runnerOf('mysql');
+    await lowerCaseUuids(queryRunner as unknown as QueryRunner, columns);
+    expect(queryRunner.query).not.toHaveBeenCalled();
+  });
+
+  it('only logs the ones of Oracle, of the columns the database has', async () => {
+    const queryRunner = runnerOf('oracle');
+    await lowerCaseUuids(queryRunner as unknown as QueryRunner, columns);
+    expect(queryRunner.query).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^SELECT COUNT/));
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('1 UUIDs of badge.key'));
+  });
+
+  it('changes them on PostgreSQL without the foreign keys referencing them, which are created again', async () => {
+    const queryRunner = runnerOf('postgres');
+    const key = { referencedTableName: 'public.badge', referencedColumnNames: ['key'], columnNames: ['badgeKey'] };
+    const badge = {
+      name: 'public.badge',
+      foreignKeys: [],
+      findColumnByName: (name: string) => (name === 'key' ? { type: 'varchar' } : undefined),
+    };
+    const item = { name: 'public.item', foreignKeys: [key], findColumnByName: () => undefined };
+    queryRunner.getTables.mockResolvedValue([badge, item]);
+
+    await lowerCaseUuids(queryRunner as unknown as QueryRunner, columns);
+
+    expect(queryRunner.dropForeignKey).toHaveBeenCalledExactlyOnceWith(item, key);
+    expect(queryRunner.createForeignKey).toHaveBeenCalledExactlyOnceWith(item, key);
+    const updates = queryRunner.query.mock.calls.map(([query]) => query).filter(query => query.startsWith('UPDATE'));
+    expect(updates).toEqual([expect.stringContaining('UPDATE badge SET key'), expect.stringContaining('UPDATE item SET badgeKey')]);
+  });
+});

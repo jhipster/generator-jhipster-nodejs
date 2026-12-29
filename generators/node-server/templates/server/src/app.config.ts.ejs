@@ -133,7 +133,7 @@ const preflightRequests =
 const UTF8 = new TextDecoder('utf-8', { fatal: true });
 
 /** Refuses a body that is not UTF-8, a SyntaxError like the one of a malformed JSON body (400). */
-function rejectInvalidUtf8(_req: unknown, _res: unknown, body: Buffer): void {
+export function rejectInvalidUtf8(_req: unknown, _res: unknown, body: Buffer): void {
   try {
     UTF8.decode(body);
   } catch {
@@ -145,7 +145,7 @@ function rejectInvalidUtf8(_req: unknown, _res: unknown, body: Buffer): void {
  * A middleware writing the headers of every response, based on the headers of the JHipster reference
  * application<%- skipClient ? '' : ' (jhipster.security.content-security-policy)' %>.
  */
-function responseHeaders(<%- skipClient ? '' : 'configService: AppConfigService' %>): (req: Request, res: Response, next: NextFunction) => void {
+export function responseHeaders(<%- skipClient ? '' : 'configService: AppConfigService' %>): (req: Request, res: Response, next: NextFunction) => void {
 <%_ if (!skipClient) { _%>
   const contentSecurityPolicy = String(configService.get('jhipster.security.content-security-policy', { infer: true }) ?? '');
 <%_ } _%>

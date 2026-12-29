@@ -81,6 +81,27 @@ describe('Config', () => {
       expect(isProfileActive('nope')).toBe(false);
     });
 
+    it('should have the profiles of their groups, given as a list or as a text, if any', async () => {
+      vi.stubEnv('BACKEND_ENV', 'first,second');
+      const profilesOf = async (content: unknown): Promise<string[]> => {
+        vi.resetModules();
+        vi.doMock('js-yaml', () => ({ load: () => content }));
+        return (await import('./config.ts')).activeProfiles;
+      };
+      try {
+        expect(await profilesOf({ profiles: { group: { first: ['one', 'two'], second: 'two,three' } } })).toEqual([
+          'first',
+          'one',
+          'two',
+          'second',
+          'three',
+        ]);
+        expect(await profilesOf({})).toEqual(['first', 'second']);
+      } finally {
+        vi.doUnmock('js-yaml');
+      }
+    });
+
     it('should have the address of this machine on its network, if any', async () => {
       const address = (values: Partial<NetworkInterfaceInfo>): any => ({ family: 'IPv4', internal: false, address: '10.0.0.1', ...values });
       vi.mocked(networkInterfaces).mockReturnValueOnce({

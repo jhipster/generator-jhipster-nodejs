@@ -33,6 +33,7 @@ export const serverFiles = {
       condition: ctx => ctx.generateBuiltInUserEntity,
       templates: [
         'src/users/user.entity.ts',
+        'src/common/database/abstract-auditing.entity.ts',
         'src/users/user.mapper.ts',
         'src/users/user.mapper.spec.ts',
         'src/users/user.service.ts',
@@ -93,6 +94,11 @@ export const serverFiles = {
     },
     {
       path: SERVER_NODEJS_DIR,
+      condition: ctx => ctx.generateBuiltInAuthorityEntity && ctx.initialUsers.some(({ profiles }) => profiles),
+      templates: ['src/migrations/support/initial-users.ts', 'src/migrations/support/initial-users.spec.ts'],
+    },
+    {
+      path: SERVER_NODEJS_DIR,
       templates: [
         'src/users/dto/user.dto.ts',
         'src/management/management.controller.ts',
@@ -124,10 +130,9 @@ export const serverFiles = {
         'src/common/database/pageable.ts',
         'src/common/database/pageable.spec.ts',
         'src/common/database/pagination.entity.spec.ts',
-        'src/common/database/abstract-auditing.entity.ts',
         'src/auth/guards/roles.guard.ts',
         'src/auth/guards/auth.guard.ts',
-        'src/auth/guards/auth.guard.spec.ts',
+        'src/auth/guards/guards.spec.ts',
         'src/auth/path-rules.ts',
         'src/auth/path-rules.spec.ts',
         'src/auth/path-rules.middleware.ts',
@@ -149,6 +154,7 @@ export const serverFiles = {
         'src/common/errors/json-body.interceptor.ts',
         'src/common/errors/json-body.interceptor.spec.ts',
         'src/common/errors/acceptable-response.interceptor.ts',
+        'src/common/errors/acceptable-response.interceptor.spec.ts',
         'src/common/errors/problem.exception.spec.ts',
         'src/common/errors/body-validation.pipe.spec.ts',
         'src/common/errors/problem-details.filter.ts',
@@ -195,6 +201,7 @@ export const serverFiles = {
         'tsconfig.json',
         'vitest.config.ts',
         'vitest.config.e2e.ts',
+        'vitest.config.coverage.ts',
         'README.md',
         'sonar-project.properties',
         'ormconfig.ts',
@@ -229,6 +236,12 @@ export const serverFiles = {
       condition: ctx => ctx.generateAuthenticationApi,
       templates: ['src/auth/account.controller.ts'],
     },
+    {
+      path: SERVER_NODEJS_DIR,
+      // The names the account of MongoDB always has.
+      condition: ctx => ctx.generateUserManagement && ctx.databaseTypeMongodb,
+      templates: ['src/auth/account.controller.spec.ts'],
+    },
   ],
   e2e: [
     {
@@ -250,7 +263,12 @@ export const serverFiles = {
     {
       path: SERVER_NODEJS_DIR,
       condition: generator => generator.generateUserRegistration,
-      templates: ['src/auth/registration.service.ts', 'src/auth/registration.controller.ts', 'e2e/registration.e2e-spec.ts'],
+      templates: [
+        'src/auth/registration.service.ts',
+        'src/auth/registration.service.spec.ts',
+        'src/auth/registration.controller.ts',
+        'e2e/registration.e2e-spec.ts',
+      ],
     },
   ],
   other: [
@@ -278,6 +296,7 @@ export const serverFiles = {
       condition: ctx => ctx.authenticationTypeJwt,
       templates: [
         'src/auth/passport.jwt.strategy.ts',
+        'src/auth/passport.jwt.strategy.spec.ts',
         'src/auth/payload.interface.ts',
         'src/auth/jwt.config.ts',
         'src/auth/jwt.config.spec.ts',
@@ -287,7 +306,7 @@ export const serverFiles = {
       path: SERVER_NODEJS_DIR,
       // The authentication API, without built-in User (a microservice) the application only validates the tokens.
       condition: ctx => ctx.authenticationTypeJwt && ctx.generateBuiltInUserEntity,
-      templates: ['src/auth/user.jwt.controller.ts', 'src/auth/dto/user-login.dto.ts'],
+      templates: ['src/auth/user.jwt.controller.ts', 'src/auth/user.jwt.controller.spec.ts', 'src/auth/dto/user-login.dto.ts'],
     },
   ],
   userManagement: [

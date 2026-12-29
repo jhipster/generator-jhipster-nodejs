@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { corsOptions, corsRequestOptions, forwardedHeaders, trustProxy } from './app.config.ts';
+import { corsOptions, corsRequestOptions, forwardedHeaders, rejectInvalidUtf8<%- skipClient ? '' : ', responseHeaders' %>, trustProxy } from './app.config.ts';
 
 describe('trustProxy', () => {
   it('trusts no proxy by default, based on the JHipster reference application', () => {
@@ -58,6 +58,15 @@ describe('forwardedHeaders', () => {
   });
 });
 
+describe('rejectInvalidUtf8', () => {
+  it('refuses a body that is not UTF-8 with 400', () => {
+    expect(() => rejectInvalidUtf8(undefined, undefined, Buffer.from('{"name":"José"}'))).not.toThrow();
+    expect(() => rejectInvalidUtf8(undefined, undefined, Buffer.from('{"name":"José"}', 'latin1'))).toThrow(
+      expect.objectContaining({ status: 400 }),
+    );
+  });
+});
+
 describe('corsRequestOptions', () => {
   const preflight = {
     method: 'OPTIONS',
@@ -87,3 +96,19 @@ describe('corsOptions', () => {
     expect(optionsOf({ 'allowed-origins': 'http://app', 'max-age': '1800' })).toHaveProperty('maxAge', 1800);
   });
 });
+<%_ if (!skipClient) { _%>
+
+describe('responseHeaders', () => {
+  it('has the content security policy of the configuration, if any', () => {
+    const headersOf = (policy?: string): unknown[] => {
+      const setHeader = vi.fn();
+      const next = vi.fn();
+      responseHeaders({ get: () => policy } as any)({ path: '/' } as any, { setHeader } as any, next);
+      expect(next).toHaveBeenCalled();
+      return setHeader.mock.calls;
+    };
+    expect(headersOf("default-src 'self'")).toContainEqual(['Content-Security-Policy', "default-src 'self'"]);
+    expect(headersOf().map(([name]: any) => name)).not.toContain('Content-Security-Policy');
+  });
+});
+<%_ } _%>

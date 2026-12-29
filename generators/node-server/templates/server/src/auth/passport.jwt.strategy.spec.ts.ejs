@@ -1,0 +1,35 @@
+import { describe, expect, it<%- generateBuiltInUserEntity ? ', vi' : '' %> } from 'vitest';
+
+import { JwtStrategy } from './passport.jwt.strategy.ts';
+
+describe('JwtStrategy', () => {
+  const configService = { get: () => Buffer.alloc(64, 'secret').toString('base64') };
+<%_ if (generateBuiltInUserEntity) { _%>
+  const authService = { validateUser: vi.fn() };
+  const strategy = new JwtStrategy(...([authService, configService] as unknown as ConstructorParameters<typeof JwtStrategy>));
+  const payload = { sub: 'user', auth: 'ROLE_USER' };
+
+  it('gives the user of the token', async () => {
+    const user = { login: 'user' };
+    authService.validateUser.mockResolvedValueOnce(user);
+
+    await expect(strategy.validate(payload)).resolves.toBe(user);
+    expect(authService.validateUser).toHaveBeenCalledExactlyOnceWith(payload);
+  });
+
+  it('answers 401 to the token of a user that no longer exists', async () => {
+    authService.validateUser.mockResolvedValueOnce(undefined);
+
+    await expect(strategy.validate(payload)).rejects.toMatchObject({ status: 401 });
+  });
+<%_ } else { _%>
+  const strategy = new JwtStrategy(...([configService] as unknown as ConstructorParameters<typeof JwtStrategy>));
+
+  it('gives the user of the token, with its authorities', () => {
+    expect(strategy.validate({ sub: 'user', auth: 'ROLE_ADMIN ROLE_USER' })).toMatchObject({
+      login: 'user',
+      authorities: ['ROLE_ADMIN', 'ROLE_USER'],
+    });
+  });
+<%_ } _%>
+});

@@ -66,8 +66,9 @@ jobs:
       - name: 'RUN UNIT TESTS of generated app'
         run: npm test --workspaces
         if: steps.compare.outputs.equals != 'true'
-      - name: 'RUN SERVER E2E TESTS of generated app'
-        run: npm run test:server:e2e
+      # The unit and the end-to-end tests of the server together, which fail under 100% of coverage.
+      - name: 'RUN SERVER TESTS WITH COVERAGE of generated app'
+        run: npm run test:server:coverage
         if: steps.compare.outputs.equals != 'true'
   check-microservice-applications:
     permissions:

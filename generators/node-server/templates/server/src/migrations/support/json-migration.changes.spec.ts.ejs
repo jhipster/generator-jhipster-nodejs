@@ -24,12 +24,25 @@ describe('the changes of the JSON migrations', () => {
     expect(schema.addNotNullConstraints).toHaveBeenCalledExactlyOnceWith(queryRunner, 'book', ['title']);
   });
 
-  it('create the columns whose values the database generates', async () => {
+  it('create the columns whose values the database generates, or stores in another type', async () => {
     await runChanges(queryRunner, [
-      { createTable: { tableName: 'book', columns: [{ name: 'id', type: 'uuid', generated: 'uuid', constraints: { primaryKey: true } }] } },
+      {
+        createTable: {
+          tableName: 'book',
+          columns: [
+            { name: 'id', type: 'uuid', generated: 'uuid', constraints: { primaryKey: true } },
+            { name: 'time', type: 'bigint', valueType: 'duration' },
+          ],
+        },
+      },
     ]);
 
-    expect(vi.mocked(schema.createTable).mock.calls[0][2]).toMatchObject([{ name: 'id', type: 'uuid', primary: true, generated: 'uuid' }]);
+    const [, , columns] = vi.mocked(schema.createTable).mock.calls[0];
+    expect(columns).toMatchObject([
+      { name: 'id', type: 'uuid', primary: true, generated: 'uuid' },
+      { name: 'time', type: 'bigint' },
+    ]);
+    expect(columns[1].toDatabase?.('PT1S')).toBe('1000000000');
   });
 
   it('are refused when they are no change, or unknown', async () => {

@@ -170,10 +170,10 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
   "server/src/auth/dto/user-login.dto.ts": {
     "stateCleared": "modified",
   },
-  "server/src/auth/guards/auth.guard.spec.ts": {
+  "server/src/auth/guards/auth.guard.ts": {
     "stateCleared": "modified",
   },
-  "server/src/auth/guards/auth.guard.ts": {
+  "server/src/auth/guards/guards.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/guards/roles.guard.ts": {
@@ -186,6 +186,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "server/src/auth/jwt.config.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/passport.jwt.strategy.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/passport.jwt.strategy.ts": {
@@ -218,6 +221,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
   "server/src/auth/registration.controller.ts": {
     "stateCleared": "modified",
   },
+  "server/src/auth/registration.service.spec.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/auth/registration.service.ts": {
     "stateCleared": "modified",
   },
@@ -228,6 +234,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "server/src/auth/role-type.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/auth/user.jwt.controller.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/auth/user.jwt.controller.ts": {
@@ -270,6 +279,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "server/src/common/dto/dto-validators.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/errors/acceptable-response.interceptor.spec.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/errors/acceptable-response.interceptor.ts": {
@@ -606,6 +618,9 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "server/typeorm-migration.ts": {
+    "stateCleared": "modified",
+  },
+  "server/vitest.config.coverage.ts": {
     "stateCleared": "modified",
   },
   "server/vitest.config.e2e.ts": {
