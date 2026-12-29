@@ -119,11 +119,14 @@ describe('AuthService', () => {
   });
 <%_ if (authenticationTypeJwt) { _%>
 
-  it('looks up the user of the subject of a token', async () => {
+  it('gives the user of the token of its login', async () => {
     userService.findByFields.mockResolvedValue(user);
+    userService.findById.mockResolvedValue(user);
+    const sign = vi.fn((_payload: Payload) => 'the token');
+    await serviceWith(sign, () => '60').login({ username: 'user', password: 'right' });
+    userService.findByFields.mockClear();
 
-    await authService.validateUser({ sub: 'user', auth: '' });
-
+    await expect(authService.validateUser(sign.mock.calls[0][0])).resolves.toBe(user);
     expect(userService.findByFields).toHaveBeenCalledExactlyOnceWith({ where: { login: 'user' } });
   });
 
