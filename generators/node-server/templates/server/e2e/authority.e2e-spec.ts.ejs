@@ -71,6 +71,26 @@ describe('Authority Controller', () => {
     await request(app.getHttpServer()).delete('/api/authorities/ROLE_E2E').expect(204);
     await request(app.getHttpServer()).get('/api/authorities/ROLE_E2E').expect(404);
   });
+
+  it('/POST refuses a name that is not a segment of a path, based on the JHipster reference application', async () => {
+    const stored = (await request(app.getHttpServer()).get('/api/authorities').expect(200)).body;
+    for (const name of ['', '.', '..', 'ROLE/A', 'ROLE\\A', 'ROLE%A', 'ROLE;A', 'ROLE\nA']) {
+      const problem = (await request(app.getHttpServer()).post('/api/authorities').send({ name }).expect(400)).body;
+      expect(problem, JSON.stringify(name)).toMatchObject({
+        message: 'error.validation',
+        fieldErrors: expect.arrayContaining([expect.objectContaining({ objectName: 'authority', field: 'name', code: 'Pattern' })]),
+      });
+    }
+    expect((await request(app.getHttpServer()).get('/api/authorities').expect(200)).body).toEqual(stored);
+  });
+
+  it('/POST gives the encoded location of an authority, which finds it', async () => {
+    const name = 'ROLE A?#&é';
+    const { headers } = await request(app.getHttpServer()).post('/api/authorities').send({ name }).expect(201);
+    expect(headers.location).toBe(`/api/authorities/${encodeURIComponent(name)}`);
+    await request(app.getHttpServer()).get(headers.location).expect(200).expect({ name });
+    await request(app.getHttpServer()).delete(headers.location).expect(204);
+  });
 <%_ if (databaseTypeSql) { _%>
 
   it('should keep an authority a user has, the foreign key answered as a conflict', async () => {
