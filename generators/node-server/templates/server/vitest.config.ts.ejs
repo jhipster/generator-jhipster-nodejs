@@ -4,13 +4,8 @@ import { defineConfig } from 'vitest/config';
 // tsconfig.json (experimentalDecorators, emitDecoratorMetadata), which the dependency injection of NestJS needs.
 export default defineConfig({
   test: {
+    name: 'unit',
     include: ['src/**/*.spec.ts'],
     setupFiles: ['./e2e/setup.js'],
-    coverage: {
-      include: ['src/**/*.ts'],
-      // The specs next to the code are tests, not code to cover.
-      exclude: ['src/**/*.spec.ts'],
-      reporter: ['text', 'lcov'],
-    },
   },
 });

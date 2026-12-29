@@ -1,0 +1,27 @@
+import { type ExecutionContext, NotAcceptableException } from '@nestjs/common';
+import { firstValueFrom, of } from 'rxjs';
+import { describe, expect, it } from 'vitest';
+
+import { AcceptableResponseInterceptor } from './acceptable-response.interceptor.ts';
+
+describe('AcceptableResponseInterceptor', () => {
+  /** The response of a route to a request that accepts JSON or not. */
+  const responseOf = (result: unknown, json: boolean): Promise<unknown> => {
+    const context = {
+      getType: () => 'http',
+      switchToHttp: () => ({ getRequest: () => ({ accepts: () => (json ? 'json' : false) }) }),
+    } as unknown as ExecutionContext;
+    return firstValueFrom(new AcceptableResponseInterceptor().intercept(context, { handle: () => of(result) }));
+  };
+
+  it('refuses a JSON response the client does not accept with 406', async () => {
+    await expect(responseOf({ id: 1 }, false)).rejects.toThrow(NotAcceptableException);
+    await expect(responseOf({ id: 1 }, true)).resolves.toEqual({ id: 1 });
+  });
+
+  it('leaves a response of another type as it is', async () => {
+    for (const result of ['a text', null, Buffer.from('a file')]) {
+      await expect(responseOf(result, false)).resolves.toBe(result);
+    }
+  });
+});

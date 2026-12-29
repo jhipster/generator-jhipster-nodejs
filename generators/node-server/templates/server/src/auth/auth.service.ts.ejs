@@ -15,7 +15,7 @@ import { PasswordService } from './password.service.ts';
 <%_ if (authenticationType === 'jwt' && generateBuiltInUserEntity) { _%>
 import { JwtService } from '@nestjs/jwt';
 import { UserLoginDTO } from './dto/user-login.dto.ts';
-import { Payload } from './payload.interface.ts';
+import { credentialsStamp, Payload } from './payload.interface.ts';
 <%_ } _%>
 <%_ if (generateBuiltInAuthorityEntity) { _%>
 import { Authority } from '../users/authority.entity.ts';
@@ -121,7 +121,12 @@ export class AuthService {
     }
     const user = await this.authenticate(loginUserName, loginPassword);
 
-    const payload: Payload = { sub: user.login, auth: (user.authorities ?? []).join(' '), userId: user.id };
+    const payload: Payload = {
+      sub: user.login,
+      auth: (user.authorities ?? []).join(' '),
+      userId: user.id,
+      credentials: credentialsStamp(user),
+    };
 
     const expiresIn = Number(
       userLogin.rememberMe
@@ -133,9 +138,16 @@ export class AuthService {
     };
   }
 
+  /**
+   * The user of the token subject, based on the tokens of the JHipster reference application: undefined for a user removed,
+   * deactivated, or whose id, password or authorities are not the ones of the login that gave the token. The user is read once by
+   * request, the one the request needs anyway, so that a change applies at once.
+   */
   async validateUser(payload: Payload): Promise<<%- user.dtoClass %> | undefined> {
-    // The user of the token subject, based on the login of the tokens of the JHipster reference application.
-    return await this.userService.findByFields({ where: { login: payload.sub } });
+    const user = await this.userService.findByFields({ where: { login: payload.sub } });
+    // The id as a text: a token of the JHipster reference application gives it as a number or as a text, by its type.
+    const sameUser = user?.activated && String(payload.userId) === String(user.id);
+    return sameUser && payload.credentials === credentialsStamp(user) ? user : undefined;
   }
   <%_ } _%>
 

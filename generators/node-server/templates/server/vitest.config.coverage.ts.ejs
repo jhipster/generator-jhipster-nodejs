@@ -1,0 +1,40 @@
+import { defineConfig } from 'vitest/config';
+import type { BaseCoverageOptions } from 'vitest/node';
+
+type IgnoredNode = Parameters<NonNullable<BaseCoverageOptions['ignoreNode']>>[0];
+
+/** The name of an identifier, or of the property of an import (imported.Type). */
+const nameOf = (node: IgnoredNode): string | undefined =>
+  node.type === 'MemberExpression' ? nameOf(node.property) : node.type === 'Identifier' ? node.name : undefined;
+
+/**
+ * The metadata of the decorators (emitDecoratorMetadata), typeof Type === "undefined" ? Object : Type, is written by the
+ * compiler: no test reaches its first branch.
+ */
+const isDecoratorMetadata = (node: IgnoredNode): boolean =>
+  node.type === 'ConditionalExpression' &&
+  nameOf(node.consequent) === 'Object' &&
+  node.test.type === 'BinaryExpression' &&
+  node.test.operator === '===' &&
+  node.test.right.type === 'Literal' &&
+  node.test.right.value === 'undefined' &&
+  node.test.left.type === 'UnaryExpression' &&
+  node.test.left.operator === 'typeof' &&
+  nameOf(node.alternate) !== undefined &&
+  nameOf(node.alternate) === nameOf(node.test.left.argument);
+
+// The coverage of the server by its unit and its end-to-end tests, in one run: it fails under 100%. The lcov report is read
+// by SonarQube.
+export default defineConfig({
+  test: {
+    projects: ['./vitest.config.ts', './vitest.config.e2e.ts'],
+    coverage: {
+      include: ['src/**/*.ts'],
+      // The specs next to the code are tests, not code to cover.
+      exclude: ['src/**/*.spec.ts'],
+      reporter: ['text', 'lcov'],
+      thresholds: { 100: true },
+      ignoreNode: (node, type) => type === 'branch' && isDecoratorMetadata(node),
+    },
+  },
+});

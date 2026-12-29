@@ -8,6 +8,7 @@ export * from './entity-paths.js';
 export * from './entity-authorities.js';
 export * from './validators.js';
 export * from './imports.js';
+export * from './needles.js';
 export * from './test-samples.js';
 export * from './criteria.js';
 export * from './sort.js';

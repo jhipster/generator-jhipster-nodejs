@@ -97,6 +97,13 @@ describe('<%- entityClass %>Controller', () => {
     <%_ } _%>
       }),
     );
+    <%_ if (keptField) { _%>
+
+    const cleared = bodyOf({ <%- pk %>: id });
+    service.findById.mockResolvedValueOnce(cleared);
+    await controller.putId(id, cleared);
+    expect(service.update).toHaveBeenLastCalledWith(expect.objectContaining({ <%- pk %>: id, <%- keptField[0] %>: null }));
+    <%_ } _%>
   });
   <%_ } _%>
 <%_ } _%>

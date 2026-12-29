@@ -48,7 +48,7 @@ class Timer {
   }
 
   get maxMeanCount(): MaxMeanCount {
-    return { max: this.max, mean: this.count ? this.total / this.count : 0, count: this.count };
+    return { max: this.max, mean: this.total / this.count, count: this.count };
   }
 }
 

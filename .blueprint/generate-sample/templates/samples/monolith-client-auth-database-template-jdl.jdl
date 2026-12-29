@@ -40,3 +40,8 @@ entity License {
     // mynumber Double
 }
 
+// Without the methods that write: the server is covered without them too.
+@readOnly
+entity Country {
+    code String required
+}

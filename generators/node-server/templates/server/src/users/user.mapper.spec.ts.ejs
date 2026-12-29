@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+<%_ if (generateUserRegistration || databaseTypeMongodb) { _%>
 import { instanceToPlain } from 'class-transformer';
 
+<%_ } _%>
 import { Authority } from './authority.entity.ts';
-import { Managed<%- userLoginVmClass %>, <%- user.dtoClass %> } from './dto/user.dto.ts';
+import { <%- generateUserRegistration ? `Managed${userLoginVmClass}, ` : '' %><%- user.dtoClass %> } from './dto/user.dto.ts';
 import { <%- user.persistClass %> } from './user.entity.ts';
 import { UserMapper } from './user.mapper.ts';
 
@@ -21,10 +23,21 @@ describe('UserMapper', () => {
     expect(UserMapper.fromDTOtoEntity(null)).toBeUndefined();
     expect(UserMapper.fromEntityToDTO(undefined)).toBeUndefined();
   });
+<%_ if (databaseTypeMongodb) { _%>
+
+  it('gives the id of a user as a text in a response', () => {
+    for (const id of ['000000000000000000000001', { toHexString: () => '000000000000000000000001' }]) {
+      const user = Object.assign(new <%- user.dtoClass %>(), { <%- user.primaryKey.name %>: id });
+      expect(instanceToPlain(user)).toMatchObject({ <%- user.primaryKey.name %>: '000000000000000000000001' });
+    }
+  });
+<%_ } _%>
+<%_ if (generateUserRegistration) { _%>
 
   it('never gives the password of a user registering in a response', () => {
     const user = Object.assign(new Managed<%- userLoginVmClass %>(), { login: 'user', password: 'its password' });
     expect(instanceToPlain(user)).toMatchObject({ login: 'user' });
     expect(instanceToPlain(user)).not.toHaveProperty('password');
   });
+<%_ } _%>
 });

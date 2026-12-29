@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.ts';
+import { configureApp } from '../src/app.config.ts';
+import { <%- user.dtoClass %> } from '../src/users/dto/user.dto.ts';
+import { UserService } from '../src/users/user.service.ts';
+
+describe('JWT authentication', () => {
+  let app: INestApplication;
+  let service: UserService;
+  let user: <%- user.dtoClass %>;
+
+  const username = 'jwt-user';
+  const password = 'jwtPassword';
+
+  beforeEach(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    configureApp(app);
+    await app.init();
+    service = moduleFixture.get<UserService>(UserService);
+    user = await service.saveWithPassword(
+      { login: username, email: 'jwt-user@localhost', activated: true, authorities: ['ROLE_USER'] },
+      password,
+      username,
+    );
+  });
+
+  afterEach(async () => {
+    const left = await service.findByFields({ where: { login: username } });
+    if (left) {
+      await service.delete(left);
+    }
+    await app?.close();
+  });
+
+  const login = async (loginPassword = password): Promise<string> =>
+    (await request(app.getHttpServer()).post('/api/authenticate').send({ username, password: loginPassword, rememberMe: true }).expect(200))
+      .body.id_token;
+
+  const account = (token: string): request.Test => request(app.getHttpServer()).get('/api/account').set('Authorization', `Bearer ${token}`);
+
+  it('takes the token of a login, whatever the other changes of its user', async () => {
+    const token = await login();
+    await account(token).expect(200);
+    await request(app.getHttpServer())
+      .post('/api/account')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ login: username, email: 'jwt-user@localhost', firstName: 'Ana' })
+      .expect(200);
+    const { body } = await account(token).expect(200);
+    expect(body).toMatchObject({ login: username, firstName: 'Ana' });
+  });
+
+  it('refuses the token of a user deactivated or removed at its next request', async () => {
+    const token = await login();
+    await service.save({ ...user, activated: false }, 'admin');
+    await account(token)
+      .expect(401)
+      .expect('WWW-Authenticate', /^Bearer error="invalid_token"/);
+
+    await service.save({ ...user, activated: true }, 'admin');
+    await account(token).expect(200);
+    await service.delete((await service.findByFields({ where: { login: username } }))!);
+    await account(token).expect(401);
+    // The token is not the one of another user of the same login.
+    await service.saveWithPassword(
+      { login: username, email: 'jwt-user@localhost', activated: true, authorities: ['ROLE_USER'] },
+      password,
+      username,
+    );
+    await account(token).expect(401);
+  });
+
+  it('refuses the tokens given before the password is changed, the one of the change included', async () => {
+    const token = await login();
+    const otherToken = await login();
+    await request(app.getHttpServer())
+      .post('/api/account/change-password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: password, newPassword: 'changedPassword' })
+      .expect(200);
+
+    await account(token).expect(401);
+    await account(otherToken).expect(401);
+    await account(await login('changedPassword')).expect(200);
+  });
+
+  it('refuses the tokens given before the password is reset', async () => {
+    const token = await login();
+    await service.save({ ...user, resetKey: 'jwtResetKey', resetDate: new Date() }, 'system');
+    await account(token).expect(200);
+    await request(app.getHttpServer())
+      .post('/api/account/reset-password/finish')
+      .send({ key: 'jwtResetKey', newPassword: 'resetPassword' })
+      .expect(200);
+
+    await account(token).expect(401);
+    await account(await login('resetPassword')).expect(200);
+  });
+
+  it('refuses the tokens given before the authorities of the user change', async () => {
+    const token = await login();
+    await service.save({ ...user, authorities: ['ROLE_USER', 'ROLE_ADMIN'] }, 'admin');
+    await account(token).expect(401);
+  });
+
+  it('refuses a token without the credentials of its user', async () => {
+    await account(app.get(JwtService).sign({ sub: username, auth: 'ROLE_USER', userId: user.id })).expect(401);
+  });
+});

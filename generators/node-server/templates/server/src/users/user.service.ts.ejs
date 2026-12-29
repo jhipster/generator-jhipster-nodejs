@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityMetadata, FindManyOptions, FindOneOptions, <%- databaseTypeMongodb ? 'FindOptionsWhere' : 'In' %>, Repository } from 'typeorm';
+import { FindManyOptions, FindOneOptions, <%- databaseTypeMongodb ? 'FindOptionsWhere' : 'In' %>, Repository } from 'typeorm';
 import { Authority } from './authority.entity.ts';
 import { <%- user.persistClass %> } from './user.entity.ts';
 import { PublicUserDTO, <%- user.dtoClass %> } from './dto/user.dto.ts';
@@ -33,11 +33,6 @@ export class UserService {
 <%_ } _%>
     ) {}
 
-    /** The TypeORM metadata of the user, the sort of the user lists is validated with. */
-    get metadata(): EntityMetadata {
-        return this.userRepository.metadata;
-    }
-
     async findById(id: <%- user.primaryKey.tsType %>): Promise<<%- user.dtoClass %> | undefined> {
         const result = await this.userRepository.findOneBy({ id });
         return UserMapper.fromEntityToDTO(result)
@@ -64,7 +59,7 @@ export class UserService {
 <%_ if (typeormRelationsSupport) { _%>
           { ...options, relations },
 <%_ } else { _%>
-          { ...options, order: documentOrder(this.metadata, options.order) },
+          { ...options, order: documentOrder(this.userRepository.metadata, options.order) },
 <%_ } _%>
         );
         return [users.map(user => UserMapper.fromEntityToDTO(user)), count];
@@ -78,7 +73,7 @@ export class UserService {
         const [users, count] = await this.userRepository.findAndCount({
           ...options,
 <%_ if (databaseTypeMongodb) { _%>
-          order: documentOrder(this.metadata, options.order),
+          order: documentOrder(this.userRepository.metadata, options.order),
 <%_ } _%>
           where: { activated: true },
         });

@@ -39,6 +39,11 @@ export default class extends ClientSpringBootGenerator {
                 'shared/jhipster/metrics.spec.ts',
               ],
             }),
+            clientApplicationTemplatesBlock({
+              // The login with a session remembering the user, which JHipster has no test of.
+              condition: ctx => ctx.clientFrameworkAngular && ctx.authenticationTypeSession && ctx.authenticationUsesRememberMe,
+              templates: ['core/auth/auth-session.service.spec.ts'],
+            }),
           ],
           context: application,
         });

@@ -24,6 +24,7 @@ describe('column transformers', () => {
     expect(durationTransformer.to('PT1H30M')).toBe('5400000000000');
     expect(durationTransformer.from('5400000000000')).toBe('PT1H30M');
     expect(durationTransformer.to(null)).toBeNull();
+    expect(durationTransformer.from(null)).toBeNull();
   });
 
   it.each([

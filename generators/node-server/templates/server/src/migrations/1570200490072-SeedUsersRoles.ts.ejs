@@ -1,5 +1,7 @@
 <%_ const UserEntity = user.persistClass;
     const anyProfile = initialUsers.some(({ profiles }) => profiles);
+    // Whether an initial user has no password, the one of nobody.
+    const anyWithoutPassword = initialUsers.some(({ password, passwordHash }) => !password && !passwordHash);
     // The access of an initial user, the hash of a password only when it is not known: a known one is encoded with the rounds
     // of the configuration. A $2y$ hash, the same as a $2b$ one, has the prefix the bcrypt of Node.js reads.
     const access = ({ activated, password, passwordHash }) => ({
@@ -8,14 +10,20 @@
       passwordHash: password ? undefined : passwordHash?.replace(/^\$2y\$/, () => '$2b$'),
     });
 _%>
+<%_ if (anyWithoutPassword) { _%>
 import { randomBytes } from 'crypto';
 
+<%_ } _%>
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import { <%- UserEntity %> } from '../users/user.entity.ts';
-import { config<%- anyProfile ? ', isProfileActive' : '' %> } from '../config.ts';
+import { config } from '../config.ts';
 import { encodePassword } from '../auth/password-util.ts';
 import { Authority } from '../users/authority.entity.ts';
+<%_ if (anyProfile) { _%>
+import { inActiveProfiles, type InitialUserAccess } from './support/initial-users.ts';
+<%_ } _%>
 
+<%_ if (!anyProfile) { _%>
 /** The access of an initial user: its password as a text, encoded once stored, or its BCrypt hash. A user without one cannot log in. */
 interface InitialUserAccess {
   activated: boolean;
@@ -23,6 +31,7 @@ interface InitialUserAccess {
   passwordHash?: string;
 }
 
+<%_ } _%>
 /** A user the application is created with. */
 type InitialUser = Pick<<%- UserEntity %>, 'login' | 'firstName' | 'lastName' | 'email' | 'langKey'> &
   InitialUserAccess & {
@@ -49,21 +58,6 @@ const initialUsers: InitialUser[] = [
   },
 <%_ } _%>
 ];
-<%_ if (anyProfile) { _%>
-
-/** An initial user with its access in the active profiles: a profile giving a password replaces the one of the user. */
-const inActiveProfiles = ({ profiles = {}, ...user }: InitialUser): InitialUser =>
-  Object.entries(profiles)
-    .filter(([profile]) => isProfileActive(profile))
-    .reduce<InitialUser>(
-      (values, [, access]) => ({
-        ...values,
-        ...(access.password || access.passwordHash ? { password: undefined, passwordHash: undefined } : {}),
-        ...access,
-      }),
-      user,
-    );
-<%_ } _%>
 
 /** The authorities and the users the application is created with, based on the ones of the JHipster reference application. */
 export class SeedUsersRoles1570200490072 implements MigrationInterface {
@@ -80,8 +74,10 @@ export class SeedUsersRoles1570200490072 implements MigrationInterface {
     const users = await Promise.all(
       initialUsers<%- anyProfile ? '.map(inActiveProfiles)' : '' %>.map(async ({ password, passwordHash, authorities: roles, ...user }): Promise<<%- UserEntity %>> => ({
         ...user,
+<%_ if (anyWithoutPassword) { _%>
         // Without a password, the one of nobody.
-        password: passwordHash ?? (await encodePassword(password ?? randomBytes(32).toString('hex'), rounds)),
+<%_ } _%>
+        password: passwordHash ?? (await encodePassword(<%- anyWithoutPassword ? "password ?? randomBytes(32).toString('hex')" : 'password!' %>, rounds)),
         authorities: roles.map(name => authorities.get(name)!),
         imageUrl: '',
         createdBy: 'system',

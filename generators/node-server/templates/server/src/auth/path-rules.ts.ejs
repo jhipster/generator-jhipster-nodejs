@@ -67,7 +67,11 @@ export function isFirewallRejected(method: string, url: string): boolean {
   return !FIREWALL_METHODS.includes(method) || path.includes('//') || path.includes(';') || /%25/.test(path);
 }
 
+/** Whether a rule is the one of a method and a path. */
+export const isRuleOf = ({ methods, path: paths }: Pick<PathRule, 'methods'> & { path: RegExp }, method: string, path: string): boolean =>
+  (!methods || methods.includes(method)) && paths.test(path);
+
 /** The access of a request, by the first rule matching it, undefined when none does. */
 export function pathAccess(method: string, path: string): PathAccess | undefined {
-  return PATH_MATCHERS.find(rule => (!rule.methods || rule.methods.includes(method)) && rule.path.test(path))?.access;
+  return PATH_MATCHERS.find(rule => isRuleOf(rule, method, path))?.access;
 }

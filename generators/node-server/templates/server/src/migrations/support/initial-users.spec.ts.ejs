@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+
+import { inActiveProfiles } from './initial-users.ts';
+
+describe('inActiveProfiles', () => {
+  const user = { login: 'user', activated: false, passwordHash: 'hash' };
+
+  it('keeps the access of a user without one in an active profile', () => {
+    expect(inActiveProfiles(user)).toEqual(user);
+    expect(inActiveProfiles({ ...user, profiles: { inactive: { password: 'known' } } })).toEqual(user);
+  });
+
+  it('gives a user its access in the active profiles, a password replacing the one of the user', () => {
+    expect(inActiveProfiles({ ...user, profiles: { test: { activated: true } } })).toEqual({ ...user, activated: true });
+    expect(inActiveProfiles({ ...user, profiles: { test: { password: 'known' } } })).toEqual({
+      login: 'user',
+      activated: false,
+      password: 'known',
+      passwordHash: undefined,
+    });
+  });
+});

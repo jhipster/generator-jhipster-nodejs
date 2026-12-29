@@ -1,9 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
+import { availableParallelism, cpus } from 'os';
+import type * as osModule from 'os';
 import { of } from 'rxjs';
 import { MetricsInterceptor, MetricsService } from './metrics.ts';
 
+vi.mock('os', async importOriginal => {
+  const os = await importOriginal<typeof osModule>();
+  return { ...os, cpus: vi.fn(os.cpus) };
+});
+
 describe('MetricsService', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('should give the requests by status and by endpoint, like the jhimetrics endpoint', () => {
     const metricsService = new MetricsService();
     metricsService.recordRequest('GET', '/api/regions/:id', 200, 10);
@@ -30,6 +41,26 @@ describe('MetricsService', () => {
     expect(metrics.process.cpuCount).toBeGreaterThan(0);
     expect(metrics.process.cpuUsage).toBeGreaterThanOrEqual(0);
     expect(metrics.process.startTime).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('should give the processor use since the previous call, none without time between them', () => {
+    const times = { user: 10, nice: 0, sys: 0, idle: 30, irq: 0 };
+    const cpu = { model: '', speed: 0 };
+    // One reading of the clock and of the processors when it is created, then one for each call.
+    const later = { ...cpu, times: { ...times, user: 20, idle: 60 } };
+    vi.mocked(cpus)
+      .mockReturnValueOnce([{ ...cpu, times }])
+      .mockReturnValueOnce([{ ...cpu, times }])
+      .mockReturnValueOnce([later]);
+    const time = vi.spyOn(process.hrtime, 'bigint').mockReturnValue(0n);
+    const usage = vi.spyOn(process, 'cpuUsage').mockReturnValue({ user: 0, system: 0 });
+    const metricsService = new MetricsService();
+    expect(metricsService.nodeMetrics().process).toMatchObject({ cpuUsage: 0, systemCpuUsage: 0 });
+
+    // A second later: half of it used by the process, a quarter of the time of the processor by the system.
+    time.mockReturnValue(1_000_000_000n);
+    usage.mockReturnValue({ user: 400_000, system: 100_000 });
+    expect(metricsService.nodeMetrics().process).toMatchObject({ cpuUsage: 0.5 / availableParallelism(), systemCpuUsage: 0.25 });
   });
 
   it('should give the requests in the format of Prometheus, like the timer of Micrometer', async () => {

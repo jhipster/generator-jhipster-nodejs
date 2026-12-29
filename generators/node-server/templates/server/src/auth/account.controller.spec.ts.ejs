@@ -1,0 +1,18 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { AccountController } from './account.controller.ts';
+
+describe('AccountController', () => {
+  it('gives the account with its names, empty when it has none', async () => {
+    const getAccount = vi.fn();
+    const controller = new AccountController(...([{ getAccount }] as unknown as ConstructorParameters<typeof AccountController>));
+    const account = (): Promise<unknown> => Promise.resolve(controller.getAccount({ id: '1', login: 'user' } as never));
+
+    getAccount.mockReturnValueOnce({ login: 'user', firstName: 'Ana', lastName: 'Silva' });
+    expect(await account()).toEqual({ login: 'user', firstName: 'Ana', lastName: 'Silva' });
+    getAccount.mockReturnValueOnce({ login: 'user' });
+    expect(await account()).toEqual({ login: 'user', firstName: '', lastName: '' });
+    getAccount.mockReturnValueOnce(undefined);
+    expect(await account()).toBeUndefined();
+  });
+});
