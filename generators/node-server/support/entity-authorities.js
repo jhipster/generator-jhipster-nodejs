@@ -30,26 +30,20 @@ export const entityRoles = entity => {
   };
 };
 
-/** The authorities of an entity without the spaces around each role, which JHipster compares as they are written. */
-const trimmedAuthorities = ({ entityAuthority, entityReadAuthority, entityAuthorityFromDefault }) => ({
-  entityAuthority: entityAuthority && rolesOf(entityAuthority.split(',')).join(','),
-  entityReadAuthority: entityReadAuthority && rolesOf(entityReadAuthority.split(',')).join(','),
-  entityAuthorityFromDefault,
-});
-
 /**
- * The mutations of a relationship, by the readers of its entity: the properties of the related record it shows, its id and
- * its display field (the other entity field); the readers who cannot read the related entity; and whether the responses
- * then give the related record by the properties shown only, to everyone. They do when the entity declares who only reads
- * it (@EntityReadAuthority), as it is then made to be read by them. The built-in User and Authority are left as they are.
+ * The mutations of a relationship, the ones JHipster prepares for the REST resources of Spring Boot, by the same names: the
+ * properties of the related record it shows, its id and its display field (the other entity field); the readers who cannot
+ * read the related entity; and whether the responses then give the related record by the properties shown only, to everyone.
+ * They do when the entity declares who only reads it (@EntityReadAuthority), as it is then made to be read by them. The
+ * built-in User and Authority are left as they are.
  */
 export const relatedEntityReaders = (entity, { otherEntity, otherEntityField }) => {
-  const nodejsShownProperties = [...new Set([otherEntity.primaryKey?.name, otherEntityField].filter(Boolean))];
-  if (otherEntity.builtInUser || otherEntity.builtInAuthority || otherEntity.embedded) return { nodejsShownProperties };
-  const readers = getReadersWithoutRelatedEntity(trimmedAuthorities(entity), trimmedAuthorities(otherEntity));
+  const relatedEntityJsonProperties = [...new Set([otherEntity.primaryKey?.name, otherEntityField].filter(Boolean))];
+  if (otherEntity.builtInUser || otherEntity.builtInAuthority || otherEntity.embedded) return { relatedEntityJsonProperties };
+  const readersWithoutRelatedEntity = getReadersWithoutRelatedEntity(entity, otherEntity);
   return {
-    nodejsShownProperties,
-    nodejsReadersWithoutRelated: readers,
-    nodejsRelatedRestricted: Boolean(readers) && entity.entityReadAuthority !== undefined,
+    relatedEntityJsonProperties,
+    readersWithoutRelatedEntity,
+    relatedEntityRestricted: readersWithoutRelatedEntity !== undefined && entity.entityReadAuthority !== undefined,
   };
 };

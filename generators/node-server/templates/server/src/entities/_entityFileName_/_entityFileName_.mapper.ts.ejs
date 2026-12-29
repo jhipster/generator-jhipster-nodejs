@@ -3,7 +3,7 @@
     // Based on the DTOs of the JHipster reference application, a stored relationship gives the related record by its id
     // and its display field only (the other entity field), not the whole record: a related user without its account. So does
     // the one of an entity some readers of this one cannot read (support/entity-authorities.js), without a DTO too.
-    const shownRelationships = persistableRelationships.filter(relationship => dtoMapstruct || relationship.nodejsRelatedRestricted);
+    const shownRelationships = persistableRelationships.filter(relationship => dtoMapstruct || relationship.relatedEntityRestricted);
 _%>
 <%_ if (shownRelationships.length > 0) { _%>
 import { relatedOf } from '../../common/reference-by-id.ts';
@@ -42,7 +42,7 @@ export class <%- entityClass %>Mapper {
 <%_ if (shownRelationships.length > 0) { _%>
     return Object.assign(new <%- dtoClass %>(), entity, {
   <%_ for (const relationship of shownRelationships) { _%>
-    <%_ const keys = relationship.nodejsShownProperties.map(key => `'${key}'`).join(', '); _%>
+    <%_ const keys = relationship.relatedEntityJsonProperties.map(key => `'${key}'`).join(', '); _%>
     <%_ if (relationship.collection) { _%>
       <%- relationship.propertyName %>: entity.<%- relationship.propertyName %>?.map(related => relatedOf(related, [<%- keys %>])),
     <%_ } else { _%>

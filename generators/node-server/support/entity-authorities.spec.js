@@ -63,34 +63,27 @@ describe('relatedEntityReaders', () => {
 
   it('should restrict the related record of an entity declaring who only reads it', () => {
     expect(relatedEntityReaders(entity, { otherEntity, otherEntityField: 'name' })).toEqual({
-      nodejsShownProperties: ['id', 'name'],
-      nodejsReadersWithoutRelated: 'ROLE_USER',
-      nodejsRelatedRestricted: true,
+      relatedEntityJsonProperties: ['id', 'name'],
+      readersWithoutRelatedEntity: 'ROLE_USER',
+      relatedEntityRestricted: true,
     });
     expect(relatedEntityReaders({ ...entity, entityReadAuthority: '' }, { otherEntity, otherEntityField: 'id' })).toEqual({
-      nodejsShownProperties: ['id'],
-      nodejsReadersWithoutRelated: 'any authenticated user',
-      nodejsRelatedRestricted: true,
+      relatedEntityJsonProperties: ['id'],
+      readersWithoutRelatedEntity: 'any authenticated user',
+      relatedEntityRestricted: true,
     });
   });
 
   it('should only tell the readers of an entity declaring none', () => {
     expect(relatedEntityReaders({ entityAuthority: 'ROLE_USER' }, { otherEntity })).toMatchObject({
-      nodejsReadersWithoutRelated: 'ROLE_USER',
-      nodejsRelatedRestricted: false,
+      readersWithoutRelatedEntity: 'ROLE_USER',
+      relatedEntityRestricted: false,
     });
-  });
-
-  it('should ignore the spaces around the roles', () => {
-    const readBySome = { entityAuthority: 'ROLE_ADMIN', entityReadAuthority: 'ROLE_USER, ROLE_NURSE' };
-    const relatedEntity = { ...otherEntity, entityReadAuthority: 'ROLE_NURSE , ROLE_USER' };
-    expect(relatedEntityReaders(readBySome, { otherEntity: relatedEntity }).nodejsReadersWithoutRelated).toBeUndefined();
-    expect(relatedEntityReaders(readBySome, { otherEntity }).nodejsReadersWithoutRelated).toBe('ROLE_USER, ROLE_NURSE');
   });
 
   it('should leave the built-in entities as they are', () => {
     expect(relatedEntityReaders(entity, { otherEntity: { ...otherEntity, builtInUser: true }, otherEntityField: 'login' })).toEqual({
-      nodejsShownProperties: ['id', 'login'],
+      relatedEntityJsonProperties: ['id', 'login'],
     });
   });
 });
