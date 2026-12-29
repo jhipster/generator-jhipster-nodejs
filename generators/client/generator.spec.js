@@ -65,6 +65,22 @@ describe('SubGenerator client of nodejs JHipster blueprint', () => {
     });
   });
 
+  describe('with a session', () => {
+    beforeAll(() =>
+      helpers
+        .run(BLUEPRINT_NAMESPACE)
+        .withJHipsterConfig({ authenticationType: 'session' })
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint()
+        .withBlueprintConfig({}),
+    );
+
+    it('should test the login remembering the user', () => {
+      result.assertFileContent('client/src/app/core/auth/auth-session.service.spec.ts', '&remember-me=${rememberMe}');
+    });
+  });
+
   describe('admin screens', () => {
     const run = config =>
       helpers

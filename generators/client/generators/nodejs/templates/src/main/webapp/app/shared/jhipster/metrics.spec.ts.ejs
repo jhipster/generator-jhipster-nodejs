@@ -23,6 +23,13 @@ describe('metrics', () => {
     expect(sections.map(section => section.id)).toEqual(['nodeMetrics']);
   });
 
+  it('should sort the codes of the requests', () => {
+    const values = { max: 12, mean: 5, count: 1 };
+    const [, { tables }] = toMetrics([{ ...metrics, requests: { all: { count: 2 }, percode: { '404': values, '200': values } } }]);
+
+    expect(tables[0].rows.map(([code]) => code.text)).toEqual(['200', '404']);
+  });
+
   it('should give the heap, with the spaces of V8 in its details', () => {
     const [{ items, details }] = toMetrics([metrics])[0].blocks;
 

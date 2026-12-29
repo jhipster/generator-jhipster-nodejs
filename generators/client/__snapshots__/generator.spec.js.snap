@@ -344,6 +344,9 @@ exports[`SubGenerator client of nodejs JHipster blueprint > run > should match t
   "client/src/app/core/auth/state-storage.service.ts": {
     "stateCleared": "modified",
   },
+  "client/src/app/core/auth/user-route-access.service.spec.ts": {
+    "stateCleared": "modified",
+  },
   "client/src/app/core/auth/user-route-access.service.ts": {
     "stateCleared": "modified",
   },
