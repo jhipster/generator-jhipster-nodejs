@@ -82,8 +82,8 @@ export interface JsonMigrationDataColumn {
  * of a many-to-many relationship as TypeORM creates it. A foreign key is known by its column (baseColumnNames), its name
  * being the one TypeORM gives it. addNotNullConstraint is refused while a row has no value in its columns. loadData loads the rows of a JSON file of the folder of the migrations (file, a list of
  * objects, the values by the name of their column, as the API exchanges them) into a table that has none. loadUpdateData
- * gives the values of the rows of such a file to the rows of a table, in the order of its primary key, the ones without a
- * value in those columns.
+ * gives the values of the rows of such a file to the rows of a table, in the order of its primary key, in the
+ * columns a row has no value of.
  */
 export type JsonMigrationChange =
   | { createTable: { tableName: string; columns: JsonMigrationColumn[]; relationUniques?: string[] } }

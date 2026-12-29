@@ -463,8 +463,9 @@ export const loadData = async (
 /**
  * Gives the rows of a table the values of rows, like the loadUpdateData of Liquibase, but by their order, the primary keys
  * the database generated not being known: the row of each number, in the order of the primary key of the table, gets the
- * values of the row of that number. A row of the table with a value in one of the columns already keeps it, and the rows
- * the table does not have are left out. Returns the number of rows updated.
+ * values of the row of that number. A value a row of the table already has is kept, and so is a column without a value when
+ * the one to give it is unique and of another row. The rows the table does not have are left out. Returns the number of rows
+ * updated.
  */
 export const loadUpdateData = async (
   queryRunner: QueryRunner,
@@ -475,26 +476,35 @@ export const loadUpdateData = async (
 ): Promise<number> => {
   const { driver } = queryRunner.connection;
   const escape = (name: string): string => driver.escape(name);
-  const empty = columns.map(column => `${escape(column.name)} IS NULL`).join(' AND ');
-  const keys = (await queryRunner.query(
-    `SELECT ${escape(primaryKey)} AS ${escape('id')} FROM ${escape(tableName)} ORDER BY ${escape(primaryKey)}`,
-  )) as { id: unknown }[];
+  const selected = [`${escape(primaryKey)} AS ${escape('id')}`, ...columns.map(({ name }, index) => `${escape(name)} AS ${escape(`c${index}`)}`)];
+  const existing = (await queryRunner.query(
+    `SELECT ${selected.join(', ')} FROM ${escape(tableName)} ORDER BY ${escape(primaryKey)}`,
+  )) as Record<string, unknown>[];
+  const table = (await queryRunner.getTable(tableName))!;
+  const uniqueNames = new Set(
+    [...table.uniques, ...table.indices.filter(({ isUnique }) => isUnique)]
+      .filter(({ columnNames }) => columnNames.length === 1)
+      .map(({ columnNames }) => columnNames[0]),
+  );
+  // The values the rows have in each unique column.
+  const taken = new Map(
+    columns.flatMap(({ name }, index) => (uniqueNames.has(name) ? [[name, new Set(existing.map(row => String(row[`c${index}`])))]] : [])),
+  );
   const valuesOf = await rowReader(queryRunner, columns);
   let updated = 0;
-  for (const [index, row] of rows.entries()) {
-    if (index >= keys.length) break;
+  for (const [index, row] of rows.slice(0, existing.length).entries()) {
+    const values = valuesOf(row);
     // A reference to a row the other table does not have is left out.
-    const given = Object.entries(valuesOf(row)).filter(([, value]) => value !== undefined);
+    const given = columns
+      .filter((_column, column) => existing[index][`c${column}`] === null)
+      .map(({ name }): [string, unknown] => [name, values[name]])
+      .filter(([name, value]) => value !== undefined && !taken.get(name)?.has(String(value)));
     if (given.length === 0) continue;
-    const unfilled = await countRows(queryRunner, tableName, `${escape(primaryKey)} = ${driver.createParameter('id', 0)} AND ${empty}`, [
-      keys[index].id,
-    ]);
-    if (unfilled === 0) continue;
     await queryRunner.query(
       `UPDATE ${escape(tableName)} SET ${given
         .map(([name], parameter) => `${escape(name)} = ${driver.createParameter(name, parameter)}`)
         .join(', ')} WHERE ${escape(primaryKey)} = ${driver.createParameter('id', given.length)}`,
-      [...given.map(([, value]) => value), keys[index].id],
+      [...given.map(([, value]) => value), existing[index].id],
     );
     updated++;
   }

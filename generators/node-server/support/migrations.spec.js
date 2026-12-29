@@ -1103,6 +1103,51 @@ describe('the required fields an update adds', () => {
       `UpdatedEntityRequiredFieldsPatient${timestamp + 500}`,
     );
   });
+
+  it('fills and requires a join column after it is added, when it waits for the entity created again it references', () => {
+    const doctor = { name: 'Doctor', entityTableName: 'doctor', primaryKey: { name: 'id' }, fields: [], persistableRelationships: [] };
+    const relationship = {
+      relationshipName: 'doctor',
+      relationshipFieldName: 'doctor',
+      relationshipType: 'many-to-one',
+      otherEntity: doctor,
+      columnRequired: true,
+    };
+    const patient = {
+      ...entity,
+      primaryKey,
+      fields: [],
+      relationships: [relationship],
+      persistableRelationships: [relationship],
+      resetFakerSeed: () => {},
+    };
+    const migrationsOf = recreations =>
+      Object.values(
+        changelogMigrations(
+          {
+            operation: 'update',
+            changelogDate,
+            entityName: 'Patient',
+            previousEntity: { fields: [], relationships: [] },
+            addedFields: [],
+            removedFields: [],
+            addedRelationships: ['doctor'],
+            removedRelationships: [],
+            recreatedRelationships: [],
+          },
+          patient,
+          [patient, doctor],
+          recreations,
+          { databaseTypeSql: true },
+        ),
+      )
+        .filter(Boolean)
+        .map(migration => migration.timestamp);
+
+    expect(migrationsOf(new Map())).toEqual([timestamp + 1, timestamp + 2, timestamp + 500]);
+    const recreated = changelogDateToTimestamp('20240103000000') + MIGRATION_TIMESTAMP_OFFSET;
+    expect(migrationsOf(new Map([['Doctor', '20240103000000']]))).toEqual([recreated + 1, recreated + 300, recreated + 500]);
+  });
 });
 
 describe('the changes of an update changelog', () => {

@@ -592,13 +592,16 @@ export const fakeDataMigration = (entity, application, changelogDate = entity.ch
  * required, based on the fake data of the
  * JHipster reference application: run with the faker context only, after the migrations of the update, the columns added. Its rows,
  * src/migrations/fake-data/<changelogDate>-<table>.json, give the values of the added columns to the rows of the table in
- * the order of its primary key, the ones the fake data of its creation loaded in a new database: a row with a value in one
- * of them already keeps it. None for an entity without fake data, or without a column to give a value to: a field with a
+ * the order of its primary key, the ones the fake data of its creation loaded in a new database: a value a row already has
+ * is kept. None for an entity without fake data, or without a column to give a value to: a field with a
  * default value gives it to the rows.
- * @param {{ entity: any, changelogDate: string, addedFields: any[], requiredRelationships?: any[] }} changes the changes of the changelog (changelogChanges)
+ * @param {{ entity: any, changelogDate: string, addedFields: any[], addedRelationships?: any[], requiredRelationships?: any[], recreations?: Map<string, string> }} changes the changes of the changelog (changelogChanges), and the entities created again (entityRecreations)
  * @param {any} application the application
  */
-export const updatedFakeDataMigration = ({ entity, changelogDate, addedFields, requiredRelationships = [] }, application) => {
+export const updatedFakeDataMigration = (
+  { entity, changelogDate, addedFields, addedRelationships = [], requiredRelationships = [], recreations = new Map() },
+  application,
+) => {
   // A field with a default value gives it to the rows.
   const fields = addedFields.filter(field => !field.id && existingRowsValue(field) === undefined);
   if (fields.length + requiredRelationships.length === 0 || fakeDataCount(entity, application) === 0) return undefined;
@@ -617,9 +620,13 @@ export const updatedFakeDataMigration = ({ entity, changelogDate, addedFields, r
   );
   if (rows.every(row => Object.keys(row).length === 0)) return undefined;
   const file = `fake-data/${changelogDate}-${tableName}.json`;
+  const { runDate } = afterRecreations(changelogDate, referencedEntityNames(addedRelationships), recreations);
   return {
-    // After the fields and the relationships of the update.
-    ...migrationName('FakeData', entity.entityClass, changelogDate, { offset: MIGRATION_TIMESTAMP_OFFSET + 2 }),
+    // After the fields and the relationships of the update, and the fake data of the entities created again they reference.
+    ...migrationName('FakeData', entity.entityClass, changelogDate, {
+      runDate,
+      offset: MIGRATION_TIMESTAMP_OFFSET + (runDate ? 300 : 2),
+    }),
     comment: `Loads the fake data of the columns the update of the entity ${entity.entityClass} adds or makes required into its rows, in the order of its primary key, with the ${FAKE_DATA_CONTEXT} context only: the rows of ${file}, which can be edited. Not removed on the rollback.`,
     context: FAKE_DATA_CONTEXT,
     changes: [
@@ -836,15 +843,24 @@ const existingRowsValue = field => {
  * The migration of the not null constraints of the required fields and relationships an update changelog adds to an entity,
  * and of the relationships it makes required, apart from the ones adding their columns, which a table with rows would refuse: like the constraints changelog of Liquibase, it stops while a row has no
  * value. The join columns and the columns of the fields without a default value are the ones to fill before it
- * (columnsToFill). None without a column to make required.
- * @param {{ entity: any, changelogDate: string, addedFields: any[], requiredRelationships?: any[] }} changes the changes of the changelog (changelogChanges)
+ * (columnsToFill). It runs after the join columns, which wait for the entities created again they reference. None without a
+ * column to make required.
+ * @param {{ entity: any, changelogDate: string, addedFields: any[], addedRelationships?: any[], requiredRelationships?: any[], recreations?: Map<string, string> }} changes the changes of the changelog (changelogChanges), and the entities created again (entityRecreations)
  */
-export const updatedRequiredFieldsMigration = ({ entity, changelogDate, addedFields, requiredRelationships = [] }) => {
+export const updatedRequiredFieldsMigration = ({
+  entity,
+  changelogDate,
+  addedFields,
+  addedRelationships = [],
+  requiredRelationships = [],
+  recreations = new Map(),
+}) => {
   const requiredFields = addedFields.filter(field => field.fieldValidationRequired);
   if (requiredFields.length + requiredRelationships.length === 0) return undefined;
   const columnNames = fields => [...fields.map(field => fieldColumn(field).name), ...requiredRelationships.map(joinColumnName)];
+  const { runDate } = afterRecreations(changelogDate, referencedEntityNames(addedRelationships), recreations);
   return {
-    ...migrationName('UpdatedEntityRequiredFields', entity.entityClass, changelogDate),
+    ...migrationName('UpdatedEntityRequiredFields', entity.entityClass, changelogDate, { runDate }),
     comment: `Added the not null constraints of the required fields and relationships of the update of the entity ${entity.entityClass}, refused while a row has no value: fill the rows before it. Kept on the rollback, the ones of the migrations adding the columns dropping them.`,
     columnsToFill: columnNames(requiredFields.filter(field => existingRowsValue(field) === undefined)),
     changes: [changes.addNotNullConstraint(entity.entityTableName, columnNames(requiredFields))],

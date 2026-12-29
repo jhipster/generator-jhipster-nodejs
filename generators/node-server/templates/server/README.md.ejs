@@ -135,8 +135,8 @@ not cover them.
 
 An entity added later has its fake data like the others, and the fields added to an entity later have a migration of their
 own, of the same name at the date of their changelog: its rows give the values of the added columns to the rows of the
-table, in the order of its ids, the ones the fake data of its creation loaded in a new database. A row with a value in one of
-them already keeps it.
+table, in the order of its ids, the ones the fake data of its creation loaded in a new database. A value a row already
+has is kept.
 
 The migrations of the entities are data, like the changeSets of Liquibase: their `changes` and the ones of their
 `rollback`, named like the changes of a Liquibase changelog (`createTable`, `addColumn`, `dropColumn`,
