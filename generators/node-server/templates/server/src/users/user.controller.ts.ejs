@@ -170,6 +170,10 @@ export class UserController {
     const updated = await this.userService.update(
       {
         ...existing,
+<%_ if (generateUserRegistration) { _%>
+        // The key of the registration is of no use once the user is activated, here too: null clears the column.
+        ...(userDTO.activated ? { activationKey: null as unknown as undefined } : {}),
+<%_ } _%>
         login,
         firstName: userDTO.firstName,
         lastName: userDTO.lastName,

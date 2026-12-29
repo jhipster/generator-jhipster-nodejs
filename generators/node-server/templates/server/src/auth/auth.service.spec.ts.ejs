@@ -3,7 +3,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 
 import { AuthService } from './auth.service.ts';
 <%_ if (authenticationTypeJwt) { _%>
-import { type Payload, payloadAuthorities } from './payload.interface.ts';
+import { credentialsStamp, payloadAuthorities, type Payload } from './payload.interface.ts';
 <%_ } _%>
 
 describe('AuthService', () => {
@@ -82,6 +82,34 @@ describe('AuthService', () => {
     await expect(authService.authenticate('User@localhost', 'right')).resolves.toBe(user);
     expect(userService.findByFields).toHaveBeenNthCalledWith(1, { where: { email: 'user@localhost' } });
   });
+<%_ if (authenticationTypeJwt) { _%>
+
+  it('stamps the credentials like the tokens of the JHipster reference application, whatever the order of the authorities', () => {
+    const stamp = 'cJ-7oXCILsEvrPG1DXV5dQ';
+    expect(credentialsStamp({ password: 'hash', authorities: ['ROLE_USER', 'ROLE_ADMIN'] })).toBe(stamp);
+    expect(credentialsStamp({ password: 'hash', authorities: ['ROLE_ADMIN', 'ROLE_USER'] })).toBe(stamp);
+  });
+
+  it('gives the user of a token to the current credentials of an activated user only', async () => {
+    const credentials = credentialsStamp(user);
+    const payload = { sub: 'user', auth: '', userId: user.id, credentials } as unknown as Payload;
+    userService.findByFields.mockResolvedValueOnce(user);
+    await expect(authService.validateUser(payload)).resolves.toBe(user);
+
+    for (const changed of [
+      undefined,
+      { ...user, activated: false },
+      { ...user, id: 2 },
+      { ...user, password: 'hash of new' },
+      { ...user, authorities: ['ROLE_ADMIN'] },
+    ]) {
+      userService.findByFields.mockResolvedValueOnce(changed);
+      await expect(authService.validateUser(payload)).resolves.toBeUndefined();
+    }
+    userService.findByFields.mockResolvedValueOnce(user);
+    await expect(authService.validateUser({ ...payload, credentials: undefined })).resolves.toBeUndefined();
+  });
+<%_ } _%>
 
   it('answers 401 when the user is removed during its login', async () => {
     userService.findByFields.mockResolvedValueOnce(user).mockResolvedValue(undefined);

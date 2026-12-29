@@ -308,6 +308,11 @@ export const serverFiles = {
       condition: ctx => ctx.authenticationTypeJwt && ctx.generateBuiltInUserEntity,
       templates: ['src/auth/user.jwt.controller.ts', 'src/auth/user.jwt.controller.spec.ts', 'src/auth/dto/user-login.dto.ts'],
     },
+    {
+      path: SERVER_NODEJS_DIR,
+      condition: ctx => ctx.authenticationTypeJwt && ctx.generateUserManagement,
+      templates: ['e2e/jwt.e2e-spec.ts'],
+    },
   ],
   userManagement: [
     {

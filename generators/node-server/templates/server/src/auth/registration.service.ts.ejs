@@ -25,8 +25,8 @@ export class RegistrationService {
 
   /**
    * Based on the JHipster reference application, registers a user not activated, with the fields of the registration only,
-   * its login and mail in lower case, and an activation key (sent by mail): the not activated user of the same login or
-   * mail, if any, is removed first.
+   * its login and mail in lower case, and an activation key (sent by mail): the user of the same login or mail that
+   * registered and never activated its account, if any, is removed first.
    */
   async registerUser(newUser: <%- user.dtoClass %>): Promise<<%- user.dtoClass %>> {
     if (isPasswordLengthInvalid(newUser.password)) {
@@ -91,8 +91,9 @@ export class RegistrationService {
     }
   }
 
+  /** Removes a user still with its activation key: one deactivated by an administrator has none, and is kept. */
   private async removeNonActivatedUser(existingUser: <%- user.dtoClass %>): Promise<boolean> {
-    if (existingUser.activated) {
+    if (existingUser.activated || !existingUser.activationKey) {
       return false;
     }
     await this.userService.delete(existingUser);
