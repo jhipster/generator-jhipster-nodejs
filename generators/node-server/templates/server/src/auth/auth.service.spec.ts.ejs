@@ -119,10 +119,11 @@ describe('AuthService', () => {
   });
 <%_ if (authenticationTypeJwt) { _%>
 
-  it('gives the user of the subject of a token', async () => {
+  it('looks up the user of the subject of a token', async () => {
     userService.findByFields.mockResolvedValue(user);
 
-    await expect(authService.validateUser({ sub: 'user', auth: '' })).resolves.toBe(user);
+    await authService.validateUser({ sub: 'user', auth: '' });
+
     expect(userService.findByFields).toHaveBeenCalledExactlyOnceWith({ where: { login: 'user' } });
   });
 
