@@ -165,10 +165,12 @@ describe('a required column added to a table with rows', () => {
     ]);
   });
 
-  it('gives no row the reference another one has in a one-to-one relationship', async () => {
+  it.each(['constraint', 'index'])('gives no row the one-to-one reference of another one, unique by its %s', async unique => {
     await createTable(queryRunner, 'doctor', [{ name: 'id', type: Number, primary: true, generated: 'increment' }]);
     await queryRunner.query('INSERT INTO "doctor" ("id") VALUES (7), (9)');
-    await addColumns(queryRunner, 'patient', [{ name: 'doctorId', type: Number, nullable: true }], { relationUniques: ['doctorId'] });
+    const relationUniques = unique === 'constraint' ? ['doctorId'] : [];
+    await addColumns(queryRunner, 'patient', [{ name: 'doctorId', type: Number, nullable: true }], { relationUniques });
+    if (unique === 'index') await queryRunner.query('CREATE UNIQUE INDEX "patient_doctor" ON "patient" ("doctorId")');
     await queryRunner.query('UPDATE "patient" SET "doctorId" = 7 WHERE "id" = 2');
     const columns = [{ name: 'doctorId', type: Number, referencedTableName: 'doctor', referencedColumnName: 'id' }];
 
