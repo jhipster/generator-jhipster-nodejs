@@ -5,6 +5,10 @@ on:
     - cron: '0 0 * * 0'
 permissions:
   contents: read
+env:
+  # The wrapper (mvnw) downloads Maven itself from here: the mirror of the settings.xml of setup-runner is of the artifacts only.
+  # The same as in microservice-stack.yml: the cached Maven is found by this address.
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
 jobs:
   build-cache:
     runs-on: ubuntu-latest
@@ -18,6 +22,7 @@ jobs:
       - uses: jhipster/actions/setup-runner@v2
         with:
           node-version: 24
+          java-version: 21
           binary-dir: ${{ github.workspace }}/generator-jhipster-nodejs/cli/
       - uses: jhipster/actions/cache-npm-dependencies@v2
         with:
@@ -27,6 +32,9 @@ jobs:
       - run: cli.cjs generate-sample --all --skip-install
         continue-on-error: true
       - run: for sample in */; do (cd "$sample" && npm install) || true; done
+        continue-on-error: true
+      # Maven and the artifacts of the gateways, downloaded by the script the microservice-stack samples package them with.
+      - run: for mvnw in */*/mvnw; do (cd "$(dirname "$mvnw")" && npm run java:docker); done
         continue-on-error: true
       - uses: jhipster/actions/save-cache@v2
         if: always()
