@@ -1,10 +1,13 @@
+<%_ const { fieldValidateRulesPattern } = authority.primaryKey.fields[0]; _%>
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, MaxLength } from 'class-validator';
+import { IsNotEmpty, Matches, MaxLength } from 'class-validator';
 
 /** An authority, based on the authority of the JHipster reference application: its name, like ROLE_USER. */
 export class AuthorityDTO {
   @ApiProperty({ example: 'ROLE_USER', description: 'The name of the authority' })
   @IsNotEmpty()
   @MaxLength(50)
+  // The name is the id of the authority: a segment of its path.
+  @Matches(<%- JSON.stringify(`^(?:${fieldValidateRulesPattern})$`) %>)
   name!: string;
 }

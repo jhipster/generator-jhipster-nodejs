@@ -1024,7 +1024,7 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       const country = 'server/e2e/country.e2e-spec.ts';
       result.assertFileContent(country, '`/api/countries/${encodeURIComponent(entityMock.code)}`');
       result.assertFileContent(country, '`/api/countries/${encodeURIComponent(unknownId)}`');
-      result.assertFileContent(country, 'expect(decodeURI(response.headers.location)).toBe(`/api/countries/${entityMock.code}`)');
+      result.assertFileContent(country, 'expect(response.headers.location).toBe(`/api/countries/${encodeURIComponent(entityMock.code)}`)');
       result.assertFileContent('server/e2e/country.database.e2e-spec.ts', '`/api/countries/${encodeURIComponent(stored.code)}`');
       result.assertFileContent('server/e2e/city.e2e-spec.ts', '`/api/cities/${entityMock.id}`');
       result.assertNoFileContent('server/e2e/city.e2e-spec.ts', 'encodeURIComponent');

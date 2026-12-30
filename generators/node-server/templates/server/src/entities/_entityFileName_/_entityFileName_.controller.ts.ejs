@@ -157,7 +157,7 @@ export class <%- entityClass %>Controller {
 <%_ if (!readOnly) { _%>
 
   @PostMethod('/')
-  @AlertHeaders({ action: 'created', entityName: ENTITY_NAME, param: '<%- primaryKey.name %>', location: id => `/api/<%- entityApiUrl %>/${id}` })
+  @AlertHeaders({ action: 'created', entityName: ENTITY_NAME, param: '<%- primaryKey.name %>', location: id => `/api/<%- entityApiUrl %>/${<%- primaryKey.typeString && !primaryKey.autoGenerate ? 'encodeURIComponent(id)' : 'id' %>}` })
   <%_ if (nodejsWriteRoles) { _%>
   @Roles([<%- nodejsWriteRoles %>])
   <%_ } _%>
