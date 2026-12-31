@@ -1,0 +1,77 @@
+import { createRequire } from 'node:module';
+
+import { DataSource, EntitySchema, MssqlParameter } from 'typeorm';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { prepareMssql } from './mssql.ts';
+
+const driver = createRequire(import.meta.url)('mssql');
+
+const Event = new EntitySchema<{ id: number; day: string; time: string; at: Date; name: string }>({
+  name: 'event',
+  columns: {
+    id: { type: Number, primary: true },
+    day: { type: 'date' },
+    time: { type: 'time' },
+    at: { type: Date },
+    name: { type: String },
+  },
+});
+
+describe('the values of SQL Server', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** A data source of SQL Server, not connected to it: its queries are given to query. */
+  const dataSourceOf = async () => {
+    const dataSource = new DataSource({ type: 'mssql', driver, host: 'localhost', entities: [Event] });
+    const query = vi.fn(async (_sql: string, _parameters?: unknown[], _structured?: boolean) => Promise.resolve({ records: [] }));
+    const createQueryRunner = dataSource.driver.createQueryRunner.bind(dataSource.driver);
+    dataSource.driver.createQueryRunner = mode => Object.assign(createQueryRunner(mode), { query });
+    prepareMssql(dataSource);
+    await (dataSource as unknown as { buildMetadatas: () => Promise<void> }).buildMetadatas();
+    return { dataSource, query, columnOf: (name: string) => dataSource.getMetadata(Event).findColumnWithPropertyName(name)! };
+  };
+
+  it.each(['America/Sao_Paulo', 'Asia/Tokyo'])('are stored and read as they are, in the time zone %s', async timeZone => {
+    vi.stubEnv('TZ', timeZone);
+    const { dataSource, columnOf } = await dataSourceOf();
+    const at = new Date('2026-12-30T02:15:30.123Z');
+    for (const [name, value, stored] of [
+      ['day', '2020-02-29', new Date('2020-02-29T00:00:00Z')],
+      ['time', '10:20:30', new Date('1970-01-01T10:20:30Z')],
+      ['at', at, at],
+      ['name', '2020-02-29', '2020-02-29'],
+    ] as const) {
+      expect(dataSource.driver.preparePersistentValue(value, columnOf(name)), name).toEqual(stored);
+      expect(dataSource.driver.prepareHydratedValue(stored, columnOf(name)), name).toEqual(value);
+    }
+    for (const name of ['day', 'time', 'at']) {
+      expect(dataSource.driver.preparePersistentValue(null, columnOf(name)), name).toBeNull();
+      expect(dataSource.driver.prepareHydratedValue(null, columnOf(name)), name).toBeNull();
+    }
+  });
+
+  it('keep the milliseconds of the instants, in their columns and in the queries', async () => {
+    const { dataSource, query, columnOf } = await dataSourceOf();
+    expect(dataSource.driver.normalizeType(columnOf('at'))).toBe('datetime2');
+    expect(dataSource.driver.normalizeType(columnOf('day'))).toBe('date');
+    expect(dataSource.driver.mappedDataTypes).toMatchObject({ createDate: 'datetime2', createDateDefault: 'sysutcdatetime()' });
+
+    const at = new Date('2026-12-30T02:15:30.123Z');
+    await dataSource.createQueryRunner().query('SELECT @0, @1', [at, 7]);
+    expect(query.mock.lastCall![1]).toEqual([new MssqlParameter(at, 'datetime2'), 7]);
+    await dataSource.createQueryRunner().query('SELECT 1');
+    expect(query.mock.lastCall![1]).toBeUndefined();
+  });
+
+  it('are compared with the dates of the requests as they are', async () => {
+    const { dataSource, query } = await dataSourceOf();
+    await dataSource.getRepository(Event).findBy({ day: '2020-02-29', name: 'leap' });
+    expect(query.mock.lastCall![1]).toEqual([
+      expect.objectContaining({ value: new Date('2020-02-29T00:00:00Z'), type: 'date' }),
+      expect.objectContaining({ value: 'leap', type: 'nvarchar' }),
+    ]);
+  });
+});

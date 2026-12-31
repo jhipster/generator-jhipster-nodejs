@@ -566,6 +566,13 @@ export default class extends BaseApplicationGenerator {
           mutateData(entity, { __override__: true, e2eSkipCreateTest: true });
         }
       },
+      prepareOracleTexts({ application, entity }) {
+        // Oracle sorts by no long text (CLOB).
+        if (!application.prodDatabaseTypeOracle) return;
+        for (const field of entity.fields.filter(field => field.fieldTypeBlobContent === 'text')) {
+          mutateData(field, { __override__: true, fieldSupportsSortBy: false });
+        }
+      },
       checkReadOnlyFields({ entity }) {
         // The fields read only in the REST API (restAccessReadOnly of JHipster): the create ignores their values and the updates
         // keep the stored ones, so a required one could never be filled.

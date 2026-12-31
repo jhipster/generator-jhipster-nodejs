@@ -121,6 +121,8 @@ describe('criteriaOf', () => {
   const metadata = {
     name: 'Sample',
     target: Sample,
+    dataSource: { options: {} },
+    columns: [],
     primaryColumns: [{ propertyName: 'id' }],
     relations: [
       { propertyName: 'country', inverseEntityMetadata: { primaryColumns: [{ propertyName: 'id' }] } },

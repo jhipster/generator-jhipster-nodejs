@@ -43,6 +43,12 @@ export const serverFiles = {
     },
     {
       path: SERVER_NODEJS_DIR,
+      // The audit dates of the users, which TypeORM gives itself on MongoDB.
+      condition: ctx => ctx.generateBuiltInUserEntity && ctx.databaseTypeSql,
+      templates: ['src/common/database/auditing.subscriber.ts', 'src/common/database/auditing.subscriber.spec.ts'],
+    },
+    {
+      path: SERVER_NODEJS_DIR,
       // The transformers of the columns whose values the SQL drivers do not give as the API exchanges them.
       condition: ctx => ctx.databaseTypeSql,
       templates: ['src/common/database/column-transformers.ts', 'src/common/database/column-transformers.spec.ts'],
@@ -52,6 +58,24 @@ export const serverFiles = {
       // The tables of the built-in users (SQL), the schema synchronized from the entities (MongoDB, its indices).
       condition: ctx => ctx.databaseTypeMongodb || ctx.generateBuiltInUserEntity || ctx.generateBuiltInAuthorityEntity,
       templates: ['src/migrations/1570200270081-CreateTables.ts'],
+    },
+    {
+      path: SERVER_NODEJS_DIR,
+      // The transactions of SQLite, the database of the dev and the test profiles at least.
+      condition: ctx => ctx.databaseTypeSql,
+      templates: ['src/common/database/lost-transaction.subscriber.ts', 'src/common/database/lost-transaction.subscriber.spec.ts'],
+    },
+    {
+      path: SERVER_NODEJS_DIR,
+      // The connections of Oracle: the instants with their time zone, the dates in the format of the requests, the names of the tables.
+      condition: ctx => ctx.prodDatabaseTypeOracle,
+      templates: ['src/common/database/oracle.ts', 'src/common/database/oracle.spec.ts'],
+    },
+    {
+      path: SERVER_NODEJS_DIR,
+      // The connections of SQL Server: the instants in UTC, the dates and the times as they are.
+      condition: ctx => ctx.prodDatabaseTypeMssql,
+      templates: ['src/common/database/mssql.ts', 'src/common/database/mssql.spec.ts'],
     },
     {
       path: SERVER_NODEJS_DIR,

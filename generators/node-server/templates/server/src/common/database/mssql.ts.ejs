@@ -1,0 +1,48 @@
+import { type DataSource, MssqlParameter } from 'typeorm';
+
+/** The type of an instant, with its milliseconds: the datetime TypeORM gives it rounds them, and loses them. */
+const INSTANT = 'datetime2';
+
+/** A date (yyyy-MM-dd) or a time (HH:mm:ss) as the driver takes it, a Date of UTC like the instants (useUTC): else the value. */
+const utcOf = (type: unknown, value: unknown): unknown => {
+  if (typeof value !== 'string') return value;
+  if (type === 'date') return new Date(`${value}T00:00:00Z`);
+  return type === 'time' ? new Date(`1970-01-01T${value}Z`) : value;
+};
+
+/**
+ * Prepares the data source of SQL Server, whose columns have no time zone: the instants are kept in UTC, based on the
+ * JHipster reference application, and the dates and the times as they are, whatever the time zone of the server. TypeORM
+ * would give and read them all as the local time of the server.
+ */
+export const prepareMssql = ({ driver }: DataSource): void => {
+  const normalizeType = driver.normalizeType.bind(driver);
+  driver.normalizeType = column => (column.type === Date ? INSTANT : normalizeType(column));
+  Object.assign(driver.mappedDataTypes, { createDateDefault: 'sysutcdatetime()', updateDateDefault: 'sysutcdatetime()' });
+
+  const preparePersistentValue = driver.preparePersistentValue.bind(driver);
+  driver.preparePersistentValue = (value, column) => {
+    if (column.type === Date) return preparePersistentValue(value, { transformer: column.transformer, type: INSTANT } as typeof column);
+    return preparePersistentValue(utcOf(column.type, value), column);
+  };
+  const prepareHydratedValue = driver.prepareHydratedValue.bind(driver);
+  driver.prepareHydratedValue = (value, column) => {
+    if (value instanceof Date && column.type === 'date') return value.toISOString().slice(0, 10);
+    if (value instanceof Date && column.type === 'time') return value.toISOString().slice(11, 19);
+    return prepareHydratedValue(value, column);
+  };
+
+  // The values of the queries: the ones of the criteria are the texts of the request.
+  const sqlServer = driver as typeof driver & { parametrizeValue: (column: { type: unknown }, value: unknown) => unknown };
+  const parametrizeValue = sqlServer.parametrizeValue.bind(driver);
+  sqlServer.parametrizeValue = (column, value) => parametrizeValue(column, utcOf(column.type, value));
+  const createQueryRunner = driver.createQueryRunner.bind(driver);
+  driver.createQueryRunner = mode => {
+    const queryRunner = createQueryRunner(mode);
+    const query = queryRunner.query.bind(queryRunner) as (sql: string, parameters?: unknown[], structured?: boolean) => Promise<unknown>;
+    const parameterOf = (value: unknown): unknown => (value instanceof Date ? new MssqlParameter(value, INSTANT) : value);
+    queryRunner.query = (async (sql: string, parameters?: unknown[], structured?: boolean): Promise<unknown> =>
+      query(sql, parameters?.map(parameterOf), structured)) as typeof queryRunner.query;
+    return queryRunner;
+  };
+};

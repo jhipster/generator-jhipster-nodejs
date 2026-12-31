@@ -1717,6 +1717,44 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         it('should generate column types valid on the prod database and on SQLite', () => {
           expect(result.getSnapshot('**/sample.entity.ts')).toMatchSnapshot();
         });
+
+        if (prodDatabaseType === 'mssql') {
+          it('should keep the instants in UTC', () => {
+            result.assertFileContent('server/src/orm.config.ts', 'options: { useUTC: true },');
+            result.assertFileContent('server/src/orm.config.ts', 'prepareMssql(dataSource);');
+            result.assertFileContent('server/src/app.module.ts', 'dataSourceFactory: createDataSource,');
+            result.assertFileContent('server/ormconfig.ts', 'export default await createDataSource({');
+          });
+        } else {
+          it('should not write what SQL Server needs', () => {
+            result.assertNoFile('server/src/common/database/mssql.ts');
+            result.assertNoFileContent('server/src/orm.config.ts', 'prepareMssql');
+          });
+        }
+
+        if (prodDatabaseType === 'oracle') {
+          it('should connect to the service of the database, and create the data source keeping the names of the join tables', () => {
+            result.assertFileContent('server/src/orm.config.ts', 'serviceName: database,');
+            result.assertFileContent('server/src/orm.config.ts', 'prepareOracle(dataSource);');
+            result.assertFileContent('server/src/common/database/oracle.ts', 'driver.maxAliasLength = 128;');
+            result.assertFileContent('server/src/app.module.ts', 'dataSourceFactory: createDataSource,');
+            result.assertFileContent('server/ormconfig.ts', 'export default await createDataSource({');
+          });
+
+          it('should keep the time zone of the instants, and compare the dates in the format of the requests', () => {
+            result.assertFileContent('server/src/common/database/oracle.ts', "const INSTANT = 'timestamp with local time zone';");
+            result.assertFileContent('server/src/orm.config.ts', 'extra: { sessionCallback: prepareOracleSession },');
+          });
+
+          it('should not sort by a long text', () => {
+            result.assertFileContent('server/src/entities/sample/sample.entity.ts', /@NotSortable\(\)\n\s+\w+\??!?: string;/);
+          });
+        } else {
+          it('should not write what Oracle needs', () => {
+            result.assertNoFile('server/src/common/database/oracle.ts');
+            result.assertNoFileContent('server/src/orm.config.ts', 'racle');
+          });
+        }
       });
     }
   });

@@ -1,0 +1,33 @@
+import { Logger } from '@nestjs/common';
+import { type EntitySubscriberInterface, EventSubscriber, type TransactionRollbackEvent } from 'typeorm';
+
+/** What is read of the query runner of better-sqlite3, the only one of its data source, and of its connection. */
+interface SqliteQueryRunner {
+  transactionDepth: number;
+  driver: { databaseConnection?: { inTransaction: boolean; exec: (sql: string) => unknown } };
+}
+
+/**
+ * SQLite rolls a transaction back by itself on some errors, like a full disk. The rollback of TypeORM then fails, without
+ * telling it, and leaves its query runner, the one of every request, in a transaction that is no more: the next one refused
+ * would stay open for good, what is written later seen by the application and never written to the disk. What SQLite ended
+ * is opened again, empty, for the rollback of TypeORM to end it. The other databases have no such connection.
+ */
+@EventSubscriber()
+export class LostTransactionSubscriber implements EntitySubscriberInterface {
+  private readonly logger = new Logger(LostTransactionSubscriber.name);
+
+  beforeTransactionRollback({ queryRunner }: TransactionRollbackEvent): void {
+    const { driver, transactionDepth } = queryRunner as unknown as SqliteQueryRunner;
+    const connection = driver.databaseConnection;
+    // A transaction that did not begin (no depth) has nothing to roll back.
+    if (connection?.inTransaction !== false || transactionDepth < 1) {
+      return;
+    }
+    this.logger.warn('SQLite rolled back a transaction by itself, its changes are lost: check the space and the errors of the disk');
+    connection.exec('BEGIN');
+    for (let level = 1; level < transactionDepth; level++) {
+      connection.exec(`SAVEPOINT typeorm_${level}`);
+    }
+  }
+}

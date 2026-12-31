@@ -1,6 +1,23 @@
 import { createRequire } from 'module';
 
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
+<%_ if (prodDatabaseTypeOracle || prodDatabaseTypeMssql) { _%>
+
+import { DataSource, type DataSourceOptions } from 'typeorm';
+<%_ } _%>
+<%_ if (databaseTypeSql) { _%>
+
+  <%_ if (generateBuiltInUserEntity) { _%>
+import { AuditingSubscriber } from './common/database/auditing.subscriber.ts';
+  <%_ } _%>
+import { LostTransactionSubscriber } from './common/database/lost-transaction.subscriber.ts';
+  <%_ if (prodDatabaseTypeMssql) { _%>
+import { prepareMssql } from './common/database/mssql.ts';
+  <%_ } _%>
+  <%_ if (prodDatabaseTypeOracle) { _%>
+import { prepareOracle, prepareOracleSession } from './common/database/oracle.ts';
+  <%_ } _%>
+<%_ } _%>
 
 import { activeProfiles, config } from './config.ts';
 <%_ if (databaseTypeMongodb || generateBuiltInUserEntity || generateBuiltInAuthorityEntity) { _%>
@@ -60,6 +77,23 @@ const drivers: Record<string, () => unknown> = {
   mongodb: () => require('mongodb'),
 <%_ } _%>
 };
+<%_ if (prodDatabaseTypeOracle || prodDatabaseTypeMssql) { _%>
+
+/** The data source of the application, from the options ormConfig gives. */
+export const createDataSource = async (options?: DataSourceOptions): Promise<DataSource> => {
+  const dataSource = new DataSource(options as DataSourceOptions);
+  <%_ if (prodDatabaseTypeOracle) { _%>
+  if (dataSource.options.type === 'oracle') {
+    prepareOracle(dataSource);
+  }
+  <%_ } else { _%>
+  if (dataSource.options.type === 'mssql') {
+    prepareMssql(dataSource);
+  }
+  <%_ } _%>
+  return Promise.resolve(dataSource);
+};
+<%_ } _%>
 <%_ if (databaseTypeMongodb) { _%>
 
 /**
@@ -117,7 +151,13 @@ function ormConfig(read: ConfigReader = key => config.get(key)): TypeOrmModuleOp
     username: text(read('database.username')),
     password: text(read('database.password')),
     database,
+<%_ if (prodDatabaseTypeOracle) { _%>
+    // Oracle takes the name of the database as the one of its service (better-sqlite3 ignores it).
+    serviceName: database,
+<%_ } _%>
 <%_ if (prodDatabaseTypeMysql || prodDatabaseTypeMariadb) { _%>
+    // The dates as the texts they are: a Date of UTC would be the day before in a time zone west of it.
+    dateStrings: ['DATE'],
     // The instants in UTC, based on the JHipster reference application (better-sqlite3 ignores it).
     timezone: 'Z',
 <%_ } _%>
@@ -156,13 +196,22 @@ function ormConfig(read: ConfigReader = key => config.get(key)): TypeOrmModuleOp
     // The entities of the modules (TypeOrmModule.forFeature), the built-in ones and the ones of the JDL, based on the entities
     // the JHipster reference application scans: a new entity is the one of its module.
     autoLoadEntities: true,
+<%_ if (databaseTypeSql) { _%>
+    subscribers: [LostTransactionSubscriber<%- generateBuiltInUserEntity ? ', AuditingSubscriber' : '' %>],
+<%_ } _%>
     // A bounded start: TypeORM tries to connect (and to run the migrations) 5 times, 3 seconds apart (10 times by default), then the start fails
     // and the process exits, for the container orchestrator (docker compose, Kubernetes) to restart it.
     retryAttempts: 5,
     retryDelay: 3000,
     // The retry logs tell the error of the connection.
     verboseRetryLog: true,
+<%_ if (prodDatabaseTypeOracle) { _%>
+    // The sessions of the pool of Oracle (better-sqlite3 ignores it).
+    extra: { sessionCallback: prepareOracleSession },
+<%_ } _%>
 <%_ if (prodDatabaseTypeMssql) { _%>
+    // The instants in UTC, based on the JHipster reference application (better-sqlite3 ignores it).
+    options: { useUTC: true },
     extra: {
       trustServerCertificate: true,
     },

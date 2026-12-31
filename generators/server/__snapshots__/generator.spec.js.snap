@@ -251,6 +251,12 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
   "server/src/common/database/abstract-auditing.entity.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/auditing.subscriber.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/auditing.subscriber.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/database/column-transformers.spec.ts": {
     "stateCleared": "modified",
   },
@@ -261,6 +267,12 @@ exports[`SubGenerator server of nodejs JHipster blueprint > run > should match t
     "stateCleared": "modified",
   },
   "server/src/common/database/column-types.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/lost-transaction.subscriber.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/lost-transaction.subscriber.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/database/pageable.spec.ts": {

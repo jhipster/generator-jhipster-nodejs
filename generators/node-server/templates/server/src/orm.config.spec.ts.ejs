@@ -1,7 +1,7 @@
-import { describe, expect, it<%- databaseTypeMongodb ? ', vi' : '' %> } from 'vitest';
+import { describe, expect, it<%- (databaseTypeMongodb || prodDatabaseTypeMysql || prodDatabaseTypeMariadb || prodDatabaseTypeOracle) ? ', vi' : '' %> } from 'vitest';
 
 <%_ if (databaseTypeSql) { _%>
-import { DataSource, type DataSourceOptions, type QueryRunner } from 'typeorm';
+import { DataSource, type DataSourceOptions<%- (prodDatabaseTypeMysql || prodDatabaseTypeMariadb || prodDatabaseTypeOracle) ? ', EntitySchema' : '' %>, type QueryRunner } from 'typeorm';
 
   <%_ if (authenticationUsesCsrf && generateAuthenticationApi) { _%>
 import { CreateSessions1570200270082 } from './migrations/1570200270082-CreateSessions.ts';
@@ -19,7 +19,11 @@ import { CreateTables1570200270081 } from './migrations/1570200270081-CreateTabl
 import { SeedUsersRoles1570200490072 } from './migrations/1570200490072-SeedUsersRoles.ts';
   <%_ } _%>
 <%_ } _%>
+<%_ if (prodDatabaseTypeOracle || prodDatabaseTypeMssql) { _%>
+import { createDataSource, ormConfig } from './orm.config.ts';
+<%_ } else { _%>
 import { ormConfig } from './orm.config.ts';
+<%_ } _%>
 <%_ if (databaseTypeSql && generateBuiltInAuthorityEntity) { _%>
 import { Authority } from './users/authority.entity.ts';
 <%_ } _%>
@@ -52,6 +56,125 @@ describe('ormConfig', () => {
     await expect(optionsOf({ type: 'nope' })).rejects.toThrow(/The database\.type 'nope' of the test.* profiles is not supported/);
     await expect(optionsOf({})).rejects.toThrow("The database.type '' of the");
   });
+<%_ if (prodDatabaseTypeOracle) { _%>
+
+  it('connects to the service of Oracle named like the database, and keeps the name its migration gives a join table', async () => {
+    const options = await optionsOf({ ...production, port: 1521 });
+    const connection = { execute: async () => Promise.resolve({ rows: [{}] }), close: async () => Promise.resolve() };
+    const pool = {
+      getConnection: (done: (error: unknown, connection: unknown) => void) => done(undefined, connection),
+      close: (done: () => void) => done(),
+    };
+    const createPool = vi.fn((_options: unknown, done: (error: unknown, pool: unknown) => void) => done(undefined, pool));
+    const joinTable = 'rel_a_long_table_name__another_long_name';
+    const id = { type: Number, primary: true } as const;
+    const tags = new EntitySchema({ name: 'tag', columns: { id } });
+    const books = new EntitySchema<{ id: number; tags: object[] }>({
+      name: 'book',
+      columns: { id },
+      relations: { tags: { type: 'many-to-many', target: 'tag', joinTable: { name: joinTable } } },
+    });
+    const dataSource = await createDataSource({
+      ...options,
+      driver: { ...options.driver, createPool },
+      migrationsRun: false,
+      migrations: [],
+      entities: [tags, books],
+    } as unknown as DataSourceOptions);
+    await dataSource.initialize();
+    try {
+      expect(createPool.mock.calls[0][0]).toMatchObject({
+        user: 'app',
+        connectString: expect.stringMatching(/\(HOST=db\.example\.com\)\(PORT=1521\).*\(SERVICE_NAME=app\)/),
+      });
+      expect(dataSource.getMetadata(books).manyToManyRelations[0].joinTableName).toBe(joinTable);
+    } finally {
+      await dataSource.destroy();
+    }
+  });
+
+  it('leaves the names of SQLite, the embedded database of development, without a limit', async () => {
+    const { driver } = await createDataSource((await optionsOf({ type: 'better-sqlite3', name: ':memory:' })) as never);
+    expect(driver.maxAliasLength).toBeUndefined();
+  });
+<%_ } _%>
+<%_ if (prodDatabaseTypeMssql) { _%>
+
+  it('keeps the instants of SQL Server in UTC, and leaves SQLite, the embedded database of development', async () => {
+    const options = await optionsOf(production);
+    expect(options).toMatchObject({ options: { useUTC: true } });
+    const { driver } = await createDataSource(options as never);
+    expect(driver.normalizeType({ type: Date })).toBe('datetime2');
+    const embedded = await createDataSource((await optionsOf({ type: 'better-sqlite3', name: ':memory:' })) as never);
+    expect(embedded.driver.normalizeType({ type: Date })).toBe('datetime');
+  });
+<%_ } _%>
+<%_ if (prodDatabaseTypeMysql || prodDatabaseTypeMariadb) { _%>
+
+  it.each(['America/Sao_Paulo', 'Asia/Tokyo'])(
+    'reads the dates and the instants of the database as they are stored, in the time zone %s',
+    async timeZone => {
+      vi.stubEnv('TZ', timeZone);
+      const options = await optionsOf({ ...production, host: '127.0.0.1' });
+      // A server of the protocol of the database, whose answer to every query is this row.
+      const answers = [
+        { name: 'version', columnType: options.driver.Types.VAR_STRING, value: '8.4.0' },
+        { name: 'Event_day', columnType: options.driver.Types.DATE, value: '2020-02-29' },
+        { name: 'Event_at', columnType: options.driver.Types.DATETIME, value: '2024-01-01 02:00:00.123' },
+      ];
+      const names = { catalog: 'def', schema: '', table: '', orgTable: '', orgName: '' };
+      const columns = answers.map(({ name, columnType }) => ({
+        ...names,
+        name,
+        columnType,
+        characterSet: 45,
+        columnLength: 255,
+        flags: 0,
+        decimals: 0,
+      }));
+      const server = options.driver.createServer((connection: any) => {
+        connection.serverHandshake({
+          protocolVersion: 10,
+          serverVersion: '8.4.0',
+          connectionId: 1,
+          statusFlags: 2,
+          characterSet: 45,
+          capabilityFlags: 0xfff7df,
+        });
+        connection.on('query', () => {
+          connection.sequenceId = 1;
+          connection.writeColumns(columns);
+          connection.writeTextRow(answers.map(({ value }) => value));
+          connection.writeEof();
+          connection.sequenceId = 0;
+        });
+        connection.on('error', () => undefined);
+      });
+      try {
+        await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+        const events = new EntitySchema<{ day: string; at: Date }>({
+          name: 'Event',
+          columns: { day: { type: 'date', primary: true }, at: { type: 'datetime' } },
+        });
+        const dataSource = new DataSource({
+          ...options,
+          port: server._server.address().port,
+          migrationsRun: false,
+          entities: [events],
+        } as unknown as DataSourceOptions);
+        await dataSource.initialize();
+        try {
+          expect(await dataSource.getRepository(events).find()).toEqual([{ day: '2020-02-29', at: new Date('2024-01-01T02:00:00.123Z') }]);
+        } finally {
+          await dataSource.destroy();
+        }
+      } finally {
+        server.close();
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+<%_ } _%>
 <%_ if (prodDatabaseTypePostgresql) { _%>
 
   it('reads the timestamps of PostgreSQL in UTC, not in the time zone of the server', async () => {

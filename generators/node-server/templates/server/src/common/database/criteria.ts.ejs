@@ -33,13 +33,21 @@ export type CriteriaKind = 'equality' | 'range' | 'string';
 /**
  * A property of the criteria of an entity: the property it filters (`country.id` for `countryId`, the id of the related
  * record), its kind and the type of its values in the request. The one of a relationship to many records (`tagId`) filters
+<%_ if (prodDatabaseTypeOracle) { _%>
+ * the id of the entity, by the condition its related records meet (related). A long text of Oracle (clob) is compared by a
+ * function of it.
+<%_ } else { _%>
  * the id of the entity, by the condition its related records meet (related).
+<%_ } _%>
  */
 export type CriteriaProperty = {
   property: string;
   kind: CriteriaKind;
   type: CriteriaType;
   values?: string[];
+<%_ if (prodDatabaseTypeOracle) { _%>
+  clob?: boolean;
+<%_ } _%>
   related?: (operator: FindOperator<unknown>) => FindOperator<unknown>;
 };
 
@@ -98,6 +106,25 @@ const relatedCondition =
     return Raw(id => `${id} IN (${sql})`, parameters);
   };
 
+<%_ if (prodDatabaseTypeOracle) { _%>
+/** Whether a column is a CLOB of Oracle, a long text it has no equality for. */
+const isClob = ({ dataSource }: EntityMetadata, column?: EntityMetadata['columns'][number]): true | undefined =>
+  (dataSource.options.type === 'oracle' && column?.type === 'clob') || undefined;
+
+let clobFilters = 0;
+
+/** The condition of a CLOB of Oracle equal to one of the texts. */
+const clobCondition = (texts: string[]): FindOperator<unknown> => {
+  // The parameters named for this condition: the other ones of the query have their own.
+  const names = texts.map((_, index) => `clob${clobFilters}_${index}`);
+  clobFilters++;
+  return Raw(
+    column => `(${names.map(name => `DBMS_LOB.COMPARE(${column}, TO_CLOB(:${name})) = 0`).join(' OR ')})`,
+    Object.fromEntries(names.map((name, index) => [name, texts[index]])),
+  );
+};
+
+<%_ } _%>
 const criteriaOfEntities = new WeakMap<EntityMetadata, Record<string, CriteriaProperty>>();
 
 /** The name of the criteria of an entity in the errors of its values, based on the JHipster reference application. */
@@ -117,7 +144,12 @@ export const criteriaOf = (metadata: EntityMetadata): Record<string, CriteriaPro
             ? { property: metadata.primaryColumns[0].propertyName, kind, type, related: relatedCondition(metadata, propertyName, id) }
             : { property: `${propertyName}.${id}`, kind, type };
       } else {
+<%_ if (prodDatabaseTypeOracle) { _%>
+        const column = metadata.columns.find(each => each.propertyName === propertyName);
+        criteria[propertyName] = { property: propertyName, kind, type, values, clob: isClob(metadata, column) };
+<%_ } else { _%>
         criteria[propertyName] = { property: propertyName, kind, type, values };
+<%_ } _%>
       }
     }
     criteriaNames.set(criteria, `${metadata.name.charAt(0).toLowerCase()}${metadata.name.slice(1)}Criteria`);
@@ -177,6 +209,12 @@ const valuesOf = (value: ParsedQs[string]): string[] =>
 
 /** The TypeORM operator of an operator of the criteria and its value. */
 const operatorOf = (operator: string, value: string, property: CriteriaProperty): FindOperator<unknown> => {
+<%_ if (prodDatabaseTypeOracle) { _%>
+  if (property.clob && ['equals', 'notEquals', 'in', 'notIn'].includes(operator)) {
+    const equal = clobCondition(operator.endsWith('quals') ? [value] : value.split(','));
+    return operator.startsWith('not') ? Not(equal) : equal;
+  }
+<%_ } _%>
   switch (operator) {
     case 'equals':
       return Equal(valueOf(value, property));
