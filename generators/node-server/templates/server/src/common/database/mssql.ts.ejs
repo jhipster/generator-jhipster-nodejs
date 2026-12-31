@@ -1,4 +1,5 @@
 import { type DataSource, MssqlParameter } from 'typeorm';
+import { IndexMetadata } from 'typeorm/metadata/IndexMetadata.js';
 
 /** The type of an instant, with its milliseconds: the datetime TypeORM gives it rounds them, and loses them. */
 const INSTANT = 'datetime2';
@@ -20,9 +21,12 @@ interface MssqlDriver {
  * Prepares the data source of SQL Server, whose columns have no time zone: the instants are kept in UTC, based on the
  * JHipster reference application, and the dates and the times as they are, whatever the time zone of the server. TypeORM
  * would give and read them all as the local time of the server. The dates and the times are read as texts, in the queries of
- * the services too, like the ones SQLite gives.
+ * the services too, like the ones SQLite gives. A unique column takes several nulls, like in the other databases: its unique
+ * constraint, which takes a single one, is an index of the rows with a value, the one of the migrations
+ * (migrations/support/schema.ts).
  */
-export const prepareMssql = ({ driver, options }: DataSource): void => {
+export const prepareMssql = (dataSource: DataSource): void => {
+  const { driver, options } = dataSource;
   const { TYPES, valueHandler } = (options as unknown as { driver: MssqlDriver }).driver;
   valueHandler.set(TYPES.Date, value => value && value.toISOString().slice(0, 10));
   valueHandler.set(TYPES.Time, value => value && value.toISOString().slice(11, 19));
@@ -41,6 +45,22 @@ export const prepareMssql = ({ driver, options }: DataSource): void => {
   const sqlServer = driver as typeof driver & { parametrizeValue: (column: { type: unknown }, value: unknown) => unknown };
   const parametrizeValue = sqlServer.parametrizeValue.bind(driver);
   sqlServer.parametrizeValue = (column, value) => parametrizeValue(column, utcOf(column.type, value));
+
+  const source = dataSource as unknown as { buildMetadatas: () => Promise<void> };
+  const buildMetadatas = source.buildMetadatas.bind(dataSource);
+  source.buildMetadatas = async () => {
+    await buildMetadatas();
+    for (const entityMetadata of dataSource.entityMetadatas) {
+      const { target, uniques, indices } = entityMetadata;
+      for (const { columns } of uniques.filter(unique => unique.columns.length === 1)) {
+        const where = `${driver.escape(columns[0].databaseName)} IS NOT NULL`;
+        const index = new IndexMetadata({ entityMetadata, columns, args: { target, unique: true, synchronize: true, where } });
+        indices.push(index.build(dataSource.namingStrategy));
+      }
+      entityMetadata.uniques = uniques.filter(unique => unique.columns.length > 1);
+    }
+  };
+
   const createQueryRunner = driver.createQueryRunner.bind(driver);
   driver.createQueryRunner = mode => {
     const queryRunner = createQueryRunner(mode);
