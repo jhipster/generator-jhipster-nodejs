@@ -10,12 +10,23 @@ const utcOf = (type: unknown, value: unknown): unknown => {
   return type === 'time' ? new Date(`1970-01-01T${value}Z`) : value;
 };
 
+/** What is used of the mssql driver: what reads the values of each type, null included, in every query. */
+interface MssqlDriver {
+  TYPES: Record<'Date' | 'Time', unknown>;
+  valueHandler: Map<unknown, (value: Date | null) => unknown>;
+}
+
 /**
  * Prepares the data source of SQL Server, whose columns have no time zone: the instants are kept in UTC, based on the
  * JHipster reference application, and the dates and the times as they are, whatever the time zone of the server. TypeORM
- * would give and read them all as the local time of the server.
+ * would give and read them all as the local time of the server. The dates and the times are read as texts, in the queries of
+ * the services too, like the ones SQLite gives.
  */
-export const prepareMssql = ({ driver }: DataSource): void => {
+export const prepareMssql = ({ driver, options }: DataSource): void => {
+  const { TYPES, valueHandler } = (options as unknown as { driver: MssqlDriver }).driver;
+  valueHandler.set(TYPES.Date, value => value && value.toISOString().slice(0, 10));
+  valueHandler.set(TYPES.Time, value => value && value.toISOString().slice(11, 19));
+
   const normalizeType = driver.normalizeType.bind(driver);
   driver.normalizeType = column => (column.type === Date ? INSTANT : normalizeType(column));
   Object.assign(driver.mappedDataTypes, { createDateDefault: 'sysutcdatetime()', updateDateDefault: 'sysutcdatetime()' });
@@ -24,12 +35,6 @@ export const prepareMssql = ({ driver }: DataSource): void => {
   driver.preparePersistentValue = (value, column) => {
     if (column.type === Date) return preparePersistentValue(value, { transformer: column.transformer, type: INSTANT } as typeof column);
     return preparePersistentValue(utcOf(column.type, value), column);
-  };
-  const prepareHydratedValue = driver.prepareHydratedValue.bind(driver);
-  driver.prepareHydratedValue = (value, column) => {
-    if (value instanceof Date && column.type === 'date') return value.toISOString().slice(0, 10);
-    if (value instanceof Date && column.type === 'time') return value.toISOString().slice(11, 19);
-    return prepareHydratedValue(value, column);
   };
 
   // The values of the queries: the ones of the criteria are the texts of the request.

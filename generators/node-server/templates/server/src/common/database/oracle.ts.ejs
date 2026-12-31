@@ -16,14 +16,32 @@ export const prepareOracleSession = (connection: OracleConnection, _tag: string,
 /** The type of an instant: oracledb reads a timestamp without time zone as the local time of the server. */
 const INSTANT = 'timestamp with local time zone';
 
+/** What is used of the oracledb driver: its types, and what reads the columns of every query, by their type. */
+interface OracleDriver {
+  DB_TYPE_BLOB: unknown;
+  DB_TYPE_DATE: unknown;
+  DB_TYPE_TIMESTAMP_LTZ: unknown;
+  DB_TYPE_TIMESTAMP_TZ: unknown;
+  fetchTypeHandler?: (column: { dbType?: unknown }) => { converter: (value: Date | null) => unknown } | undefined;
+}
+
+/** The text (yyyy-MM-dd) of a date, which oracledb reads as the local time of the server. */
+const dayOf = (date: Date): string =>
+  [String(date.getFullYear()).padStart(4, '0'), ...[date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0'))].join(
+    '-',
+  );
+
 /**
  * Prepares the data source of Oracle: its names have up to 128 characters since Oracle 12.2, but TypeORM limits them to the
  * 29 characters of the first versions, and would look for a join table by another name than the one its migration gives it.
  * The instants are the same whatever the time zone of the server: their columns and the parameters of the queries keep it.
  * A blob, a text of the API (its base64), is stored as the bytes of the text: Oracle would read the text as hexadecimal.
+ * A DATE is read as a text (yyyy-MM-dd), without its time, in the queries of the services too, like the one SQLite gives.
  */
 export const prepareOracle = ({ driver, options }: DataSource): void => {
-  const { DB_TYPE_BLOB, DB_TYPE_TIMESTAMP_LTZ, DB_TYPE_TIMESTAMP_TZ } = (options as { driver: Record<string, unknown> }).driver;
+  const oracledb = (options as unknown as { driver: OracleDriver }).driver;
+  const { DB_TYPE_BLOB, DB_TYPE_DATE, DB_TYPE_TIMESTAMP_LTZ, DB_TYPE_TIMESTAMP_TZ } = oracledb;
+  oracledb.fetchTypeHandler = ({ dbType }) => (dbType === DB_TYPE_DATE ? { converter: value => value && dayOf(value) } : undefined);
   driver.maxAliasLength = 128;
   const normalizeType = driver.normalizeType.bind(driver);
   driver.normalizeType = column => (column.type === Date ? INSTANT : normalizeType(column));
