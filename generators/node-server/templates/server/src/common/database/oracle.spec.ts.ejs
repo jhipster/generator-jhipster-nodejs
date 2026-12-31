@@ -20,13 +20,14 @@ describe('the connections of Oracle', () => {
   });
 
   /** A query runner of Oracle, not connected to it: its statements are given to execute. */
-  const queryRunnerOf = (rows: unknown[] = []): { queryRunner: QueryRunner; execute: ReturnType<typeof vi.fn> } => {
+  const queryRunnerOf = (rows: unknown[] = []): { queryRunner: QueryRunner; execute: ReturnType<typeof vi.fn>; queryStream: ReturnType<typeof vi.fn> } => {
     const dataSource = new DataSource({ type: 'oracle', driver: oracledb });
     prepareOracle(dataSource);
     const queryRunner = dataSource.createQueryRunner();
     const execute = vi.fn().mockResolvedValue({ rows });
-    vi.spyOn(queryRunner, 'connect').mockResolvedValue({ execute });
-    return { queryRunner, execute };
+    const queryStream = vi.fn();
+    vi.spyOn(queryRunner, 'connect').mockResolvedValue({ execute, queryStream });
+    return { queryRunner, execute, queryStream };
   };
   const at = new Date('2026-12-30T02:15:30.123Z');
 
@@ -46,6 +47,17 @@ describe('the connections of Oracle', () => {
     expect(execute.mock.lastCall![1]).toEqual([{ val: at, type: oracledb.DB_TYPE_TIMESTAMP_TZ }, 7]);
     await queryRunner.query('SELECT 1 FROM event');
     expect(execute.mock.lastCall![0]).toBe('SELECT 1 FROM event');
+  });
+
+  it('keeps the time zone of the instants in the queries read as a stream', async () => {
+    const { queryRunner, queryStream } = queryRunnerOf();
+    await queryRunner.stream('SELECT 1 FROM event WHERE at = :1', [at]);
+    expect(queryStream.mock.lastCall!.slice(0, 2)).toEqual([
+      'SELECT 1 FROM event WHERE at = :1',
+      [{ val: at, type: oracledb.DB_TYPE_TIMESTAMP_TZ }],
+    ]);
+    await queryRunner.stream('SELECT 1 FROM event');
+    expect(queryStream.mock.lastCall!.slice(0, 2)).toEqual(['SELECT 1 FROM event', undefined]);
   });
 
   it('loads the dates of the rows of a migration as texts, in the format of the sessions', async () => {

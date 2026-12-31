@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { type EntitySubscriberInterface, EventSubscriber, type TransactionRollbackEvent } from 'typeorm';
+import { type EntitySubscriberInterface, EventSubscriber, type TransactionCommitEvent, type TransactionRollbackEvent } from 'typeorm';
 
 /** What is read of the query runner of better-sqlite3, the only one of its data source, and of its connection. */
 interface SqliteQueryRunner {
@@ -11,11 +11,14 @@ interface SqliteQueryRunner {
  * SQLite rolls a transaction back by itself on some errors, like a full disk. The rollback of TypeORM then fails, without
  * telling it, and leaves its query runner, the one of every request, in a transaction that is no more: the next one refused
  * would stay open for good, what is written later seen by the application and never written to the disk. What SQLite ended
- * is opened again, empty, for the rollback of TypeORM to end it. The other databases have no such connection.
+ * is opened again, empty, for the rollback of TypeORM to end it, and is not committed: a transaction around the one that
+ * failed lost its changes too. The other databases have no such connection.
  */
 @EventSubscriber()
 export class LostTransactionSubscriber implements EntitySubscriberInterface {
   private readonly logger = new Logger(LostTransactionSubscriber.name);
+  /** The query runners whose transaction lost its changes, until it ends. */
+  private readonly lost = new WeakSet<object>();
 
   beforeTransactionRollback({ queryRunner }: TransactionRollbackEvent): void {
     const { driver, transactionDepth } = queryRunner as unknown as SqliteQueryRunner;
@@ -25,9 +28,22 @@ export class LostTransactionSubscriber implements EntitySubscriberInterface {
       return;
     }
     this.logger.warn('SQLite rolled back a transaction by itself, its changes are lost: check the space and the errors of the disk');
+    this.lost.add(queryRunner);
     connection.exec('BEGIN');
     for (let level = 1; level < transactionDepth; level++) {
       connection.exec(`SAVEPOINT typeorm_${level}`);
+    }
+  }
+
+  beforeTransactionCommit({ queryRunner }: TransactionCommitEvent): void {
+    if (this.lost.has(queryRunner)) {
+      throw new Error('SQLite rolled back the transaction by itself, its changes are lost');
+    }
+  }
+
+  afterTransactionRollback({ queryRunner }: TransactionRollbackEvent): void {
+    if (!queryRunner.isTransactionActive) {
+      this.lost.delete(queryRunner);
     }
   }
 }

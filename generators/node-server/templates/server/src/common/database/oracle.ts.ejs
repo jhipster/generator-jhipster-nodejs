@@ -48,6 +48,8 @@ export const prepareOracle = ({ driver, options }: DataSource): void => {
     const query = queryRunner.query.bind(queryRunner) as (sql: string, parameters?: unknown[], structured?: boolean) => Promise<unknown>;
     queryRunner.query = (async (sql: string, parameters?: unknown[], structured?: boolean): Promise<unknown> =>
       query(sql, parameters?.map(parameterOf), structured)) as typeof queryRunner.query;
+    const stream = queryRunner.stream.bind(queryRunner);
+    queryRunner.stream = async (sql, parameters, onEnd, onError) => stream(sql, parameters?.map(parameterOf), onEnd, onError);
     return queryRunner;
   };
 };

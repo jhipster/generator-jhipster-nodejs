@@ -92,6 +92,19 @@ describe('LostTransactionSubscriber', () => {
     expect(written()).toEqual(['one']);
   });
 
+  it('refuses the transaction around a lost one, whose changes are lost too, even when it goes on after the error', async () => {
+    const outer = dataSource.transaction(async manager => {
+      await manager.insert(Line, { text: 'outer' });
+      await failWithFullDisk(async () => manager.transaction(async inner => inner.insert(Line, { text: large })));
+      // Another one inside of it, refused too.
+      await expect(manager.transaction(async inner => inner.insert(Line, { text: 'inner' }))).rejects.toThrow('its changes are lost');
+    });
+    await expect(outer).rejects.toThrow('its changes are lost');
+    expect(written()).toEqual([]);
+    await write('one');
+    expect(written()).toEqual(['one']);
+  });
+
   it('keeps a save whole after the disk was full: nothing of a refused one is written', async () => {
     const lines = dataSource.getRepository(Line);
     const [one, two] = await lines.save([{ text: 'one' }, { text: 'two' }]);
