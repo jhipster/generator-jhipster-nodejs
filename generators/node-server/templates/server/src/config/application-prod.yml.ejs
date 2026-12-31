@@ -71,6 +71,9 @@ database:
   # DATABASE_USERNAME and DATABASE_PASSWORD environment variables for example.
   username: ''
   password: ''
+    <%_ if (prodDatabaseTypeOracle) { _%>
+  # The name of the service of the database, Oracle 12.2 or later.
+    <%_ } _%>
   name: <%- prodDatabaseName %>
   <%_ } else { _%>
   # Set the username and the password of a MongoDB with authentication, with the DATABASE_USERNAME and

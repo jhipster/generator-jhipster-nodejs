@@ -86,7 +86,7 @@ Like every property, an environment variable overrides them: `DATABASE_NAME` set
 database:
   type: <%- nodeProdDatabaseType %>
   host: localhost
-  port: 5432
+  port: <%- nodeDatabasePort %>
   username: YOUR_USER
   password: 'YOUR_PASSWORD'
   name: YOUR_DATABASE_NAME
@@ -95,6 +95,17 @@ database:
 
 Like every property, an environment variable overrides them: `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USERNAME`,
 `DATABASE_PASSWORD`, `DATABASE_NAME`. Keep the production password out of the file this way.
+<%_ } _%>
+<%_ if (prodDatabaseTypeOracle) { _%>
+
+Oracle takes the name of the database, `DATABASE_NAME`, as the name of its service. The names of the tables need Oracle 12.2
+or later. The instants are the same whatever the time zone of the server, in columns of the type `TIMESTAMP WITH LOCAL TIME
+ZONE`; the time zone of the database (`DBTIMEZONE`) is to be an offset, like the default one, `+00:00`, not the name of a
+region.
+<%_ } _%>
+<%_ if (prodDatabaseTypeMssql) { _%>
+
+SQL Server keeps the instants in UTC, whatever the time zone of the server, and the dates and the times as they are.
 <%_ } _%>
 
 ### Configuration from environment variables

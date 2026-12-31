@@ -1,0 +1,55 @@
+import type { DataSource } from 'typeorm';
+
+/** What is used of a connection of the oracledb driver. */
+interface OracleConnection {
+  execute(sql: string): Promise<unknown>;
+}
+
+/**
+ * Prepares each session of Oracle (sessionCallback of the pool), whatever the settings of the server: in UTC, the time zone
+ * of the default values of the instants, and with a date as a text (yyyy-MM-dd) in the format of the requests.
+ */
+export const prepareOracleSession = (connection: OracleConnection, _tag: string, done: (error?: unknown) => void): void => {
+  connection.execute("ALTER SESSION SET TIME_ZONE = '+00:00' NLS_DATE_FORMAT = 'YYYY-MM-DD'").then(() => done(), done);
+};
+
+/** The type of an instant: oracledb reads a timestamp without time zone as the local time of the server. */
+const INSTANT = 'timestamp with local time zone';
+
+/**
+ * Prepares the data source of Oracle: its names have up to 128 characters since Oracle 12.2, but TypeORM limits them to the
+ * 29 characters of the first versions, and would look for a join table by another name than the one its migration gives it.
+ * The instants are the same whatever the time zone of the server: their columns and the parameters of the queries keep it.
+ * A blob, a text of the API (its base64), is stored as the bytes of the text: Oracle would read the text as hexadecimal.
+ */
+export const prepareOracle = ({ driver, options }: DataSource): void => {
+  const { DB_TYPE_BLOB, DB_TYPE_TIMESTAMP_LTZ, DB_TYPE_TIMESTAMP_TZ } = (options as { driver: Record<string, unknown> }).driver;
+  driver.maxAliasLength = 128;
+  const normalizeType = driver.normalizeType.bind(driver);
+  driver.normalizeType = column => (column.type === Date ? INSTANT : normalizeType(column));
+  Object.assign(driver.mappedDataTypes, { createDate: INSTANT, updateDate: INSTANT, deleteDate: INSTANT });
+  // The type of the columns an insert reads back, like the date of the creation of a user.
+  const oracle = driver as typeof driver & { columnTypeToNativeParameter: (type: unknown) => unknown };
+  const columnTypeToNativeParameter = oracle.columnTypeToNativeParameter.bind(driver);
+  oracle.columnTypeToNativeParameter = type =>
+    type === Date || type === INSTANT ? DB_TYPE_TIMESTAMP_LTZ : columnTypeToNativeParameter(type);
+  const preparePersistentValue = driver.preparePersistentValue.bind(driver);
+  driver.preparePersistentValue = (value, column) => {
+    const stored: unknown = preparePersistentValue(value, column);
+    return column.type === 'blob' && typeof stored === 'string' ? Buffer.from(stored) : stored;
+  };
+  const parameterOf = (value: unknown): unknown => {
+    if (value instanceof Date) return { val: value, type: DB_TYPE_TIMESTAMP_TZ };
+    return Buffer.isBuffer(value) ? { val: value, type: DB_TYPE_BLOB } : value;
+  };
+  const createQueryRunner = driver.createQueryRunner.bind(driver);
+  driver.createQueryRunner = mode => {
+    const queryRunner = createQueryRunner(mode);
+    const query = queryRunner.query.bind(queryRunner) as (sql: string, parameters?: unknown[], structured?: boolean) => Promise<unknown>;
+    queryRunner.query = (async (sql: string, parameters?: unknown[], structured?: boolean): Promise<unknown> =>
+      query(sql, parameters?.map(parameterOf), structured)) as typeof queryRunner.query;
+    const stream = queryRunner.stream.bind(queryRunner);
+    queryRunner.stream = async (sql, parameters, onEnd, onError) => stream(sql, parameters?.map(parameterOf), onEnd, onError);
+    return queryRunner;
+  };
+};

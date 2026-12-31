@@ -1,0 +1,58 @@
+import { createRequire } from 'node:module';
+
+import { Column, DataSource, Entity, PrimaryGeneratedColumn, type UpdateEvent } from 'typeorm';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { AbstractAuditingEntity } from './abstract-auditing.entity.ts';
+import { AuditingSubscriber } from './auditing.subscriber.ts';
+
+@Entity('account')
+class Account extends AbstractAuditingEntity {
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @Column({ type: String })
+  name!: string;
+}
+
+describe('AuditingSubscriber', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('gives the dates of the application, not the ones of the database', async () => {
+    const dataSource = await new DataSource({
+      type: 'better-sqlite3',
+      driver: createRequire(import.meta.url)('better-sqlite3'),
+      database: ':memory:',
+      entities: [Account],
+      subscribers: [AuditingSubscriber],
+      synchronize: true,
+    }).initialize();
+    try {
+      const accounts = dataSource.getRepository(Account);
+      const created = new Date('2001-01-01T10:00:00.123Z');
+      const modified = new Date('2002-02-02T10:00:00.456Z');
+      vi.useFakeTimers({ toFake: ['Date'], now: created });
+      const { id } = await accounts.save({ name: 'one' });
+      expect(await accounts.findOneBy({ id })).toMatchObject({ createdDate: created, lastModifiedDate: created });
+
+      vi.setSystemTime(modified);
+      await accounts.save({ id, name: 'one' });
+      expect(await accounts.findOneBy({ id })).toMatchObject({ lastModifiedDate: created });
+      await accounts.save({ id, name: 'two' });
+      expect(await accounts.findOneBy({ id })).toMatchObject({ name: 'two', createdDate: created, lastModifiedDate: modified });
+
+      const updated = new Date('2003-03-03T10:00:00.789Z');
+      vi.setSystemTime(updated);
+      await accounts.update(id, { name: 'three' });
+      expect(await accounts.findOneBy({ id })).toMatchObject({ name: 'three', createdDate: created, lastModifiedDate: updated });
+    } finally {
+      await dataSource.destroy();
+    }
+  });
+
+  it('leaves an update without an entity', () => {
+    expect(() => new AuditingSubscriber().beforeUpdate({} as UpdateEvent<AbstractAuditingEntity>)).not.toThrow();
+  });
+});

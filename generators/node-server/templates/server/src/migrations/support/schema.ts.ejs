@@ -389,7 +389,13 @@ export interface MigrationDataColumn {
  */
 const storedValue = (queryRunner: QueryRunner, column: MigrationDataColumn, value: unknown): unknown => {
   const stored = column.toDatabase ? column.toDatabase(value) : column.type === Date && typeof value === 'string' ? new Date(value) : value;
+<%_ if (prodDatabaseTypeOracle) { _%>
+  const persisted: unknown = queryRunner.connection.driver.preparePersistentValue(stored, driverColumn(queryRunner, column).metadata);
+  // Oracle stores a date by an expression, which no parameter takes: its text is in the format of the sessions (common/database/oracle.ts).
+  return typeof persisted === 'function' ? value : persisted;
+<%_ } else { _%>
   return queryRunner.connection.driver.preparePersistentValue(stored, driverColumn(queryRunner, column).metadata);
+<%_ } _%>
 };
 
 /**

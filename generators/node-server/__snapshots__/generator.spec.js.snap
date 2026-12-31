@@ -193,6 +193,7 @@ export class Sample {
     photoContentType?: string;
 
     @Column({ type: 'clob', name: 'notes', nullable: true })
+    @NotSortable()
     notes?: string;
 
 
@@ -553,6 +554,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > jwt microservic
     "stateCleared": "modified",
   },
   "server/src/common/database/column-types.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/lost-transaction.subscriber.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/lost-transaction.subscriber.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/database/pageable.spec.ts": {
@@ -1064,6 +1071,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
   "server/src/common/database/abstract-auditing.entity.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/auditing.subscriber.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/auditing.subscriber.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/database/column-transformers.spec.ts": {
     "stateCleared": "modified",
   },
@@ -1074,6 +1087,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > run > should ma
     "stateCleared": "modified",
   },
   "server/src/common/database/column-types.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/lost-transaction.subscriber.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/lost-transaction.subscriber.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/database/pageable.spec.ts": {
@@ -1652,6 +1671,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > with oauth2 > s
     "stateCleared": "modified",
   },
   "server/src/common/database/column-types.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/lost-transaction.subscriber.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/lost-transaction.subscriber.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/database/pageable.spec.ts": {
@@ -2631,6 +2656,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
   "server/src/common/database/abstract-auditing.entity.ts": {
     "stateCleared": "modified",
   },
+  "server/src/common/database/auditing.subscriber.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/auditing.subscriber.ts": {
+    "stateCleared": "modified",
+  },
   "server/src/common/database/column-transformers.spec.ts": {
     "stateCleared": "modified",
   },
@@ -2641,6 +2672,12 @@ exports[`SubGenerator node-server of nodejs JHipster blueprint > without client 
     "stateCleared": "modified",
   },
   "server/src/common/database/column-types.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/lost-transaction.subscriber.spec.ts": {
+    "stateCleared": "modified",
+  },
+  "server/src/common/database/lost-transaction.subscriber.ts": {
     "stateCleared": "modified",
   },
   "server/src/common/database/pageable.spec.ts": {

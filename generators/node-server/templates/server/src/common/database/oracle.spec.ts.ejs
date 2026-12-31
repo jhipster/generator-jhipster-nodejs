@@ -1,0 +1,95 @@
+import { createRequire } from 'node:module';
+
+import { DataSource, type QueryRunner } from 'typeorm';
+import { describe, expect, it, vi } from 'vitest';
+
+import { createTable, loadData } from '../../migrations/support/schema.ts';
+
+import { prepareOracle, prepareOracleSession } from './oracle.ts';
+
+const oracledb = createRequire(import.meta.url)('oracledb');
+
+describe('the connections of Oracle', () => {
+  it('prepares a session in UTC, with the dates in the format of the requests, or tells its error', async () => {
+    const execute = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce('no session');
+    const prepare = async (): Promise<unknown> => new Promise(resolve => prepareOracleSession({ execute }, '', resolve));
+
+    expect(await prepare()).toBeUndefined();
+    expect(execute).toHaveBeenCalledWith("ALTER SESSION SET TIME_ZONE = '+00:00' NLS_DATE_FORMAT = 'YYYY-MM-DD'");
+    expect(await prepare()).toBe('no session');
+  });
+
+  /** A query runner of Oracle, not connected to it: its statements are given to execute. */
+  const queryRunnerOf = (rows: unknown[] = []): { queryRunner: QueryRunner; execute: ReturnType<typeof vi.fn>; queryStream: ReturnType<typeof vi.fn> } => {
+    const dataSource = new DataSource({ type: 'oracle', driver: oracledb });
+    prepareOracle(dataSource);
+    const queryRunner = dataSource.createQueryRunner();
+    const execute = vi.fn().mockResolvedValue({ rows });
+    const queryStream = vi.fn();
+    vi.spyOn(queryRunner, 'connect').mockResolvedValue({ execute, queryStream });
+    return { queryRunner, execute, queryStream };
+  };
+  const at = new Date('2026-12-30T02:15:30.123Z');
+
+  it('keeps the time zone of the instants, in their columns and in the queries', async () => {
+    const { queryRunner, execute } = queryRunnerOf();
+    vi.spyOn(queryRunner, 'getTable').mockResolvedValue(undefined);
+    await createTable(queryRunner, 'event', [
+      { name: 'day', type: 'date' },
+      { name: 'at', type: Date },
+    ]);
+    const created = execute.mock.calls.map(([sql]) => String(sql)).find(sql => sql.startsWith('CREATE TABLE'));
+    expect(created).toMatch(/"day" date .*"at" TIMESTAMP(\(6\))? WITH LOCAL TIME ZONE/);
+    const { createDate, updateDate, deleteDate } = queryRunner.dataSource.driver.mappedDataTypes;
+    expect(new Set([createDate, updateDate, deleteDate])).toEqual(new Set(['timestamp with local time zone']));
+
+    await queryRunner.query('SELECT 1 FROM event WHERE at = :1 AND id = :2', [at, 7]);
+    expect(execute.mock.lastCall![1]).toEqual([{ val: at, type: oracledb.DB_TYPE_TIMESTAMP_TZ }, 7]);
+    await queryRunner.query('SELECT 1 FROM event');
+    expect(execute.mock.lastCall![0]).toBe('SELECT 1 FROM event');
+  });
+
+  it('keeps the time zone of the instants in the queries read as a stream', async () => {
+    const { queryRunner, queryStream } = queryRunnerOf();
+    await queryRunner.stream('SELECT 1 FROM event WHERE at = :1', [at]);
+    expect(queryStream.mock.lastCall!.slice(0, 2)).toEqual([
+      'SELECT 1 FROM event WHERE at = :1',
+      [{ val: at, type: oracledb.DB_TYPE_TIMESTAMP_TZ }],
+    ]);
+    await queryRunner.stream('SELECT 1 FROM event');
+    expect(queryStream.mock.lastCall!.slice(0, 2)).toEqual(['SELECT 1 FROM event', undefined]);
+  });
+
+  it('loads the dates of the rows of a migration as texts, in the format of the sessions', async () => {
+    const { queryRunner, execute } = queryRunnerOf([{ count: 0 }]);
+    const columns = [
+      { name: 'day', type: 'date' },
+      { name: 'at', type: Date },
+    ] as const;
+    expect(await loadData(queryRunner, 'event', [...columns], [{ day: '2020-02-29', at: at.toISOString() }])).toBe(1);
+    expect(execute.mock.lastCall![1]).toEqual(['2020-02-29', { val: at, type: oracledb.DB_TYPE_TIMESTAMP_TZ }]);
+  });
+
+  it('stores a blob as the bytes of its text, and no other column', async () => {
+    const { queryRunner, execute } = queryRunnerOf([{ count: 0 }]);
+    const columns = [
+      { name: 'photo', type: 'blob' },
+      { name: 'notes', type: 'clob' },
+    ] as const;
+    expect(await loadData(queryRunner, 'event', [...columns], [{ photo: 'aGlwc3Rlcg==', notes: 'text' }])).toBe(1);
+    expect(execute.mock.lastCall![1]).toEqual([{ val: Buffer.from('aGlwc3Rlcg=='), type: oracledb.DB_TYPE_BLOB }, 'text']);
+
+    const { driver } = queryRunner.dataSource;
+    const photo = { type: 'blob' } as Parameters<typeof driver.preparePersistentValue>[1];
+    expect(driver.preparePersistentValue(null, photo)).toBeNull();
+  });
+
+  it('reads the instants an insert gives back with their time zone', () => {
+    const { driver } = queryRunnerOf().queryRunner.dataSource;
+    const typeOf = (type: unknown): unknown =>
+      (driver as unknown as { columnTypeToNativeParameter: (type: unknown) => unknown }).columnTypeToNativeParameter(type);
+    expect(typeOf(Date)).toBe(oracledb.DB_TYPE_TIMESTAMP_LTZ);
+    expect(typeOf('timestamp with local time zone')).toBe(oracledb.DB_TYPE_TIMESTAMP_LTZ);
+    expect(typeOf('number')).toBe(oracledb.DB_TYPE_NUMBER);
+  });
+});

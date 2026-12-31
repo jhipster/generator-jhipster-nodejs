@@ -23,6 +23,43 @@ describe('the criteria of an entity', () => {
     const criteria: Record<string, CriteriaProperty> = { tagId: { property: 'id', kind: 'range', type: 'number', related } };
     expect(() => criteriaWhere({ 'tagId.equals': '1' }, criteria)).toThrow(failure);
   });
+<%_ if (prodDatabaseTypeOracle) { _%>
+
+  it('compare a long text of Oracle by its function, which has no equality for it', async () => {
+    class Note {
+      id!: number;
+      text!: string;
+    }
+    Filterable({ kind: 'string', type: 'string' })(Note.prototype, 'text');
+    const dataSource = new DataSource({
+      type: 'oracle',
+      driver: require('oracledb'),
+      entities: [
+        new EntitySchema({ name: 'Note', target: Note, columns: { id: { type: Number, primary: true }, text: { type: 'clob' } } }),
+      ],
+    });
+    await (dataSource as unknown as { buildMetadatas: () => Promise<void> }).buildMetadatas();
+    const notes = dataSource.getRepository(Note);
+    const queryOf = (query: Record<string, string>): [string, unknown[]] => {
+      const [sql, parameters] = notes
+        .createQueryBuilder('note')
+        .where(criteriaWhere<Note>(query, criteriaOf(notes.metadata)))
+        .getQueryAndParameters();
+      return [sql.slice(sql.indexOf('WHERE')), parameters as unknown[]];
+    };
+    const equal = (parameter: number): string => `DBMS_LOB.COMPARE("note"."text", TO_CLOB(:${parameter})) = 0`;
+
+    expect(queryOf({ 'text.equals': 'a,b' })).toEqual([expect.stringContaining(`(${equal(1)})`), ['a,b']]);
+    expect(queryOf({ 'text.in': 'a,b' })).toEqual([expect.stringContaining(`(${equal(1)} OR ${equal(2)})`), ['a', 'b']]);
+    for (const [operator, parameters] of [
+      ['notEquals', ['a,b']],
+      ['notIn', ['a', 'b']],
+    ] as const) {
+      expect(queryOf({ [`text.${operator}`]: 'a,b' })).toEqual([expect.stringContaining(`NOT((${equal(1)}`), parameters]);
+    }
+    expect(queryOf({ 'text.contains': 'a' })).toEqual([expect.stringContaining('LIKE'), ['%a%']]);
+  });
+<%_ } _%>
 
   it('find the records with one of their many related records, each once', async () => {
     class Tag {

@@ -1,0 +1,129 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { Logger } from '@nestjs/common';
+import { DataSource, EntitySchema } from 'typeorm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { LostTransactionSubscriber } from './lost-transaction.subscriber.ts';
+
+const Database = createRequire(import.meta.url)('better-sqlite3');
+
+const Line = new EntitySchema<{ id: number; text: string }>({
+  name: 'line',
+  columns: { id: { type: Number, primary: true, generated: true }, text: { type: String, unique: true } },
+});
+
+describe('LostTransactionSubscriber', () => {
+  const large = 'x'.repeat(50_000);
+  let folder: string;
+  let dataSource: DataSource;
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(async () => {
+    warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    folder = mkdtempSync(join(tmpdir(), 'lost-transaction-'));
+    dataSource = await new DataSource({
+      type: 'better-sqlite3',
+      database: join(folder, 'lines.sqlite'),
+      driver: Database,
+      // The tests do not wait for the disk at each write.
+      prepareDatabase: (connection: { pragma: (sql: string) => unknown }) => void connection.pragma('synchronous = OFF'),
+      entities: [Line],
+      subscribers: [LostTransactionSubscriber],
+      synchronize: true,
+    }).initialize();
+  });
+
+  afterEach(async () => {
+    await dataSource.destroy();
+    rmSync(folder, { recursive: true });
+    vi.restoreAllMocks();
+  });
+
+  const write = async (text: string): Promise<unknown> => dataSource.transaction(async manager => manager.insert(Line, { text }));
+
+  const refuse = async (): Promise<void> => {
+    const refused = dataSource.transaction(async manager => {
+      await manager.insert(Line, { text: 'refused' });
+      throw new Error('refused');
+    });
+    await expect(refused).rejects.toThrow('refused');
+  };
+
+  /** What another connection reads: what is on the disk. */
+  const written = (): string[] => {
+    const database = new Database(join(folder, 'lines.sqlite'), { readonly: true });
+    const lines: { text: string }[] = database.prepare('SELECT text FROM line ORDER BY id').all();
+    database.close();
+    return lines.map(({ text }) => text);
+  };
+
+  /** Fails a work on a disk without space left. */
+  const failWithFullDisk = async (work: () => Promise<unknown>): Promise<void> => {
+    const { databaseConnection } = dataSource.driver as unknown as {
+      databaseConnection: { pragma: (sql: string, options?: { simple: boolean }) => number };
+    };
+    const limit = databaseConnection.pragma('max_page_count', { simple: true });
+    databaseConnection.pragma(`max_page_count = ${databaseConnection.pragma('page_count', { simple: true })}`);
+    await expect(work()).rejects.toThrow('full');
+    databaseConnection.pragma(`max_page_count = ${limit}`);
+  };
+
+  it('keeps writing to the disk after it was full and a transaction was refused, and warns', async () => {
+    await failWithFullDisk(async () => write(large));
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('its changes are lost'));
+    await refuse();
+    await write('one');
+    await refuse();
+    await write('two');
+    expect(written()).toEqual(['one', 'two']);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('ends a transaction lost inside of another one', async () => {
+    await failWithFullDisk(async () =>
+      dataSource.transaction(async outer => outer.transaction(async inner => inner.insert(Line, { text: large }))),
+    );
+    await refuse();
+    await write('one');
+    expect(written()).toEqual(['one']);
+  });
+
+  it('refuses the transaction around a lost one, whose changes are lost too, even when it goes on after the error', async () => {
+    const outer = dataSource.transaction(async manager => {
+      await manager.insert(Line, { text: 'outer' });
+      await failWithFullDisk(async () => manager.transaction(async inner => inner.insert(Line, { text: large })));
+      // Another one inside of it, refused too.
+      await expect(manager.transaction(async inner => inner.insert(Line, { text: 'inner' }))).rejects.toThrow('its changes are lost');
+    });
+    await expect(outer).rejects.toThrow('its changes are lost');
+    expect(written()).toEqual([]);
+    await write('one');
+    expect(written()).toEqual(['one']);
+  });
+
+  it('keeps a save whole after the disk was full: nothing of a refused one is written', async () => {
+    const lines = dataSource.getRepository(Line);
+    const [one, two] = await lines.save([{ text: 'one' }, { text: 'two' }]);
+    await failWithFullDisk(async () => lines.save({ text: large }));
+    await expect(
+      lines.save([
+        { ...one, text: 'same' },
+        { ...two, text: 'same' },
+      ]),
+    ).rejects.toThrow('UNIQUE');
+    expect(written()).toEqual(['one', 'two']);
+  });
+
+  it('leaves a transaction that did not begin', async () => {
+    const queryRunner = dataSource.createQueryRunner();
+    vi.spyOn(queryRunner, 'query').mockRejectedValueOnce(new Error('no begin'));
+    await expect(write('none')).rejects.toThrow('no begin');
+    await write('one');
+    expect(written()).toEqual(['one']);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

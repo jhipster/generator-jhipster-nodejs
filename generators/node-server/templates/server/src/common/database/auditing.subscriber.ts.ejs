@@ -1,0 +1,24 @@
+import { type EntitySubscriberInterface, EventSubscriber, type InsertEvent, type UpdateEvent } from 'typeorm';
+
+import { AbstractAuditingEntity } from './abstract-auditing.entity.ts';
+
+/**
+ * Gives the audit dates of the users, the ones of the application based on the JHipster reference application: TypeORM leaves
+ * them to the database, which gives the ones of its time zone.
+ */
+@EventSubscriber()
+export class AuditingSubscriber implements EntitySubscriberInterface<AbstractAuditingEntity> {
+  listenTo(): typeof AbstractAuditingEntity {
+    return AbstractAuditingEntity;
+  }
+
+  beforeInsert({ entity }: InsertEvent<AbstractAuditingEntity>): void {
+    entity.createdDate ??= new Date();
+    entity.lastModifiedDate ??= entity.createdDate;
+  }
+
+  beforeUpdate({ entity }: UpdateEvent<AbstractAuditingEntity>): void {
+    // The entity saved, or the values of an update by a query.
+    if (entity) entity.lastModifiedDate = new Date();
+  }
+}

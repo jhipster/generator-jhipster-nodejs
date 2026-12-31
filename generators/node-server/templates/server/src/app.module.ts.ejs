@@ -9,7 +9,11 @@ import { AuthModule } from './auth/auth.module.ts';
 import { CommonModule } from './common/common.module.ts';
 import { HealthModule } from './management/health.module.ts';
 import { ManagementModule } from './management/management.module.ts';
+<%_ if (prodDatabaseTypeOracle || prodDatabaseTypeMssql) { _%>
+import { createDataSource, ormConfig } from './orm.config.ts';
+<%_ } else { _%>
 import { ormConfig } from './orm.config.ts';
+<%_ } _%>
 import { configuration } from './config.ts';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor.ts';
 <%_ if (serviceDiscoveryEureka) { _%>
@@ -33,6 +37,9 @@ import { MailModule } from './mail/mail.module.ts';
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ormConfig(key => configService.get(key)),
+<%_ if (prodDatabaseTypeOracle || prodDatabaseTypeMssql) { _%>
+      dataSourceFactory: createDataSource,
+<%_ } _%>
     }),
 <%_ if (!skipClient) { _%>
   <%_ const spaExcludedPrefixes = ['api', 'management', 'v3/api-docs'];
