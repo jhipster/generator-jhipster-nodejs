@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, Length, Matches, Min, validate } from 'class-validator';
+import { ArrayNotEmpty, IsEnum, IsInt, IsNotEmpty, IsOptional, Length, Matches, Min, validate } from 'class-validator';
 
 import { ObjectName, UNREADABLE, ValidationException, validationException } from './problem.exception.ts';
 
@@ -33,6 +33,10 @@ class Sample<%- dtoSuffix %> {
   @IsOptional()
   @Min(0.5, { context: { code: 'DecimalMin' } })
   price?: unknown;
+
+  @IsOptional()
+  @ArrayNotEmpty({ context: { code: 'NotEmpty' } })
+  tags?: unknown;
 }
 
 @ObjectName('sampleManagement')
@@ -45,7 +49,7 @@ const exceptionOf = async (values: Partial<Sample<%- dtoSuffix %>>): Promise<unk
 
 describe('validationException', () => {
   it('is the validation of the fields for a missing value, a rule or a pattern of the entity', async () => {
-    for (const values of [{ name: undefined }, { name: 'A' }, { age: 3 }, { age: 20.5 }, { code: 'A1' }, { level: null }]) {
+    for (const values of [{ name: undefined }, { name: 'A' }, { age: 3 }, { age: 20.5 }, { code: 'A1' }, { level: null }, { tags: [] }]) {
       expect(await exceptionOf(values)).toBeInstanceOf(ValidationException);
     }
   });
@@ -67,6 +71,7 @@ describe('validationException', () => {
     expect(await codeOf({ code: 'A1' })).toEqual(['code Pattern']);
     expect(await codeOf({ price: 0.1 })).toEqual(['price DecimalMin']);
     expect(await codeOf({ age: 20.5 })).toEqual(['age typeMismatch']);
+    expect(await codeOf({ tags: [] })).toEqual(['tags NotEmpty']);
   });
 
   it('gives a field error the message of the constraint of its code', async () => {

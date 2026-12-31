@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Allow, IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { Allow, IsArray, IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 <%_ if (databaseTypeMongodb) { _%>
 import { Transform } from 'class-transformer';
 <%_ } _%>
@@ -9,7 +9,7 @@ import { Exclude } from 'class-transformer';
 import { IsId } from '../../common/dto/dto-support.ts';
 <%_ } _%>
 
-import { ObjectName } from '../../common/errors/problem.exception.ts';
+import { ObjectName, UNREADABLE } from '../../common/errors/problem.exception.ts';
 
 /** The pattern of a login, the one of the clients of JHipster and of the JHipster reference application. */
 export const LOGIN_PATTERN = /^[a-zA-Z0-9!$&*+=?^_`{|}~.-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*$|^[_.@A-Za-z0-9-]+$/;
@@ -86,7 +86,10 @@ export class <%- userLoginVmClass %> {
     description: 'Array of permissions',
     required: false,
   })
-  @Allow()
+  // A value that is not a list of texts is a body that is not read, like the ids.
+  @IsOptional()
+  @IsArray(UNREADABLE)
+  @IsString({ each: true, ...UNREADABLE })
   authorities?: string[];
 
   // Never in the responses.

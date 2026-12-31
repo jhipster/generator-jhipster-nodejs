@@ -5,6 +5,15 @@ import { bigDecimalPrecision } from './columns.js';
 const ISO_DURATION = String.raw`/^([-+]?)P(?:([-+]?\d+)D)?(?:T(?:([-+]?\d+)H)?(?:([-+]?\d+)M)?(?:([-+]?)(\d+)(?:[.,](\d{0,9}))?S)?)?$/i`;
 
 /**
+ * An ISO-8601 instant: a day that exists, its time and its offset. A date alone, a week or a time without offset, which
+ * ISO-8601 has too, give another instant by the time zone of the server, or none.
+ */
+const INSTANT_VALIDATORS = [
+  String.raw`@Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/, UNREADABLE)`,
+  '@IsISO8601({ strict: true })',
+];
+
+/**
  * The class-validator decorators of the type of each field type, like the JSON deserialization of JHipster Spring Boot refuses
  * a value of another type (400), instead of the error of the database or of a column transformer (500): a number, a
  * boolean, a UUID, an ISO-8601 instant, a yyyy-MM-dd date, a HH:mm:ss time or an ISO-8601 duration. A pattern of a type
@@ -19,8 +28,8 @@ const typeValidators = {
   BigDecimal: ['@IsNumber()'],
   Boolean: ['@IsBoolean()'],
   UUID: ['@IsUUID()'],
-  Instant: ['@IsISO8601()'],
-  ZonedDateTime: ['@IsISO8601()'],
+  Instant: INSTANT_VALIDATORS,
+  ZonedDateTime: INSTANT_VALIDATORS,
   LocalDate: [String.raw`@Matches(/^\d{4}-\d{2}-\d{2}$/, UNREADABLE)`, '@IsISO8601({ strict: true })'],
   LocalTime: [String.raw`@Matches(/^\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$/, UNREADABLE)`],
   Duration: [`@Matches(${ISO_DURATION}, UNREADABLE)`],

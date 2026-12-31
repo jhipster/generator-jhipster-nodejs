@@ -18,6 +18,27 @@ describe('support - validators', () => {
     });
   });
 
+  describe('the pattern of an instant', () => {
+    for (const fieldType of ['Instant', 'ZonedDateTime']) {
+      const [matches, iso] = fieldTypeValidators({ fieldType });
+      const pattern = new RegExp(matches.slice(matches.indexOf('/') + 1, matches.lastIndexOf('/')));
+
+      it(`takes a ${fieldType} with its time and its offset`, () => {
+        for (const value of ['2026-12-31T10:00Z', '2026-12-31T14:25:10.123456789Z', '2026-12-31T23:30:00-03:00']) {
+          expect(pattern.test(value)).toBe(true);
+        }
+      });
+
+      it(`refuses a ${fieldType} without its day, its time or its offset, and a day that does not exist`, () => {
+        for (const value of ['2026-W10', '2026-12', '2026-12-31', '2026-12-31T10:00:00', '2026-12-31T10:00:00+0300']) {
+          expect(pattern.test(value)).toBe(false);
+        }
+        // The pattern takes February 30, its strict validator does not.
+        expect(iso).toBe('@IsISO8601({ strict: true })');
+      });
+    }
+  });
+
   describe('fieldIntegerDigits', () => {
     it('gives the digits before the point of the decimal(21,2) column of a BigDecimal in SQL', () => {
       expect(fieldIntegerDigits({ fieldType: 'BigDecimal' }, { databaseTypeSql: true })).toBe(19);

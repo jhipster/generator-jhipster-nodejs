@@ -119,6 +119,9 @@ export class ValidationException extends ProblemException {
   }
 }
 
+/** The constraint of a list that is required, which an empty one fails: a list all the same, not a value of another type. */
+const EMPTY_LIST_CONSTRAINT = 'arrayNotEmpty';
+
 /** The validation option of a pattern that tells the type of a value (a date, a time, a duration), not a rule of the entity. */
 export const UNREADABLE = { context: { unreadable: true } };
 
@@ -134,7 +137,7 @@ const isUnreadable = ({ value, constraints = {}, contexts = {}, children = [] }:
   return (
     (typeof value !== 'number' && failed.some(constraint => TYPE_CONSTRAINTS.includes(constraint))) ||
     failed.some(constraint => (contexts[constraint] as { unreadable?: boolean } | undefined)?.unreadable) ||
-    (typeof value === 'object' && failed.length > 0 && children.length === 0) ||
+    (typeof value === 'object' && failed.some(constraint => constraint !== EMPTY_LIST_CONSTRAINT) && children.length === 0) ||
     children.some(isUnreadable)
   );
 };
