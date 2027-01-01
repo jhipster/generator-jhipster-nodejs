@@ -132,6 +132,55 @@ describe('a required column added to a table with rows', () => {
     expect(await queryRunner.query('SELECT "level" FROM "patient" ORDER BY "id"')).toEqual([{ level: 5 }, { level: 3 }]);
   });
 
+  it('gives the join column of the rows the primary keys of the other table, but for a row it does not have', async () => {
+    await createTable(queryRunner, 'doctor', [{ name: 'id', type: Number, primary: true, generated: 'increment' }]);
+    await queryRunner.query('INSERT INTO "doctor" ("id") VALUES (7)');
+    await addColumns(queryRunner, 'patient', [{ name: 'doctorId', type: Number, nullable: true }]);
+    const columns = [{ name: 'doctorId', type: Number, referencedTableName: 'doctor', referencedColumnName: 'id' }];
+
+    expect(await loadUpdateData(queryRunner, 'patient', 'id', columns, [{ doctorId: 1 }, { doctorId: 2 }])).toBe(1);
+
+    expect(await queryRunner.query('SELECT * FROM "patient" ORDER BY "id"')).toEqual([
+      { id: 1, doctorId: 7 },
+      { id: 2, doctorId: null },
+    ]);
+  });
+
+  it('gives each column without a value its own, whatever the other ones of the row', async () => {
+    await createTable(queryRunner, 'doctor', [{ name: 'id', type: Number, primary: true, generated: 'increment' }]);
+    await queryRunner.query('INSERT INTO "doctor" ("id") VALUES (7), (9)');
+    await addColumns(queryRunner, 'patient', [
+      { name: 'level', type: 'integer', nullable: true },
+      { name: 'doctorId', type: Number, nullable: true },
+    ]);
+    await queryRunner.query('UPDATE "patient" SET "doctorId" = 9 WHERE "id" = 1');
+    const columns = [
+      { name: 'level', type: 'integer' as const },
+      { name: 'doctorId', type: Number, referencedTableName: 'doctor', referencedColumnName: 'id' },
+    ];
+
+    expect(await loadUpdateData(queryRunner, 'patient', 'id', columns, [{ level: 3, doctorId: 1 }, { doctorId: 1 }])).toBe(2);
+
+    expect(await queryRunner.query('SELECT * FROM "patient" ORDER BY "id"')).toEqual([
+      { id: 1, level: 3, doctorId: 9 },
+      { id: 2, level: null, doctorId: 7 },
+    ]);
+  });
+
+  it.each(['constraint', 'index'])('gives no row the one-to-one reference of another one, unique by its %s', async unique => {
+    await createTable(queryRunner, 'doctor', [{ name: 'id', type: Number, primary: true, generated: 'increment' }]);
+    await queryRunner.query('INSERT INTO "doctor" ("id") VALUES (7), (9)');
+    const relationUniques = unique === 'constraint' ? ['doctorId'] : [];
+    await addColumns(queryRunner, 'patient', [{ name: 'doctorId', type: Number, nullable: true }], { relationUniques });
+    if (unique === 'index') await queryRunner.query('CREATE UNIQUE INDEX "patient_doctor" ON "patient" ("doctorId")');
+    await queryRunner.query('UPDATE "patient" SET "doctorId" = 7 WHERE "id" = 2');
+    const columns = [{ name: 'doctorId', type: Number, referencedTableName: 'doctor', referencedColumnName: 'id' }];
+
+    expect(await loadUpdateData(queryRunner, 'patient', 'id', columns, [{ doctorId: 1 }, { doctorId: 2 }])).toBe(0);
+
+    expect(await queryRunner.query('SELECT "doctorId" FROM "patient" ORDER BY "id"')).toEqual([{ doctorId: null }, { doctorId: 7 }]);
+  });
+
   it('refuses the constraint of a column the table does not have', async () => {
     await expect(addNotNullConstraints(queryRunner, 'patient', ['id', 'fone'])).rejects.toThrow(
       'The table patient has no column fone to make required',

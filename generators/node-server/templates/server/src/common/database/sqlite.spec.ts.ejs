@@ -1,0 +1,50 @@
+import { createRequire } from 'node:module';
+
+import { DataSource, EntitySchema, type FindOperator, ILike, Not } from 'typeorm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { prepareSqlite } from './sqlite.ts';
+
+const require = createRequire(import.meta.url);
+
+const Person = new EntitySchema<{ id: number; name: string | null }>({
+  name: 'Person',
+  columns: { id: { type: Number, primary: true }, name: { type: String, nullable: true } },
+});
+
+describe('the case insensitive searches of SQLite', () => {
+  let dataSource: DataSource;
+
+  beforeAll(async () => {
+    dataSource = new DataSource({
+      type: 'better-sqlite3',
+      database: ':memory:',
+      driver: require('better-sqlite3'),
+      prepareDatabase: prepareSqlite,
+      entities: [Person],
+      synchronize: true,
+    });
+    await dataSource.initialize();
+    await dataSource.getRepository(Person).insert([
+      { id: 1, name: 'José Ávila' },
+      { id: 2, name: 'Jose' },
+      { id: 3, name: null },
+    ]);
+  });
+
+  afterAll(async () => {
+    await dataSource.destroy();
+  });
+
+  const idsOf = async (name: FindOperator<string>): Promise<number[]> =>
+    (await dataSource.getRepository(Person).find({ where: { name }, order: { id: 'ASC' } })).map(({ id }) => id);
+
+  it.each(['José', 'JOSÉ', 'ávila', 'ÁVILA'])('should find a text with accents by %s', async text => {
+    expect(await idsOf(ILike(`%${text}%`))).toEqual([1]);
+    expect(await idsOf(Not(ILike(`%${text}%`)))).toEqual([2]);
+  });
+
+  it('should tell a letter with an accent from the one without it', async () => {
+    expect(await idsOf(ILike('%jose%'))).toEqual([2]);
+  });
+});

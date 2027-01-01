@@ -8,7 +8,14 @@ import {
 import { CONTEXT_DATA_APPLICATION_ENTITIES_KEY } from 'generator-jhipster/generators/base-application/support';
 
 import { SERVER_NODEJS_SRC_DIR } from '../../../generator-nodejs-constants.js';
-import { changelogMigrations, entityRecreations, jsonMigration, migrationOfFile } from '../../support/index.js';
+import {
+  changedColumnFields,
+  changelogChanges,
+  changelogMigrations,
+  entityRecreations,
+  jsonMigration,
+  migrationOfFile,
+} from '../../support/index.js';
 
 import { fakeDataFiles, migrationFiles } from './files.js';
 
@@ -24,13 +31,17 @@ import { fakeDataFiles, migrationFiles } from './files.js';
  * migration is a JSON file, its operations, which the application runs with src/migrations/support/json-migration.ts: the
  * code running the operations is generated again with the application, a migration written once only being data. A
  * migration a former version of the blueprint wrote as TypeScript, which a database may have run, is kept as it is: not
- * written as JSON, and registered by its class. The creation of an entity has a migration loading its fake data too, unless
+ * written as JSON, and registered by its class, both recorded in its changelog (nodejsTypescriptMigrations) the first time
+ * its file is found, not read again. The creation of an entity has a migration loading its fake data too, unless
  * skipFakeData: the rows of a JSON file of its own, which the application loads with the faker context only (the dev
  * profile). The fields an update adds have one too, giving their values to those rows.
  */
 export default class extends BaseApplicationGenerator {
   /** The migrations declared by this generation, written when their file is missing. */
   #migrations = [];
+
+  /** The classes of the migrations of the project a former version of the blueprint wrote as TypeScript, by the name of their file. */
+  #typescriptMigrations = new Map();
 
   constructor(args, options, features) {
     // The changelogs once the entities are prepared: their migrations are written from the entities and their fields.
@@ -73,7 +84,12 @@ export default class extends BaseApplicationGenerator {
           const entity = entities.find(entity => entity.name === changelog.entityName);
           if (!recorded && isNewEntityChangelog(this, changelog)) {
             if (!(entity ?? changelog.previousEntity).skipServer) {
-              this.#warnOfChanges(changelog, entity, this.#prepareMigrations(changelog, { entity, entities, recreations, application }));
+              this.#warnOfChanges(
+                changelog,
+                entity,
+                entities,
+                this.#prepareMigrations(changelog, { entity, entities, recreations, application }),
+              );
             }
           } else if (
             changelog.operation === 'create' &&
@@ -86,6 +102,9 @@ export default class extends BaseApplicationGenerator {
             // the blueprint, whose migrations are not kept), the ones of the entity, recorded.
             this.#prepareMigrations(changelog, { entity, entities, recreations, recorded, application });
           }
+          if (!isNewEntityChangelog(this, changelog)) {
+            this.#recordTypescriptMigrations(changelog);
+          }
         }
       },
     };
@@ -96,7 +115,7 @@ export default class extends BaseApplicationGenerator {
       async writeMigrations() {
         for (const migration of this.#migrations) {
           // A migration the project has as TypeScript is the one a database ran: not written again as JSON.
-          if (this.#hasTypescriptMigration(migration.fileName)) continue;
+          if (this.#typescriptMigrations.has(migration.fileName)) continue;
           await this.writeFiles({
             sections: migrationFiles,
             context: { nodejsJsonMigrationFileName: migration.fileName, nodejsJsonMigration: jsonMigration(migration) },
@@ -115,7 +134,7 @@ export default class extends BaseApplicationGenerator {
         const declared = new Set(this.#migrations.map(migration => migration.fileName));
         for (const { changelog, fileName } of this.#recordedMigrations()) {
           const file = this.#migrationFile(fileName);
-          if (!declared.has(fileName) && !this.#hasTypescriptMigration(fileName) && !this.fs.exists(this.destinationPath(file))) {
+          if (!declared.has(fileName) && !this.#typescriptMigrations.has(fileName) && !this.fs.exists(this.destinationPath(file))) {
             this.log.warn(
               `The migration ${file} of the changelog ${changelog.name} is missing, and the generation cannot write it again, the entity changed since: restore it, the application failing to start without it.`,
             );
@@ -130,8 +149,9 @@ export default class extends BaseApplicationGenerator {
       registerMigrations({ source }) {
         // The migrations every changelog records, the ones of this generation included.
         for (const { fileName } of this.#recordedMigrations()) {
-          if (this.#hasTypescriptMigration(fileName)) {
-            source.addMigrationToNodeConfig(this.#typescriptMigrationClass(fileName));
+          const className = this.#typescriptMigrations.get(fileName);
+          if (className) {
+            source.addMigrationToNodeConfig({ fileName, className });
           } else {
             source.addJsonMigrationToNodeConfig({ fileName });
           }
@@ -145,24 +165,30 @@ export default class extends BaseApplicationGenerator {
     return `${SERVER_NODEJS_SRC_DIR}/src/migrations/${fileName}.json`;
   }
 
-  /** The file of a migration a former version of the blueprint wrote as TypeScript, by its name. */
-  #typescriptMigrationFile(fileName) {
-    return this.destinationPath(`${SERVER_NODEJS_SRC_DIR}/src/migrations/${fileName}.ts`);
-  }
-
-  /** Whether the project has a migration as TypeScript, written by a former version of the blueprint. */
-  #hasTypescriptMigration(fileName) {
-    return this.fs.exists(this.#typescriptMigrationFile(fileName));
-  }
-
   /**
-   * The class of a TypeScript migration, the one its file exports: its timestamp does not always follow from the name of
-   * the file, the migrations of an entity created again running after its removal. By the name of its file when the file
-   * exports none.
+   * Finds the migrations of a changelog the project has as TypeScript, the ones it records (nodejsTypescriptMigrations, the
+   * class of each file), else the ones of its files, recorded: the class a file exports, its timestamp not always the one of
+   * the name of the file, the migrations of an entity created again running after its removal.
    */
-  #typescriptMigrationClass(fileName) {
-    const className = /export class (\w+) implements/.exec(this.fs.read(this.#typescriptMigrationFile(fileName)))?.[1];
-    return className ? { fileName, className } : migrationOfFile(fileName);
+  #recordTypescriptMigrations({ name }) {
+    const { nodejsMigrations = [], ...changelog } = this.getObjectConfig(name) ?? {};
+    let { nodejsTypescriptMigrations } = changelog;
+    if (!nodejsTypescriptMigrations) {
+      const typescriptFile = fileName => this.destinationPath(`${SERVER_NODEJS_SRC_DIR}/src/migrations/${fileName}.ts`);
+      nodejsTypescriptMigrations = Object.fromEntries(
+        nodejsMigrations
+          .filter(fileName => this.fs.exists(typescriptFile(fileName)))
+          .map(fileName => [
+            fileName,
+            /export class (\w+) implements/.exec(this.fs.read(typescriptFile(fileName)))?.[1] ?? migrationOfFile(fileName).className,
+          ]),
+      );
+      if (Object.keys(nodejsTypescriptMigrations).length === 0) return;
+      this.setObjectConfig(name, { ...changelog, nodejsMigrations, nodejsTypescriptMigrations });
+    }
+    for (const [fileName, className] of Object.entries(nodejsTypescriptMigrations)) {
+      this.#typescriptMigrations.set(fileName, className);
+    }
   }
 
   /** The migrations every changelog records (nodejsMigrations), in the order of the changelogs. */
@@ -197,7 +223,7 @@ export default class extends BaseApplicationGenerator {
    * required columns the existing rows have no value of, and the changes of an update the migrations do not migrate, a
    * migration of the developer's own changing the database instead.
    */
-  #warnOfChanges(changelog, entity, { nodejsRemovedMigration, ...updateMigrations }) {
+  #warnOfChanges(changelog, entity, entities, { nodejsRemovedMigration, ...updateMigrations }) {
     const { entityName, operation } = changelog;
     if (nodejsRemovedMigration) {
       const { tableName, joinTables } = nodejsRemovedMigration;
@@ -220,11 +246,14 @@ export default class extends BaseApplicationGenerator {
       }
       if (requiredFields?.columnsToFill.length > 0) {
         this.log.warn(
-          `The required columns ${requiredFields.columnsToFill.join(', ')} added to ${entity.entityTableName} have no value in its existing rows: fill them before the migration ${requiredFields.fileName}, by hand or with a migration of your own whose class name ends with ${requiredFields.timestamp - 100}. The application does not start while a row has none.`,
+          `The required columns ${requiredFields.columnsToFill.join(', ')} of ${entity.entityTableName} may have no value in its existing rows: fill them before the migration ${requiredFields.fileName}, by hand or with a migration of your own whose class name ends with ${requiredFields.timestamp - 100}. The application does not start while a row has none.`,
         );
       }
       const notMigrated = [
-        ...(changelog.changedFields ?? []).map(field => `the field ${field}`),
+        ...changedColumnFields(changelog).map(field => `the field ${field}`),
+        ...changelogChanges(changelog, entity, entities).optionalRelationships.map(
+          ({ relationshipName }) => `the relationship ${relationshipName}`,
+        ),
         // The microservice of an entity is not of its table.
         ...(changelog.changedProperties ?? [])
           .filter(property => property !== 'microserviceName')

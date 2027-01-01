@@ -2181,12 +2181,19 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         for (const fileName of [updatedFileName, '20200101000100-AddedEntityCustomer', '20200103000000-AddedEntityProduct']) {
           result.fs.delete(join(result.cwd, migrationsDir, `${fileName}.json`));
         }
+        // The migrations of the developer, in the file written once.
+        result.fs.write(join(result.cwd, 'server/src/custom-migrations.ts'), '// Edited.\n');
         await result
           .create(SUB_GENERATOR_NAMESPACE)
           .withOptions({ ignoreNeedlesError: true })
           .withJHipsterGenerators()
           .withConfiguredBlueprint()
           .run();
+      });
+
+      it('should keep the migrations of the developer', () => {
+        expect(result.fs.read(join(result.cwd, 'server/src/custom-migrations.ts'))).toBe('// Edited.\n');
+        result.assertFileContent('server/src/orm.config.ts', "import { customMigrations } from './custom-migrations.ts';");
       });
 
       it('should write again the migration of the creation of an entity no changelog followed, from the entity', () => {
@@ -2536,6 +2543,29 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
         expect(ormConfig).not.toContain("jsonMigration('20200101000100-AddedEntityCustomer')");
         expect(ormConfig).not.toContain("jsonMigration('20200101000200-AddedEntityOrder')");
         expect(ormConfig).toContain("jsonMigration('20200101000200-AddedEntityConstraintsOrder'),");
+      });
+
+      it('should record them in their changelogs, not reading their files again', async () => {
+        const recorded = () =>
+          Object.values(result.fs.readJSON(join(result.cwd, '.yo-rc.json')).objects).map(
+            ({ nodejsTypescriptMigrations }) => nodejsTypescriptMigrations,
+          );
+        const migrations = [
+          { '20200101000100-AddedEntityCustomer': 'AddedEntityCustomer1577836860000' },
+          { '20200101000200-AddedEntityOrder': 'AddedEntityOrder7577836920000' },
+        ];
+        expect(recorded()).toEqual(migrations);
+
+        result.fs.write(join(result.cwd, migrationsDir, '20200101000200-AddedEntityOrder.ts'), typescriptMigration('NotRead'));
+        await result
+          .create(SUB_GENERATOR_NAMESPACE)
+          .withOptions({ ignoreNeedlesError: true })
+          .withJHipsterGenerators()
+          .withConfiguredBlueprint()
+          .run();
+
+        expect(recorded()).toEqual(migrations);
+        expect(result.fs.read(join(result.cwd, 'server/src/orm.config.ts'))).toMatch(/^\s*AddedEntityOrder7577836920000,$/m);
       });
     });
   });
