@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'expect-node';
 
-import { entityRoles } from './entity-authorities.js';
+import { entityRoles, relatedEntityReaders } from './entity-authorities.js';
 
 describe('entityRoles', () => {
   it('should leave an entity without authorities to any authenticated user', () => {
@@ -53,6 +53,37 @@ describe('entityRoles', () => {
     // The default writing roles read an entity that declares no reading ones.
     expect(entityRoles({ entityAuthority: 'ROLE_USER', entityAuthorityFromDefault: true })).toMatchObject({
       nodejsReadRoles: "'ROLE_USER'",
+    });
+  });
+});
+
+describe('relatedEntityReaders', () => {
+  const otherEntity = { entityAuthority: 'ROLE_ADMIN', primaryKey: { name: 'id' } };
+  const entity = { entityAuthority: 'ROLE_ADMIN', entityReadAuthority: 'ROLE_USER' };
+
+  it('should restrict the related record of an entity declaring who only reads it', () => {
+    expect(relatedEntityReaders(entity, { otherEntity, otherEntityField: 'name' })).toEqual({
+      relatedEntityJsonProperties: ['id', 'name'],
+      readersWithoutRelatedEntity: 'ROLE_USER',
+      relatedEntityRestricted: true,
+    });
+    expect(relatedEntityReaders({ ...entity, entityReadAuthority: '' }, { otherEntity, otherEntityField: 'id' })).toEqual({
+      relatedEntityJsonProperties: ['id'],
+      readersWithoutRelatedEntity: 'any authenticated user',
+      relatedEntityRestricted: true,
+    });
+  });
+
+  it('should only tell the readers of an entity declaring none', () => {
+    expect(relatedEntityReaders({ entityAuthority: 'ROLE_USER' }, { otherEntity })).toMatchObject({
+      readersWithoutRelatedEntity: 'ROLE_USER',
+      relatedEntityRestricted: false,
+    });
+  });
+
+  it('should leave the built-in entities as they are', () => {
+    expect(relatedEntityReaders(entity, { otherEntity: { ...otherEntity, builtInUser: true }, otherEntityField: 'login' })).toEqual({
+      relatedEntityJsonProperties: ['id', 'login'],
     });
   });
 });

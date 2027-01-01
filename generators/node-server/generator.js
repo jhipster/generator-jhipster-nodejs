@@ -39,6 +39,7 @@ import {
   mutateTestSamples,
   nodejsPathRules,
   primaryKeyColumn,
+  relatedEntityReaders,
   rootPackageJsonOfWorkspace,
   thymeleafMailToHandlebars,
   toOneSortExample,
@@ -587,6 +588,27 @@ export default class extends BaseApplicationGenerator {
         }
         mutateDefaults(entity, mutateTestSamples(application));
       },
+      prepareRelatedEntityReaders({ entity }) {
+        // The readers of the entity who cannot read a related one, told, the related record restricted for them
+        // (support/entity-authorities.js).
+        for (const relationship of entity.relationships) {
+          mutateDefaults(relationship, relatedEntityReaders(entity, relationship));
+        }
+      },
+      warnOfRelatedEntityReaders({ entity }) {
+        if (entity.skipServer || !entity.entityRestLayer) return;
+        // The responses give the relationships the entity stores only.
+        for (const relationship of entity.persistableRelationships.filter(
+          ({ readersWithoutRelatedEntity }) => readersWithoutRelatedEntity,
+        )) {
+          const { otherEntity, readersWithoutRelatedEntity: readers } = relationship;
+          const shown = `the ${relationship.relatedEntityJsonProperties.join(' and the ')}`;
+          const restricted = relationship.relatedEntityRestricted || entity.dtoMapstruct;
+          this.log.warn(
+            `Entity ${entity.name} returns ${restricted ? `only ${shown} of` : 'all of'} its ${relationship.relationshipName} relationship to ${readers}, who cannot read the entity ${otherEntity.name}${restricted ? `: ${shown} may be private too` : ''}. To let them read it, add them to the @EntityReadAuthority of ${otherEntity.name}; not to return it, restrict who reads ${entity.name} or remove the relationship.`,
+          );
+        }
+      },
     });
   }
 
@@ -665,7 +687,9 @@ export default class extends BaseApplicationGenerator {
           entity.nodejsAnyNotSortableField =
             // The columns the lists of JHipster do not sort by (fieldSupportsSortBy), marked @NotSortable.
             entity.fields.some(field => !field.id && !field.fieldSupportsSortBy) ||
-            entity.relationships.some(relationship => relationship.notSortable && !relationship.collection);
+            entity.relationships.some(
+              relationship => (relationship.notSortable || relationship.relatedEntityRestricted) && !relationship.collection,
+            );
           // The sort by a column of a relationship to one the tests make.
           entity.nodejsSortExample = application.databaseTypeSql ? toOneSortExample(entity) : undefined;
         }
