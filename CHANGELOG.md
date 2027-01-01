@@ -2,25 +2,23 @@
 
 ## [5.0.0-beta.2](https://github.com/jhipster/generator-jhipster-nodejs/compare/v5.0.0-beta.1...v5.0.0-beta.2) (2027-01-01)
 
-
 ### Features
 
-* **node-server:** code run once the server listens and properties of a profile by the source API ([#1797](https://github.com/jhipster/generator-jhipster-nodejs/issues/1797)) ([e91e854](https://github.com/jhipster/generator-jhipster-nodejs/commit/e91e85454ad1b1d7e4b22f4c2bed0ddc4069f382))
-* **node-server:** tell that the mail of a created user was not sent, and seed the initial users of JHipster ([#1806](https://github.com/jhipster/generator-jhipster-nodejs/issues/1806)) ([95cac25](https://github.com/jhipster/generator-jhipster-nodejs/commit/95cac25879a35217b3bd3092fb5c077de4b23139))
-* **node-server:** the development server listens on this machine only ([#1840](https://github.com/jhipster/generator-jhipster-nodejs/issues/1840)) ([b487987](https://github.com/jhipster/generator-jhipster-nodejs/commit/b4879877ab88cfabdee504ba465dbaa66fedf1fa))
-* **node-server:** the readonly fields kept out of the writes of the REST API ([#1802](https://github.com/jhipster/generator-jhipster-nodejs/issues/1802)) ([85e2300](https://github.com/jhipster/generator-jhipster-nodejs/commit/85e2300392f83bf39b932a492458194767bf5a81))
-
+- **node-server:** code run once the server listens and properties of a profile by the source API ([#1797](https://github.com/jhipster/generator-jhipster-nodejs/issues/1797)) ([e91e854](https://github.com/jhipster/generator-jhipster-nodejs/commit/e91e85454ad1b1d7e4b22f4c2bed0ddc4069f382))
+- **node-server:** tell that the mail of a created user was not sent, and seed the initial users of JHipster ([#1806](https://github.com/jhipster/generator-jhipster-nodejs/issues/1806)) ([95cac25](https://github.com/jhipster/generator-jhipster-nodejs/commit/95cac25879a35217b3bd3092fb5c077de4b23139))
+- **node-server:** the development server listens on this machine only ([#1840](https://github.com/jhipster/generator-jhipster-nodejs/issues/1840)) ([b487987](https://github.com/jhipster/generator-jhipster-nodejs/commit/b4879877ab88cfabdee504ba465dbaa66fedf1fa))
+- **node-server:** the readonly fields kept out of the writes of the REST API ([#1802](https://github.com/jhipster/generator-jhipster-nodejs/issues/1802)) ([85e2300](https://github.com/jhipster/generator-jhipster-nodejs/commit/85e2300392f83bf39b932a492458194767bf5a81))
 
 ### Bug Fixes
 
-* **node-server:** create a record with a null generated id ([#1808](https://github.com/jhipster/generator-jhipster-nodejs/issues/1808)) ([8bcc861](https://github.com/jhipster/generator-jhipster-nodejs/commit/8bcc8610b4114ea7bb57137bc1ecc9c45c789de6))
-* **node-server:** read-only entities, filter by to-many relationships and case of UUIDs ([#1804](https://github.com/jhipster/generator-jhipster-nodejs/issues/1804)) ([8c126e7](https://github.com/jhipster/generator-jhipster-nodejs/commit/8c126e756e4b18c9b31dcb8145284fd6ce1ab0af))
-* **node-server:** register the entity whose name ends the one of another ([#1810](https://github.com/jhipster/generator-jhipster-nodejs/issues/1810)) ([d5b7ff5](https://github.com/jhipster/generator-jhipster-nodejs/commit/d5b7ff5d48d18a71e2d96a7cdf8f3a6cdc39fb27))
-* **node-server:** the command of the sonar scanner ([#1803](https://github.com/jhipster/generator-jhipster-nodejs/issues/1803)) ([e61d6a9](https://github.com/jhipster/generator-jhipster-nodejs/commit/e61d6a9a16794e2590394aa9055e0d914af814c0))
-* **node-server:** the dates of the databases, the start on Oracle and SQLite after a full disk ([#1842](https://github.com/jhipster/generator-jhipster-nodejs/issues/1842)) ([6448e7b](https://github.com/jhipster/generator-jhipster-nodejs/commit/6448e7be3ca0b9533a8f74fdd9dffe3e29525e42))
-* **node-server:** the name of an authority and the location of a text id are segments of a path ([#1839](https://github.com/jhipster/generator-jhipster-nodejs/issues/1839)) ([052fb82](https://github.com/jhipster/generator-jhipster-nodejs/commit/052fb8242f53844857079bbc508c8e7ce0cd5fd5))
-* **node-server:** the required fields added to an entity whose table has rows ([#1807](https://github.com/jhipster/generator-jhipster-nodejs/issues/1807)) ([39bb152](https://github.com/jhipster/generator-jhipster-nodejs/commit/39bb152a2d5cbb9ed46ad3d9c26f4ccbccd4aded))
-* **node-server:** the tokens and the registration follow the state of the user ([#1831](https://github.com/jhipster/generator-jhipster-nodejs/issues/1831)) ([55c158d](https://github.com/jhipster/generator-jhipster-nodejs/commit/55c158dfe4d04de1b1b41473faa44b1d88aa027c))
+- **node-server:** create a record with a null generated id ([#1808](https://github.com/jhipster/generator-jhipster-nodejs/issues/1808)) ([8bcc861](https://github.com/jhipster/generator-jhipster-nodejs/commit/8bcc8610b4114ea7bb57137bc1ecc9c45c789de6))
+- **node-server:** read-only entities, filter by to-many relationships and case of UUIDs ([#1804](https://github.com/jhipster/generator-jhipster-nodejs/issues/1804)) ([8c126e7](https://github.com/jhipster/generator-jhipster-nodejs/commit/8c126e756e4b18c9b31dcb8145284fd6ce1ab0af))
+- **node-server:** register the entity whose name ends the one of another ([#1810](https://github.com/jhipster/generator-jhipster-nodejs/issues/1810)) ([d5b7ff5](https://github.com/jhipster/generator-jhipster-nodejs/commit/d5b7ff5d48d18a71e2d96a7cdf8f3a6cdc39fb27))
+- **node-server:** the command of the sonar scanner ([#1803](https://github.com/jhipster/generator-jhipster-nodejs/issues/1803)) ([e61d6a9](https://github.com/jhipster/generator-jhipster-nodejs/commit/e61d6a9a16794e2590394aa9055e0d914af814c0))
+- **node-server:** the dates of the databases, the start on Oracle and SQLite after a full disk ([#1842](https://github.com/jhipster/generator-jhipster-nodejs/issues/1842)) ([6448e7b](https://github.com/jhipster/generator-jhipster-nodejs/commit/6448e7be3ca0b9533a8f74fdd9dffe3e29525e42))
+- **node-server:** the name of an authority and the location of a text id are segments of a path ([#1839](https://github.com/jhipster/generator-jhipster-nodejs/issues/1839)) ([052fb82](https://github.com/jhipster/generator-jhipster-nodejs/commit/052fb8242f53844857079bbc508c8e7ce0cd5fd5))
+- **node-server:** the required fields added to an entity whose table has rows ([#1807](https://github.com/jhipster/generator-jhipster-nodejs/issues/1807)) ([39bb152](https://github.com/jhipster/generator-jhipster-nodejs/commit/39bb152a2d5cbb9ed46ad3d9c26f4ccbccd4aded))
+- **node-server:** the tokens and the registration follow the state of the user ([#1831](https://github.com/jhipster/generator-jhipster-nodejs/issues/1831)) ([55c158d](https://github.com/jhipster/generator-jhipster-nodejs/commit/55c158dfe4d04de1b1b41473faa44b1d88aa027c))
 
 ## [5.0.0-beta.1](https://github.com/jhipster/generator-jhipster-nodejs/compare/v5.0.0-beta.0...v5.0.0-beta.1) (2026-12-14)
 
