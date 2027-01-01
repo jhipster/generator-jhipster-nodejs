@@ -1,26 +1,43 @@
 <%_ const serverDir = nodeServerRootDir.replace(/\/$/, '');
     const clientDir = clientRootDir.replace(/\/$/, '');
+    // The package manager of the project, whose lock file has the versions of the image: npm or pnpm.
+    const lockFile = nodePackageManagerPnpm ? 'pnpm-lock.yaml' : 'package-lock.json';
+    const buildOf = workspace => nodePackageManagerPnpm ? `pnpm --filter ./${workspace} run build` : `npm run build --workspace ${workspace}`;
+    // The files of an application of a workspace of applications: the ones of pnpm are at the root of the workspace.
+    const pnpmWorkspace = `packages:\\n${[serverDir, clientFrameworkAny && clientDir].filter(Boolean).map(folder => `  - ${folder}\\n`).join('')}allowBuilds:\\n  better-sqlite3: true\\n`;
 _%>
 # Build stage: installs every dependency and builds the application.
 FROM node:<%- nodeVersion %>-alpine AS build
 
 WORKDIR /usr/src/app
+<%_ if (nodePackageManagerPnpm) { _%>
 
-# The package-lock.json of the application, missing in a workspace of applications (its lock is the one of the workspace).
+RUN npm install --global pnpm@<%- nodePnpmVersion %>
+<%_ } _%>
+
+# The <%- lockFile %> of the application, missing in a workspace of applications (its lock is the one of the workspace).
+<%_ if (nodePackageManagerPnpm) { _%>
+COPY package.json pnpm-*.yaml ./
+<%_ } else { _%>
 COPY package*.json ./
+<%_ } _%>
 COPY <%- nodeServerRootDir %>package.json <%- nodeServerRootDir %>
 <%_ if (clientFrameworkAny) { _%>
 COPY <%- clientRootDir %>package.json <%- clientRootDir %>
 <%_ } _%>
-# The install scripts (native bindings of the development database, husky, Cypress) are not needed to build. npm install
-# installs the versions of the package-lock.json, or resolves them and writes one, the runtime stage installs from it.
-RUN npm install --ignore-scripts
+<%_ if (nodePackageManagerPnpm && monorepository) { _%>
+# The workspaces of the application, which pnpm reads from its own file only.
+RUN printf '<%- pnpmWorkspace %>' > pnpm-workspace.yaml
+<%_ } _%>
+# The install scripts (native bindings of the development database, husky, Cypress) are not needed to build. <%- nodePackageManager %> install
+# installs the versions of the <%- lockFile %>, or resolves them and writes one, the runtime stage installs from it.
+RUN <%- nodePackageManager %> install --ignore-scripts
 
 COPY . .
-RUN npm run build --workspace <%- serverDir %>
+RUN <%- buildOf(serverDir) %>
 <%_ if (clientFrameworkAny) { _%>
 # The client is built into <%- nodeServerRootDir %>dist/static, served by the server.
-RUN npm run build --workspace <%- clientDir %>
+RUN <%- buildOf(clientDir) %>
 <%_ } _%>
 
 # Runtime stage: the production dependencies of the server and its build only.
@@ -31,18 +48,27 @@ WORKDIR /usr/src/app
 ENV NODE_ENV=production
 ENV BACKEND_ENV=prod
 ENV NODE_SERVER_PORT=<%- serverPort %>
+<%_ if (nodePackageManagerPnpm) { _%>
+
+RUN npm install --global pnpm@<%- nodePnpmVersion %> && npm cache clean --force
+<%_ } _%>
 
 COPY package.json ./
-COPY --from=build /usr/src/app/package-lock.json ./
+COPY --from=build <%- nodePackageManagerPnpm ? '/usr/src/app/pnpm-lock.yaml /usr/src/app/pnpm-workspace.yaml' : '/usr/src/app/package-lock.json' %> ./
 COPY <%- nodeServerRootDir %>package.json <%- nodeServerRootDir %>
 <%_ if (clientFrameworkAny) { _%>
 COPY <%- clientRootDir %>package.json <%- clientRootDir %>
 <%_ } _%>
+<%_ if (nodePackageManagerPnpm) { _%>
+# Without the store nor the cache of pnpm, which the application does not use.
+RUN pnpm install --prod --frozen-lockfile --ignore-scripts --filter ./<%- serverDir %> && rm -rf "$(pnpm store path)" /root/.cache
+<%_ } else { _%>
 RUN npm ci --omit=dev --ignore-scripts --workspace <%- serverDir %> && npm cache clean --force
+<%_ } _%>
 <%_ if (prodDatabaseTypeSqlite) { _%>
 # The native module of SQLite, which the install above skips: its prebuilt binary, else built with the tools of a
 # temporary package.
-RUN apk add --no-cache --virtual .build-sqlite python3 make g++ && npm rebuild better-sqlite3 && apk del .build-sqlite
+RUN apk add --no-cache --virtual .build-sqlite python3 make g++ && <%- nodePackageManagerPnpm ? `pnpm --filter ./${serverDir} rebuild` : 'npm rebuild' %> better-sqlite3 && apk del .build-sqlite<%- nodePackageManagerPnpm ? ' && rm -rf /root/.cache /root/.npm' : '' %>
 
 # The SQLite database, a file of a folder of the node user: a volume on /usr/src/app/data keeps it.
 RUN mkdir -p /usr/src/app/data && chown node:node /usr/src/app/data

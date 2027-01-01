@@ -21,7 +21,8 @@ export default class extends BaseApplicationGenerator {
         // The image of the application and the Docker parts of the README, merged after the ones of README.md.jhi.nodejs.
         await this.writeFiles({
           blocks: [{ templates: ['Dockerfile', '.dockerignore', 'README.md.jhi.nodejs-docker'] }],
-          context: application,
+          // The version of pnpm by itself: JHipster gives a Dockerfile no object of the application, but the ones it allows.
+          context: { ...application, nodePnpmVersion: application.nodeDependencies.pnpm },
         });
       },
     });

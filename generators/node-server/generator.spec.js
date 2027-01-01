@@ -42,6 +42,10 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
       result.assertJsonFileContent('package.json', { scripts: { 'prettier:check': /server\/src\/\*\*\/.*client\// } });
     });
 
+    it('should declare the types of passport, which the server imports: pnpm exposes no package a dependency brings', () => {
+      result.assertJsonFileContent('server/package.json', { dependencies: { passport: /./ }, devDependencies: { '@types/passport': /./ } });
+    });
+
     it('should declare express, which the server imports: pnpm exposes no package a dependency brings', () => {
       result.assertJsonFileContent('server/package.json', { dependencies: { express: /./, '@nestjs/platform-express': /./ } });
     });
@@ -1803,6 +1807,25 @@ describe('SubGenerator node-server of nodejs JHipster blueprint', () => {
     it('should log in with the one that can in the test profile', () => {
       result.assertFileContent('server/e2e/app.e2e-spec.ts', /username: "owner",\n\s+password: "known",/);
       result.assertFileContent('server/e2e/app.e2e-spec.ts', 'username: "OWNER@EXAMPLE.COM"');
+    });
+  });
+  describe('with pnpm', () => {
+    beforeAll(async function () {
+      await helpers
+        .run(SUB_GENERATOR_NAMESPACE)
+        .withJHipsterConfig({ skipClient: true, nodePackageManager: 'pnpm', prodDatabaseType: 'sqlite' })
+        .withOptions({ ignoreNeedlesError: true })
+        .withJHipsterGenerators()
+        .withConfiguredBlueprint();
+    });
+
+    it('should tell pnpm the workspaces and the install scripts, in its own file', () => {
+      result.assertFileContent('pnpm-workspace.yaml', /packages:\n\s+- server\n/);
+      result.assertFileContent('pnpm-workspace.yaml', /allowBuilds:\n\s+better-sqlite3: true\n/);
+    });
+
+    it('should build the native module of SQLite of the image with pnpm', () => {
+      result.assertFileContent('Dockerfile', '&& pnpm --filter ./server rebuild better-sqlite3 &&');
     });
   });
   describe('with the default initial users', () => {

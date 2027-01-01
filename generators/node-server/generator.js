@@ -987,6 +987,19 @@ export default class extends BaseApplicationGenerator {
           }
         }
       },
+      pnpmWorkspace({ application }) {
+        // pnpm reads the workspaces, the overrides and the approved install scripts from its own file, not from the root
+        // package.json. A monorepository writes its own.
+        if (!application.nodePackageManagerPnpm || application.monorepository) return;
+        const { overrides, allowScripts } = this.readDestinationJSON('package.json');
+        this.mergeDestinationYaml('pnpm-workspace.yaml', {
+          packages: [application.nodeServerRootDir, application.clientFrameworkAny && application.clientRootDir]
+            .filter(Boolean)
+            .map(folder => folder.replace(/\/$/, '')),
+          ...(overrides ? { overrides } : {}),
+          allowBuilds: allowScripts,
+        });
+      },
       ignoreClientIssues({ application }) {
         if (application.clientFrameworkNo) return;
         // TODO use source.addEslintConfig
