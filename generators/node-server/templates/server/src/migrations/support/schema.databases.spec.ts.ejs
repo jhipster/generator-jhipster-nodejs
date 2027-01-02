@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createRequire } from 'node:module';
 
-import { DataSource, type QueryRunner, Table } from 'typeorm';
+import { DataSource, type QueryRunner, Table, TableIndex } from 'typeorm';
 
 import {
   type MigrationColumn,
   addColumns,
+  addNotNullConstraints,
   auditColumns,
   createForeignKeys,
   createJoinTable,
@@ -25,8 +26,11 @@ const queryRunnerOf = (type: 'mysql' | 'mssql', table?: Table) => {
     getTable: vi.fn(() => Promise.resolve(table)),
     createTable: vi.fn((_table: Table, _ifNotExist: boolean) => Promise.resolve()),
     addColumns: vi.fn((_table: Table, _columns: unknown[]) => Promise.resolve()),
+    createUniqueConstraints: vi.fn((_table: string, _uniques: unknown[]) => Promise.resolve()),
     createIndices: vi.fn((_table: string, _indices: unknown[]) => Promise.resolve()),
-    query: vi.fn(() => Promise.resolve([{ count: 0 }])),
+    dropIndices: vi.fn((_table: Table, _indices: unknown[]) => Promise.resolve()),
+    changeColumns: vi.fn((_table: Table, _changes: unknown[]) => Promise.resolve()),
+    query: vi.fn((_sql: string): Promise<unknown[]> => Promise.resolve([{ count: 0 }])),
   };
   return { ...functions, queryRunner: { ...functions, connection, dataSource: connection } as unknown as QueryRunner };
 };
@@ -55,13 +59,59 @@ describe('the tables of the migrations on MySQL and SQL Server', () => {
     ]);
   });
 
-  it('allow several nulls in a one-to-one relationship on SQL Server', async () => {
+  it('allow several nulls in an optional unique column and in a one-to-one relationship on SQL Server', async () => {
     const { queryRunner, createTable: created } = queryRunnerOf('mssql');
-    await createTable(queryRunner, 'book', columns, { relationUniques: ['countryId'] });
+    await createTable(queryRunner, 'book', [...columns, { name: 'isbn', type: String, nullable: true, unique: true }], {
+      relationUniques: ['countryId'],
+    });
 
     const [[table]] = created.mock.calls;
     expect(table.uniques).toEqual([]);
-    expect(table.indices).toMatchObject([{ columnNames: ['countryId'], isUnique: true, where: '"countryId" IS NOT NULL' }]);
+    // A required one has a unique constraint, which a foreign key may reference.
+    expect(table.columns.filter(({ isUnique }) => isUnique).map(({ name }) => name)).toEqual(['code']);
+    expect(table.indices).toMatchObject([
+      { columnNames: ['isbn'], isUnique: true, where: '"isbn" IS NOT NULL' },
+      { columnNames: ['countryId'], isUnique: true, where: '"countryId" IS NOT NULL' },
+    ]);
+  });
+
+  it('have the indices of a column made required created again on SQL Server, which does not change it with them', async () => {
+    const indices = ['code', 'title'].map(name => new TableIndex({ name: `IDX_${name}`, columnNames: [name], isUnique: true }));
+    const table = new Table({ name: 'book', columns: ['code', 'title'].map(name => ({ name, type: 'int', isNullable: true })), indices });
+    const { queryRunner, dropIndices, changeColumns, createIndices } = queryRunnerOf('mssql', table);
+    await addNotNullConstraints(queryRunner, 'book', ['code']);
+
+    expect(dropIndices).toHaveBeenCalledExactlyOnceWith(table, [table.indices[0]]);
+    expect(createIndices).toHaveBeenCalledExactlyOnceWith('book', [table.indices[0]]);
+    const [dropped, changed, created] = [dropIndices, changeColumns, createIndices].map(({ mock }) => mock.invocationCallOrder[0]);
+    expect(dropped).toBeLessThan(changed);
+    expect(changed).toBeLessThan(created);
+  });
+
+  it('have the unique constraint of a column made required, in place of the index of its values, on SQL Server', async () => {
+    const { queryRunner, getTable, dropIndices, createIndices, createUniqueConstraints } = queryRunnerOf('mssql');
+    const where = '"code" IS NOT NULL';
+    const name = queryRunner.connection.namingStrategy.indexName('book', ['code'], where);
+    // The condition as SQL Server writes it.
+    const index = new TableIndex({ name, columnNames: ['code'], isUnique: true, where: '([code] IS NOT NULL)' });
+    const table = new Table({ name: 'book', columns: [{ name: 'code', type: 'int', isNullable: true }], indices: [index] });
+    getTable.mockResolvedValue(table);
+    await addNotNullConstraints(queryRunner, 'book', ['code']);
+
+    expect(dropIndices).toHaveBeenCalledExactlyOnceWith(table, [index]);
+    expect(createIndices).not.toHaveBeenCalled();
+    expect(createUniqueConstraints).toHaveBeenCalledExactlyOnceWith('book', [expect.objectContaining({ columnNames: ['code'] })]);
+  });
+
+  it('keep an index including other columns on SQL Server, which TypeORM would create again with them as its keys', async () => {
+    const indices = [new TableIndex({ name: 'UX_code', columnNames: ['code', 'title'], isUnique: true })];
+    const table = new Table({ name: 'book', columns: ['code', 'title'].map(name => ({ name, type: 'int', isNullable: true })), indices });
+    const { queryRunner, query, dropIndices, changeColumns } = queryRunnerOf('mssql', table);
+    query.mockImplementation(sql => Promise.resolve(sql.includes('is_included_column') ? [{ name: 'UX_code' }] : [{ count: 0 }]));
+
+    await expect(addNotNullConstraints(queryRunner, 'book', ['code'])).rejects.toThrow('Drop the index UX_code of book');
+    expect(dropIndices).not.toHaveBeenCalled();
+    expect(changeColumns).not.toHaveBeenCalled();
   });
 
   it('have the unique indices of the columns added to them on MySQL', async () => {

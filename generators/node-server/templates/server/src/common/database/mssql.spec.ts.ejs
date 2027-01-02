@@ -3,11 +3,13 @@ import { createRequire } from 'node:module';
 import { DataSource, EntitySchema, MssqlParameter } from 'typeorm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createTable } from '../../migrations/support/schema.ts';
+
 import { prepareMssql } from './mssql.ts';
 
 const driver = createRequire(import.meta.url)('mssql');
 
-const Event = new EntitySchema<{ id: number; day: string; time: string; at: Date; name: string }>({
+const Event = new EntitySchema<{ id: number; day: string; time: string; at: Date; name: string; label: string; code?: string }>({
   name: 'event',
   columns: {
     id: { type: Number, primary: true },
@@ -15,7 +17,10 @@ const Event = new EntitySchema<{ id: number; day: string; time: string; at: Date
     time: { type: 'time' },
     at: { type: Date },
     name: { type: String },
+    label: { type: String, unique: true },
+    code: { type: String, unique: true, nullable: true },
   },
+  uniques: [{ columns: ['day', 'time'] }],
 });
 
 describe('the values of SQL Server', () => {
@@ -37,14 +42,20 @@ describe('the values of SQL Server', () => {
   it.each(['America/Sao_Paulo', 'Asia/Tokyo'])('are stored and read as they are, in the time zone %s', async timeZone => {
     vi.stubEnv('TZ', timeZone);
     const { dataSource, columnOf } = await dataSourceOf();
-    for (const [name, value, stored] of [
-      ['day', '2020-02-29', new Date('2020-02-29T00:00:00Z')],
-      ['time', '10:20:30', new Date('1970-01-01T10:20:30Z')],
-      ['at', new Date('2026-12-30T02:15:30.123Z'), new Date('2026-12-30T02:15:30.123Z')],
-      ['name', '2020-02-29', '2020-02-29'],
+    // The value a query gives of the one the driver reads, by the type of the column.
+    const readOf = (type: unknown, stored: unknown): unknown => (driver.valueHandler.get(type) ?? ((value: unknown) => value))(stored);
+    for (const [name, type, value, stored] of [
+      ['day', driver.TYPES.Date, '2020-02-29', new Date('2020-02-29T00:00:00Z')],
+      ['time', driver.TYPES.Time, '10:20:30', new Date('1970-01-01T10:20:30Z')],
+      ['time', driver.TYPES.Time, '10:20:30.12', new Date('1970-01-01T10:20:30.120Z')],
+      ['time', driver.TYPES.Time, '10:00:00', new Date('1970-01-01T10:00:00Z')],
+      ['at', driver.TYPES.DateTime2, new Date('2026-12-30T02:15:30.123Z'), new Date('2026-12-30T02:15:30.123Z')],
+      ['name', driver.TYPES.NVarChar, '2020-02-29', '2020-02-29'],
     ] as const) {
       expect(dataSource.driver.preparePersistentValue(value, columnOf(name)), name).toEqual(stored);
-      expect(dataSource.driver.prepareHydratedValue(stored, columnOf(name)), name).toEqual(value);
+      expect(readOf(type, stored), name).toEqual(value);
+      expect(readOf(type, null), name).toBeNull();
+      expect(dataSource.driver.prepareHydratedValue(readOf(type, stored), columnOf(name)), name).toEqual(value);
     }
     for (const name of ['day', 'time', 'at']) {
       expect(dataSource.driver.preparePersistentValue(null, columnOf(name)), name).toBeNull();
@@ -63,6 +74,30 @@ describe('the values of SQL Server', () => {
     expect(query.mock.lastCall![1]).toEqual([new MssqlParameter(at, 'datetime2'), 7]);
     await dataSource.createQueryRunner().query('SELECT 1');
     expect(query.mock.lastCall![1]).toBeUndefined();
+  });
+
+  it('have an optional unique column of several nulls, by the same index in its entity and in its migration', async () => {
+    const { dataSource } = await dataSourceOf();
+    const { indices, uniques } = dataSource.getMetadata(Event);
+    expect(indices).toMatchObject([{ isUnique: true, where: '"code" IS NOT NULL' }]);
+    expect(uniques.map(({ columns }) => columns.map(({ propertyName }) => propertyName))).toEqual([['label'], ['day', 'time']]);
+
+    const queryRunner = dataSource.createQueryRunner();
+    const created = vi.spyOn(queryRunner, 'createTable').mockResolvedValue();
+    await createTable(queryRunner, 'event', [
+      { name: 'label', type: String, unique: true },
+      { name: 'code', type: String, unique: true, nullable: true },
+    ]);
+    const [[table]] = created.mock.calls;
+    // A required one has the constraint of its entity, which a foreign key may reference.
+    expect(table.columns.map(({ name, isUnique }) => [name, isUnique])).toEqual([
+      ['label', true],
+      ['code', false],
+    ]);
+    const [index, ...others] = table.indices;
+    expect(others).toEqual([]);
+    expect(index).toMatchObject({ isUnique: true, where: indices[0].where });
+    expect(dataSource.namingStrategy.indexName('event', index.columnNames, index.where)).toBe(indices[0].name);
   });
 
   it('are compared with the dates of the requests as they are', async () => {

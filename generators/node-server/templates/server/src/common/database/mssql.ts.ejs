@@ -1,4 +1,5 @@
 import { type DataSource, MssqlParameter } from 'typeorm';
+import { IndexMetadata } from 'typeorm/metadata/IndexMetadata.js';
 
 /** The type of an instant, with its milliseconds: the datetime TypeORM gives it rounds them, and loses them. */
 const INSTANT = 'datetime2';
@@ -10,12 +11,27 @@ const utcOf = (type: unknown, value: unknown): unknown => {
   return type === 'time' ? new Date(`1970-01-01T${value}Z`) : value;
 };
 
+/** What is used of the mssql driver: what reads the values of each type, null included, in every query. */
+interface MssqlDriver {
+  TYPES: Record<'Date' | 'Time', unknown>;
+  valueHandler: Map<unknown, (value: Date | null) => unknown>;
+}
+
 /**
  * Prepares the data source of SQL Server, whose columns have no time zone: the instants are kept in UTC, based on the
  * JHipster reference application, and the dates and the times as they are, whatever the time zone of the server. TypeORM
- * would give and read them all as the local time of the server.
+ * would give and read them all as the local time of the server. The dates and the times are read as texts, in the queries of
+ * the services too, like the ones SQLite gives. An optional unique column takes several nulls, like in the other databases: its
+ * unique constraint, which takes a single one, is an index of the rows with a value, the one of the migrations
+ * (migrations/support/schema.ts). A required one keeps its constraint, which a foreign key may reference.
  */
-export const prepareMssql = ({ driver }: DataSource): void => {
+export const prepareMssql = (dataSource: DataSource): void => {
+  const { driver, options } = dataSource;
+  const { TYPES, valueHandler } = (options as unknown as { driver: MssqlDriver }).driver;
+  valueHandler.set(TYPES.Date, value => value && value.toISOString().slice(0, 10));
+  // The milliseconds of a time only when it has them.
+  valueHandler.set(TYPES.Time, value => value && value.toISOString().slice(11, 23).replace(/\.?0+$/, ''));
+
   const normalizeType = driver.normalizeType.bind(driver);
   driver.normalizeType = column => (column.type === Date ? INSTANT : normalizeType(column));
   Object.assign(driver.mappedDataTypes, { createDateDefault: 'sysutcdatetime()', updateDateDefault: 'sysutcdatetime()' });
@@ -25,17 +41,28 @@ export const prepareMssql = ({ driver }: DataSource): void => {
     if (column.type === Date) return preparePersistentValue(value, { transformer: column.transformer, type: INSTANT } as typeof column);
     return preparePersistentValue(utcOf(column.type, value), column);
   };
-  const prepareHydratedValue = driver.prepareHydratedValue.bind(driver);
-  driver.prepareHydratedValue = (value, column) => {
-    if (value instanceof Date && column.type === 'date') return value.toISOString().slice(0, 10);
-    if (value instanceof Date && column.type === 'time') return value.toISOString().slice(11, 19);
-    return prepareHydratedValue(value, column);
-  };
 
   // The values of the queries: the ones of the criteria are the texts of the request.
   const sqlServer = driver as typeof driver & { parametrizeValue: (column: { type: unknown }, value: unknown) => unknown };
   const parametrizeValue = sqlServer.parametrizeValue.bind(driver);
   sqlServer.parametrizeValue = (column, value) => parametrizeValue(column, utcOf(column.type, value));
+
+  const source = dataSource as unknown as { buildMetadatas: () => Promise<void> };
+  const buildMetadatas = source.buildMetadatas.bind(dataSource);
+  source.buildMetadatas = async () => {
+    await buildMetadatas();
+    for (const entityMetadata of dataSource.entityMetadatas) {
+      const { target, uniques, indices } = entityMetadata;
+      const optional = uniques.filter(({ columns }) => columns.length === 1 && columns[0].isNullable);
+      for (const { columns } of optional) {
+        const where = `${driver.escape(columns[0].databaseName)} IS NOT NULL`;
+        const index = new IndexMetadata({ entityMetadata, columns, args: { target, unique: true, synchronize: true, where } });
+        indices.push(index.build(dataSource.namingStrategy));
+      }
+      entityMetadata.uniques = uniques.filter(unique => !optional.includes(unique));
+    }
+  };
+
   const createQueryRunner = driver.createQueryRunner.bind(driver);
   driver.createQueryRunner = mode => {
     const queryRunner = createQueryRunner(mode);

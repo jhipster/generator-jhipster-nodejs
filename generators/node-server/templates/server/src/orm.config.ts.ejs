@@ -54,12 +54,14 @@ const require = createRequire(import.meta.url);
 
 /**
  * The pg driver keeping the instants in UTC, based on the JHipster reference application: a timestamp
- * (without time zone) is sent and read as UTC, not as the local time of the server.
+ * (without time zone) is sent and read as UTC, not as the local time of the server. A date is the text it is (yyyy-MM-dd), in
+ * the queries of the services too, like the one SQLite gives: the driver would read it as a Date.
  */
 function pgDriver(): unknown {
   const pg = require('pg');
   pg.defaults.parseInputDatesAsUTC = true;
   pg.types.setTypeParser(pg.types.builtins.TIMESTAMP, (value: string) => new Date(`${value.replace(' ', 'T')}Z`));
+  pg.types.setTypeParser(pg.types.builtins.DATE, (value: string) => value);
   return pg;
 }
 <%_ } _%>

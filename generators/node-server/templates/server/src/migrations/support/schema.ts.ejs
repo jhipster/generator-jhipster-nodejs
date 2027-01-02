@@ -133,32 +133,35 @@ export const createTable = async (
   await queryRunner.createTable(new Table({ name, columns: tableColumns, uniques, indices }), true);
 };
 
+/** The condition of the rows with a value in a column. */
+const withValue = (queryRunner: QueryRunner, columnName: string): string =>
+  `${queryRunner.connection.driver.escape(columnName)} IS NOT NULL`;
+
 /**
  * The columns of a table with their unique constraints, as TypeORM stores them: unique columns, unique constraints or
- * unique indices, by database.
+ * unique indices, by database. The ones of the optional columns of SQL Server, whose unique constraint takes a single null,
+ * are indices of the rows with a value, like the ones the entities have there (common/database/mssql.ts).
  */
 const uniqueColumns = (queryRunner: QueryRunner, tableName: string, columns: MigrationColumn[], relationUniqueColumns: string[] = []) => {
   const { driver, namingStrategy } = queryRunner.connection;
-  const uniqueIndices = uniqueIndexDatabases.includes(driver.options.type);
-  const relationUniqueIndices = uniqueIndices || driver.options.type === 'mssql';
+  const filtered = driver.options.type === 'mssql';
+  const uniqueIndices = filtered || uniqueIndexDatabases.includes(driver.options.type);
+  const indexed = columns.filter(column => column.unique && uniqueIndices && (!filtered || column.nullable));
   // The unique constraint of the join column of a one-to-one relationship, named like TypeORM names it.
   const relationUniques = relationUniqueColumns.map(columnName => ({
     name: namingStrategy.relationConstraintName(tableName, [columnName]),
     columnNames: [columnName],
   }));
   return {
-    tableColumns: columns.map(column => tableColumn(queryRunner, { ...column, unique: column.unique && !uniqueIndices })),
-    uniques: relationUniqueIndices ? [] : relationUniques,
-    indices: [
-      ...(uniqueIndices ? columns.filter(column => column.unique).map(column => ({ columnNames: [column.name], isUnique: true })) : []),
-      ...(relationUniqueIndices
-        ? relationUniques.map(unique => ({
-            ...unique,
-            isUnique: true,
-            where: driver.options.type === 'mssql' ? `${driver.escape(unique.columnNames[0])} IS NOT NULL` : undefined,
-          }))
-        : []),
-    ],
+    tableColumns: columns.map(column => tableColumn(queryRunner, { ...column, unique: column.unique && !indexed.includes(column) })),
+    uniques: uniqueIndices ? [] : relationUniques,
+    indices: uniqueIndices
+      ? [...indexed.map(column => ({ columnNames: [column.name] })), ...relationUniques].map(unique => ({
+          ...unique,
+          isUnique: true,
+          where: filtered ? withValue(queryRunner, unique.columnNames[0]) : undefined,
+        }))
+      : [],
   };
 };
 
@@ -240,6 +243,24 @@ export const addColumns = async (
 };
 
 /**
+ * Refuses to create again the indices of SQL Server with included columns: TypeORM reads these as keys of the index, and a
+ * unique one would then take the same value several times.
+ */
+const refuseIncludedColumns = async (queryRunner: QueryRunner, tableName: string, indices: TableIndex[]): Promise<void> => {
+  const rows = (await queryRunner.query(
+    'SELECT DISTINCT i.name FROM sys.indexes i JOIN sys.index_columns c ON c.object_id = i.object_id AND c.index_id = i.index_id ' +
+      'WHERE i.object_id = OBJECT_ID(@0) AND c.is_included_column = 1',
+    [queryRunner.connection.driver.escape(tableName)],
+  )) as { name: string }[];
+  const names = rows.map(({ name }) => name).filter(name => indices.some(index => index.name === name));
+  if (names.length > 0) {
+    throw new Error(
+      `Drop the index ${names.join(', ')} of ${tableName}, which includes other columns, before adding the not null constraints, and create it again after them`,
+    );
+  }
+};
+
+/**
  * Makes columns of a table required: refused while a row has no value in one of them, telling which to fill. The migration is
  * then the first one left to run: the application starts once the rows are filled.
  */
@@ -259,6 +280,23 @@ export const addNotNullConstraints = async (queryRunner: QueryRunner, tableName:
   if (empty.length > 0) {
     throw new Error(`Fill ${empty.join(', ')} of the existing rows of ${tableName} before adding their not null constraints`);
   }
+  // SQL Server does not change a column an index depends on: its indices are dropped, then created again as they were,
+  // but the one of the values of an optional unique column (uniqueColumns): a required one has a unique constraint.
+  const indices =
+    queryRunner.connection.driver.options.type === 'mssql'
+      ? table.indices.filter(index => nullable.some(({ name }) => index.columnNames.includes(name)))
+      : [];
+  const { namingStrategy } = queryRunner.connection;
+  const [optionalUniques, kept] = [true, false].map(optional =>
+    indices.filter(({ name, columnNames }) => {
+      const where = withValue(queryRunner, columnNames[0]);
+      return (columnNames.length === 1 && name === namingStrategy.indexName(table, columnNames, where)) === optional;
+    }),
+  );
+  if (indices.length > 0) {
+    await refuseIncludedColumns(queryRunner, tableName, indices);
+    await queryRunner.dropIndices(table, indices);
+  }
   await queryRunner.changeColumns(
     table,
     nullable.map(oldColumn => {
@@ -267,6 +305,13 @@ export const addNotNullConstraints = async (queryRunner: QueryRunner, tableName:
       return { oldColumn, newColumn };
     }),
   );
+  if (kept.length > 0) await queryRunner.createIndices(tableName, kept);
+  if (optionalUniques.length > 0) {
+    await queryRunner.createUniqueConstraints(
+      tableName,
+      optionalUniques.map(({ columnNames }) => new TableUnique({ columnNames })),
+    );
+  }
 };
 
 /** Drops the columns of a table the database has, with their foreign keys. */

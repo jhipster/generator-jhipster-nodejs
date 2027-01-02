@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 
 import { DataSource, type QueryRunner } from 'typeorm';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createTable, loadData } from '../../migrations/support/schema.ts';
 
@@ -10,6 +10,10 @@ import { prepareOracle, prepareOracleSession } from './oracle.ts';
 const oracledb = createRequire(import.meta.url)('oracledb');
 
 describe('the connections of Oracle', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('prepares a session in UTC, with the dates in the format of the requests, or tells its error', async () => {
     const execute = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce('no session');
     const prepare = async (): Promise<unknown> => new Promise(resolve => prepareOracleSession({ execute }, '', resolve));
@@ -20,7 +24,9 @@ describe('the connections of Oracle', () => {
   });
 
   /** A query runner of Oracle, not connected to it: its statements are given to execute. */
-  const queryRunnerOf = (rows: unknown[] = []): { queryRunner: QueryRunner; execute: ReturnType<typeof vi.fn>; queryStream: ReturnType<typeof vi.fn> } => {
+  const queryRunnerOf = (
+    rows: unknown[] = [],
+  ): { queryRunner: QueryRunner; execute: ReturnType<typeof vi.fn>; queryStream: ReturnType<typeof vi.fn> } => {
     const dataSource = new DataSource({ type: 'oracle', driver: oracledb });
     prepareOracle(dataSource);
     const queryRunner = dataSource.createQueryRunner();
@@ -68,6 +74,18 @@ describe('the connections of Oracle', () => {
     ] as const;
     expect(await loadData(queryRunner, 'event', [...columns], [{ day: '2020-02-29', at: at.toISOString() }])).toBe(1);
     expect(execute.mock.lastCall![1]).toEqual(['2020-02-29', { val: at, type: oracledb.DB_TYPE_TIMESTAMP_TZ }]);
+  });
+
+  it.each(['America/Sao_Paulo', 'Asia/Tokyo'])('reads the dates as texts, and no other column, in the time zone %s', timeZone => {
+    vi.stubEnv('TZ', timeZone);
+    queryRunnerOf();
+    const { converter } = oracledb.fetchTypeHandler({ dbType: oracledb.DB_TYPE_DATE });
+    expect(converter(new Date(2020, 1, 29))).toBe('2020-02-29');
+    // A day whose midnight the summer time of São Paulo skipped.
+    expect(converter(new Date(2018, 10, 4))).toBe('2018-11-04');
+    expect(converter(null)).toBeNull();
+    expect(oracledb.fetchTypeHandler({ dbType: oracledb.DB_TYPE_TIMESTAMP_LTZ })).toBeUndefined();
+    expect(oracledb.fetchTypeHandler({ dbType: oracledb.DB_TYPE_CLOB })).toBeUndefined();
   });
 
   it('stores a blob as the bytes of its text, and no other column', async () => {

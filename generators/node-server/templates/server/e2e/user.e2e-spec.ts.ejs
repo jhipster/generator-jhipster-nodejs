@@ -123,6 +123,30 @@ describe('User', () => {
         await service.delete(createdUser);
     });
 
+    it.each([
+        ['a text', 'ROLE_USER'],
+        ['a list of numbers', [1]],
+        ['an object', { name: 'ROLE_USER' }],
+    ])('refuses a user whose authorities are %s as a body that is not read', async (_type, authorities) => {
+        const login = 'authoritiestype';
+        const user = { ...testUserRequestObject, login, email: 'authoritiestype@localhost.it' };
+        const created = await request(app.getHttpServer())
+            .post('/api/admin/users')
+            .send({ ...user, authorities })
+            .expect(400);
+        expect(created.body.detail).toBe('Failed to read request');
+        expect(await service.findByFields({ where: { login } })).toBeFalsy();
+
+        const savedUser = await service.save({ ...testUserDTO, login, email: user.email, authorities: ['ROLE_USER'] });
+        const updated = await request(app.getHttpServer())
+            .put(`/api/admin/users/${login}`)
+            .send({ ...user, id: savedUser.id, authorities })
+            .expect(400);
+        expect(updated.body.detail).toBe('Failed to read request');
+        expect((await service.findByFields({ where: { login } }))!.authorities).toEqual(['ROLE_USER']);
+        await service.delete(savedUser);
+    });
+
     it('/POST create user with an id is a bad request, based on the JHipster reference application', async () => {
         const problem = (
             await request(app.getHttpServer())
